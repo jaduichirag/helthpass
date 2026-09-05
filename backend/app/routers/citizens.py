@@ -1,0 +1,297 @@
+"""Citizen portal APIs: profile, address, emergency, family, notifications, logs,
+unified timeline and downloadable health card."""
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy.orm import Session
+
+from .. import schemas, services
+from ..database import get_db
+from ..deps import CurrentUser, get_current_citizen, get_current_user, write_audit
+from ..models import (
+    Address,
+    Allergy,
+    AuditLog,
+    Certificate,
+    Citizen,
+    Disease,
+    Doctor,
+    Document,
+    EmergencyContact,
+    FamilyMember,
+    Hospital,
+    Notification,
+    Prescription,
+    Report,
+    Surgery,
+    Vaccination,
+    Visit,
+)
+
+router = APIRouter(prefix="/api/v1/citizens", tags=["citizens"])
+
+
+def _age(dob: date | None) -> int | None:
+    if not dob:
+        return None
+    today = date.today()
+    return today.year - dob.year - ((today.month, today.day) < (dob.month, dob.day))
+
+
+@router.get("/profile", response_model=schemas.CitizenProfile)
+def get_profile(citizen: Citizen = Depends(get_current_citizen)):
+    return citizen
+
+
+@router.put("/profile", response_model=schemas.CitizenProfile)
+def update_profile(
+    body: schemas.CitizenProfileUpdate,
+    citizen: Citizen = Depends(get_current_citizen),
+    db: Session = Depends(get_db),
+):
+    for field in ("first_name", "last_name", "dob", "gender", "blood_group", "organ_donor", "insurance_info"):
+        val = getattr(body, field)
+        if val is not None:
+            setattr(citizen, field, val)
+    if body.address:
+        addr = db.query(Address).filter(Address.citizen_id == citizen.id).first()
+        if not addr:
+            addr = Address(citizen_id=citizen.id)
+            db.add(addr)
+        for f in ("country", "state", "city", "pincode", "address_line1", "address_line2"):
+            v = getattr(body.address, f)
+            if v is not None:
+                setattr(addr, f, v)
+    db.commit()
+    db.refresh(citizen)
+    return citizen
+
+
+@router.get("/healthpass-id", response_model=dict)
+def get_healthpass_id(citizen: Citizen = Depends(get_current_citizen)):
+    return {"healthpass_id": citizen.healthpass_id}
+
+
+@router.get("/qr", response_model=dict)
+def get_citizen_qr(citizen: Citizen = Depends(get_current_citizen)):
+    payload = f"HEALTHPASS:{citizen.healthpass_id}"
+    return {"healthpass_id": citizen.healthpass_id, "qr_image": services.qr_png_base64(payload)}
+
+
+@router.get("/dashboard", response_model=dict)
+def dashboard(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    active_diseases = db.query(Disease).filter(Disease.citizen_id == citizen.id, Disease.status == "active").all()
+    recent_rx = (
+        db.query(Prescription)
+        .filter(Prescription.citizen_id == citizen.id)
+        .order_by(Prescription.prescription_date.desc())
+        .limit(5)
+        .all()
+    )
+    emergency_complete = bool(
+        citizen.blood_group
+        and db.query(EmergencyContact).filter(EmergencyContact.citizen_id == citizen.id).first()
+    )
+    return {
+        "profile": {
+            "name": f"{citizen.first_name} {citizen.last_name or ''}".strip(),
+            "age": _age(citizen.dob),
+            "gender": citizen.gender,
+            "blood_group": citizen.blood_group,
+            "healthpass_id": citizen.healthpass_id,
+        },
+        "active_diseases": [d.disease_name for d in active_diseases],
+        "recent_prescriptions": [
+            {"number": r.prescription_number, "date": r.prescription_date} for r in recent_rx
+        ],
+        "emergency_profile_complete": emergency_complete,
+    }
+
+
+# --------------------------- Emergency profile --------------------------- #
+@router.get("/emergency-profile", response_model=schemas.EmergencyProfile)
+def emergency_profile(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    allergies = [a.allergen for a in db.query(Allergy).filter(Allergy.citizen_id == citizen.id)]
+    diseases = [
+        d.disease_name
+        for d in db.query(Disease).filter(Disease.citizen_id == citizen.id, Disease.status == "active")
+    ]
+    contacts = db.query(EmergencyContact).filter(EmergencyContact.citizen_id == citizen.id).all()
+    return schemas.EmergencyProfile(
+        blood_group=citizen.blood_group,
+        allergies=allergies,
+        critical_diseases=diseases,
+        current_medications=[],
+        organ_donor=citizen.organ_donor,
+        insurance_info=citizen.insurance_info,
+        emergency_contacts=contacts,
+    )
+
+
+@router.post("/emergency-contacts", response_model=schemas.EmergencyContactSchema)
+def add_emergency_contact(
+    body: schemas.EmergencyContactSchema,
+    citizen: Citizen = Depends(get_current_citizen),
+    db: Session = Depends(get_db),
+):
+    contact = EmergencyContact(
+        citizen_id=citizen.id,
+        name=body.name,
+        relationship_type=body.relationship_type,
+        mobile_number=body.mobile_number,
+    )
+    db.add(contact)
+    db.commit()
+    db.refresh(contact)
+    return contact
+
+
+@router.delete("/emergency-contacts/{contact_id}", response_model=schemas.MessageResponse)
+def delete_emergency_contact(
+    contact_id: str, citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)
+):
+    contact = db.get(EmergencyContact, contact_id)
+    if not contact or contact.citizen_id != citizen.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Contact not found")
+    db.delete(contact)
+    db.commit()
+    return schemas.MessageResponse(message="Contact removed")
+
+
+# --------------------------- Family members --------------------------- #
+@router.get("/family", response_model=list[schemas.FamilyMemberSchema])
+def list_family(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    return db.query(FamilyMember).filter(FamilyMember.citizen_id == citizen.id).all()
+
+
+@router.post("/family", response_model=schemas.FamilyMemberSchema)
+def add_family(
+    body: schemas.FamilyMemberSchema,
+    citizen: Citizen = Depends(get_current_citizen),
+    db: Session = Depends(get_db),
+):
+    fm = FamilyMember(
+        citizen_id=citizen.id,
+        member_healthpass_id=body.member_healthpass_id,
+        name=body.name,
+        relationship_type=body.relationship_type,
+        access_granted=body.access_granted,
+    )
+    db.add(fm)
+    db.commit()
+    db.refresh(fm)
+    return fm
+
+
+@router.delete("/family/{member_id}", response_model=schemas.MessageResponse)
+def remove_family(member_id: str, citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    fm = db.get(FamilyMember, member_id)
+    if not fm or fm.citizen_id != citizen.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Family member not found")
+    db.delete(fm)
+    db.commit()
+    return schemas.MessageResponse(message="Family member removed")
+
+
+# --------------------------- Notifications & access logs --------------------------- #
+@router.get("/notifications", response_model=list[schemas.NotificationSchema])
+def notifications(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    return (
+        db.query(Notification)
+        .filter(Notification.user_id == current.id)
+        .order_by(Notification.created_date.desc())
+        .limit(100)
+        .all()
+    )
+
+
+@router.put("/notifications/{notification_id}/read", response_model=schemas.MessageResponse)
+def mark_read(notification_id: str, current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    n = db.get(Notification, notification_id)
+    if not n or n.user_id != current.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Notification not found")
+    n.status = "read"
+    db.commit()
+    return schemas.MessageResponse(message="Marked read")
+
+
+@router.get("/access-logs", response_model=list[schemas.AuditLogSchema])
+def access_logs(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    """Who accessed this citizen's data (transparency, SRS 33)."""
+    return (
+        db.query(AuditLog)
+        .filter(AuditLog.target_citizen_id == citizen.id)
+        .order_by(AuditLog.created_date.desc())
+        .limit(200)
+        .all()
+    )
+
+
+def _hosp_name(db, hid):
+    h = db.get(Hospital, hid) if hid else None
+    return h.hospital_name if h else None
+
+
+def _doc_name(db, did):
+    d = db.get(Doctor, did) if did else None
+    return f"Dr. {d.first_name} {d.last_name or ''}".strip() if d else None
+
+
+@router.get("/timeline", response_model=list[schemas.TimelineEntry])
+def timeline(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    """Unified, dated medical history — visits, prescriptions, surgeries,
+    reports, diagnoses, certificates and documents."""
+    entries: list[schemas.TimelineEntry] = []
+    for v in db.query(Visit).filter(Visit.citizen_id == citizen.id):
+        entries.append(schemas.TimelineEntry(
+            kind="visit", title=f"{v.visit_type} visit — {v.reason}",
+            description=v.description, date=v.visit_date,
+            hospital=_hosp_name(db, v.hospital_id), doctor=_doc_name(db, v.doctor_id), ref_id=v.id))
+    for p in db.query(Prescription).filter(Prescription.citizen_id == citizen.id):
+        meds = ", ".join(i.medicine_name for i in p.items)
+        entries.append(schemas.TimelineEntry(
+            kind="prescription", title=f"Prescription {p.prescription_number}",
+            description=(p.diagnosis or "") + (f" — {meds}" if meds else ""), date=p.prescription_date,
+            hospital=_hosp_name(db, p.hospital_id), doctor=_doc_name(db, p.doctor_id), ref_id=p.id))
+    for s in db.query(Surgery).filter(Surgery.citizen_id == citizen.id):
+        entries.append(schemas.TimelineEntry(
+            kind="surgery", title=s.surgery_name, description=s.outcome,
+            date=s.surgery_date, hospital=_hosp_name(db, s.hospital_id),
+            doctor=_doc_name(db, s.doctor_id), ref_id=s.id))
+    for r in db.query(Report).filter(Report.citizen_id == citizen.id):
+        entries.append(schemas.TimelineEntry(
+            kind="report", title=f"{r.report_type} report {r.report_number}",
+            description=r.status, date=r.report_date, hospital=_hosp_name(db, r.hospital_id), ref_id=r.id))
+    for d in db.query(Disease).filter(Disease.citizen_id == citizen.id):
+        dt = datetime.combine(d.diagnosis_date, datetime.min.time()) if d.diagnosis_date else None
+        if dt:
+            entries.append(schemas.TimelineEntry(
+                kind="diagnosis", title=f"Diagnosis: {d.disease_name}", description=d.status,
+                date=dt, hospital=_hosp_name(db, d.hospital_id), doctor=_doc_name(db, d.doctor_id), ref_id=d.id))
+    for c in db.query(Certificate).filter(Certificate.citizen_id == citizen.id):
+        entries.append(schemas.TimelineEntry(
+            kind="certificate", title=f"{c.certificate_type} — {c.title or c.certificate_number}",
+            description=c.status, date=c.created_date, hospital=_hosp_name(db, c.hospital_id),
+            doctor=_doc_name(db, c.doctor_id), ref_id=c.id))
+    for doc in db.query(Document).filter(Document.citizen_id == citizen.id):
+        entries.append(schemas.TimelineEntry(
+            kind="document", title=f"{doc.category}: {doc.title or doc.filename}",
+            description=doc.description, date=doc.created_date,
+            hospital=_hosp_name(db, doc.hospital_id), ref_id=doc.id))
+    entries.sort(key=lambda e: e.date, reverse=True)
+    return entries
+
+
+@router.get("/health-card")
+def health_card(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db),
+                request: Request = None):
+    """Download a wallet-style HealthPass card (PDF) with QR + key details."""
+    address = db.query(Address).filter(Address.citizen_id == citizen.id).first()
+    emergency = db.query(EmergencyContact).filter(EmergencyContact.citizen_id == citizen.id).first()
+    pdf = services.health_card_pdf(citizen, address, emergency)
+    write_audit(db, user_id=citizen.user_id, role="citizen", action="health_card.downloaded",
+                request=request, target_citizen_id=citizen.id)
+    return Response(content=pdf, media_type="application/pdf",
+                    headers={"Content-Disposition": f'attachment; filename="HealthCard-{citizen.healthpass_id}.pdf"'})

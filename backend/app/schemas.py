@@ -1,0 +1,540 @@
+"""Pydantic request/response schemas."""
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+class ORMModel(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+# ----------------------------- Auth ----------------------------- #
+class CitizenRegisterRequest(BaseModel):
+    aadhaar_number: str = Field(min_length=12, max_length=12)
+    mobile_number: str = Field(min_length=10, max_length=15)
+    first_name: str
+    last_name: str | None = None
+    dob: date | None = None
+    gender: str | None = None
+    blood_group: str | None = None
+
+
+class OTPVerifyRequest(BaseModel):
+    mobile_number: str
+    otp: str
+    # registration token returned from /register, holds pending profile
+    registration_token: str | None = None
+
+
+class LoginRequest(BaseModel):
+    # identifier = mobile number, healthpass id, or email
+    identifier: str
+    password: str | None = None
+    otp: str | None = None
+
+
+class RequestOTPRequest(BaseModel):
+    identifier: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+    role: str
+    user_id: str
+    profile_id: str | None = None
+    healthpass_id: str | None = None
+    name: str | None = None
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str
+
+
+class ChangePasswordRequest(BaseModel):
+    old_password: str | None = None
+    new_password: str = Field(min_length=8)
+
+
+# ----------------------------- Citizen ----------------------------- #
+class AddressSchema(ORMModel):
+    id: str | None = None
+    country: str | None = None
+    state: str | None = None
+    city: str | None = None
+    pincode: str | None = None
+    address_line1: str | None = None
+    address_line2: str | None = None
+
+
+class CitizenProfile(ORMModel):
+    id: str
+    healthpass_id: str
+    aadhaar_last4: str | None = None
+    first_name: str
+    last_name: str | None = None
+    dob: date | None = None
+    gender: str | None = None
+    blood_group: str | None = None
+    organ_donor: bool = False
+    insurance_info: str | None = None
+
+
+class CitizenProfileUpdate(BaseModel):
+    first_name: str | None = None
+    last_name: str | None = None
+    dob: date | None = None
+    gender: str | None = None
+    blood_group: str | None = None
+    organ_donor: bool | None = None
+    insurance_info: str | None = None
+    address: AddressSchema | None = None
+
+
+class EmergencyContactSchema(ORMModel):
+    id: str | None = None
+    name: str
+    relationship_type: str | None = None
+    mobile_number: str | None = None
+
+
+class EmergencyProfile(BaseModel):
+    blood_group: str | None = None
+    allergies: list[str] = []
+    critical_diseases: list[str] = []
+    current_medications: list[str] = []
+    organ_donor: bool = False
+    insurance_info: str | None = None
+    emergency_contacts: list[EmergencyContactSchema] = []
+
+
+class FamilyMemberSchema(ORMModel):
+    id: str | None = None
+    member_healthpass_id: str | None = None
+    name: str
+    relationship_type: str
+    access_granted: bool = False
+
+
+# ----------------------------- Medical ----------------------------- #
+class DiseaseSchema(ORMModel):
+    id: str | None = None
+    citizen_id: str | None = None
+    disease_name: str
+    diagnosis_date: date | None = None
+    status: str = "active"
+    notes: str | None = None
+    hospital_id: str | None = None
+    doctor_id: str | None = None
+
+
+class AllergySchema(ORMModel):
+    id: str | None = None
+    allergen: str
+    severity: str | None = None
+    notes: str | None = None
+
+
+class PrescriptionItemSchema(ORMModel):
+    id: str | None = None
+    medicine_name: str
+    dosage: str | None = None
+    frequency: str | None = None
+    duration: str | None = None
+    instructions: str | None = None
+
+
+class PrescriptionCreate(BaseModel):
+    citizen_id: str
+    diagnosis: str | None = None
+    notes: str | None = None
+    items: list[PrescriptionItemSchema] = []
+
+
+class PrescriptionSchema(ORMModel):
+    id: str
+    prescription_number: str
+    citizen_id: str
+    doctor_id: str | None = None
+    hospital_id: str | None = None
+    diagnosis: str | None = None
+    notes: str | None = None
+    prescription_date: datetime
+    items: list[PrescriptionItemSchema] = []
+
+
+class ImplantSchema(ORMModel):
+    id: str | None = None
+    implant_type: str
+    manufacturer: str | None = None
+    serial_number: str | None = None
+
+
+class SurgeryCreate(BaseModel):
+    citizen_id: str
+    surgery_name: str
+    surgery_type: str | None = None
+    department: str | None = None
+    outcome: str | None = None
+    notes: str | None = None
+    surgery_date: datetime | None = None
+    implants: list[ImplantSchema] = []
+
+
+class SurgerySchema(ORMModel):
+    id: str
+    citizen_id: str
+    surgery_name: str
+    surgery_type: str | None = None
+    department: str | None = None
+    outcome: str | None = None
+    status: str
+    notes: str | None = None
+    surgery_date: datetime
+    hospital_id: str | None = None
+    doctor_id: str | None = None
+    implants: list[ImplantSchema] = []
+
+
+class ReportCreate(BaseModel):
+    citizen_id: str
+    report_type: str
+    file_path: str | None = None
+
+
+class ReportSchema(ORMModel):
+    id: str
+    report_number: str
+    citizen_id: str
+    report_type: str
+    status: str
+    file_path: str | None = None
+    report_date: datetime
+    hospital_id: str | None = None
+
+
+class VaccinationSchema(ORMModel):
+    id: str | None = None
+    citizen_id: str | None = None
+    vaccine_name: str
+    dose_number: int | None = None
+    vaccination_date: date | None = None
+    next_due_date: date | None = None
+    hospital_id: str | None = None
+
+
+# ----------------------------- Certificates ----------------------------- #
+class CertificateCreate(BaseModel):
+    citizen_id: str
+    certificate_type: str
+    title: str | None = None
+    details: str | None = None
+    issue_date: date | None = None
+    expiry_date: date | None = None
+
+
+class CertificateSchema(ORMModel):
+    id: str
+    certificate_number: str
+    citizen_id: str
+    hospital_id: str | None = None
+    doctor_id: str | None = None
+    certificate_type: str
+    title: str | None = None
+    details: str | None = None
+    issue_date: date | None = None
+    expiry_date: date | None = None
+    status: str
+    qr_payload: str | None = None
+    created_date: datetime
+
+
+# ----------------------------- Consent / Verification ----------------------------- #
+class ConsentCreate(BaseModel):
+    organization_id: str | None = None
+    grantee_label: str | None = None
+    consent_type: str  # one_time/24h/7d/30d/permanent
+    purpose: str | None = None
+    scope: str | None = None
+
+
+class ConsentSchema(ORMModel):
+    id: str
+    grantee_label: str | None = None
+    organization_id: str | None = None
+    consent_type: str
+    purpose: str | None = None
+    scope: str | None = None
+    start_date: datetime
+    end_date: datetime | None = None
+    status: str
+
+
+class VerificationRequestCreate(BaseModel):
+    healthpass_id: str | None = None
+    citizen_id: str | None = None
+    requester_label: str | None = None
+    request_type: str
+    purpose: str | None = None
+
+
+class VerificationRequestSchema(ORMModel):
+    id: str
+    citizen_id: str | None = None
+    requester_label: str | None = None
+    request_type: str
+    purpose: str | None = None
+    status: str
+    created_date: datetime
+
+
+class QRVerifyRequest(BaseModel):
+    qr_payload: str | None = None
+    certificate_number: str | None = None
+
+
+class VerificationResult(BaseModel):
+    result: str  # valid/invalid/expired/revoked/suspended
+    certificate_number: str | None = None
+    certificate_type: str | None = None
+    title: str | None = None
+    issuing_hospital: str | None = None
+    issuing_doctor: str | None = None
+    issue_date: date | None = None
+    expiry_date: date | None = None
+    citizen_name: str | None = None
+    verified_at: datetime
+
+
+class PatientVerifyResult(BaseModel):
+    result: str
+    name: str | None = None
+    age: int | None = None
+    gender: str | None = None
+    healthpass_id: str | None = None
+    healthpass_status: str | None = None
+
+
+# ----------------------------- Hospital / Doctor ----------------------------- #
+class HospitalRegisterRequest(BaseModel):
+    hospital_name: str
+    registration_number: str | None = None
+    state: str | None = None
+    city: str | None = None
+    address: str | None = None
+    contact_number: str | None = None
+    email: EmailStr
+    gst_number: str | None = None
+    pan_number: str | None = None
+    nabh_number: str | None = None
+    admin_password: str = Field(min_length=8)
+
+
+class HospitalSchema(ORMModel):
+    id: str
+    hospital_code: str | None = None
+    hospital_name: str
+    registration_number: str | None = None
+    state: str | None = None
+    city: str | None = None
+    status: str
+    email: str | None = None
+    created_date: datetime
+
+
+class DoctorCreate(BaseModel):
+    first_name: str
+    last_name: str | None = None
+    registration_number: str | None = None
+    specialization: str | None = None
+    qualification: str | None = None
+    experience: str | None = None
+    email: EmailStr | None = None
+    mobile: str | None = None
+
+
+class DoctorSchema(ORMModel):
+    id: str
+    doctor_code: str | None = None
+    hospital_id: str | None = None
+    registration_number: str | None = None
+    first_name: str
+    last_name: str | None = None
+    specialization: str | None = None
+    qualification: str | None = None
+    experience: str | None = None
+    email: str | None = None
+    mobile: str | None = None
+    status: str
+
+
+class DepartmentSchema(ORMModel):
+    id: str | None = None
+    department_name: str
+    head_doctor: str | None = None
+    location: str | None = None
+    status: str = "active"
+
+
+class NurseSchema(ORMModel):
+    id: str | None = None
+    name: str
+    registration_number: str | None = None
+    department: str | None = None
+    mobile: str | None = None
+    email: str | None = None
+    shift: str | None = None
+    status: str = "active"
+
+
+class AppointmentSchema(ORMModel):
+    id: str | None = None
+    citizen_id: str
+    doctor_id: str | None = None
+    department: str | None = None
+    scheduled_at: datetime | None = None
+    status: str = "scheduled"
+
+
+class PatientSearchResult(BaseModel):
+    citizen_id: str
+    healthpass_id: str
+    name: str
+    age: int | None = None
+    gender: str | None = None
+
+
+# ----------------------------- Admin / misc ----------------------------- #
+class ApprovalAction(BaseModel):
+    action: str  # approve/reject/suspend/blacklist/request_info
+    reason: str | None = None
+
+
+class NotificationSchema(ORMModel):
+    id: str
+    title: str
+    message: str | None = None
+    category: str | None = None
+    status: str
+    created_date: datetime
+
+
+class AuditLogSchema(ORMModel):
+    id: str
+    user_id: str | None = None
+    actor_role: str | None = None
+    action: str
+    target_citizen_id: str | None = None
+    ip_address: str | None = None
+    created_date: datetime
+
+
+class MessageResponse(BaseModel):
+    message: str
+    detail: str | None = None
+
+
+# ----------------------------- Visits ----------------------------- #
+class VisitCreate(BaseModel):
+    citizen_id: str
+    visit_type: str = "OPD"
+    reason: str
+    description: str | None = None
+    visit_date: datetime | None = None
+
+
+class VisitSchema(ORMModel):
+    id: str
+    citizen_id: str
+    hospital_id: str | None = None
+    doctor_id: str | None = None
+    visit_type: str
+    reason: str
+    description: str | None = None
+    visit_date: datetime
+    # decorated at serialization time by the router:
+    hospital_name: str | None = None
+    doctor_name: str | None = None
+
+
+# ----------------------------- Documents ----------------------------- #
+class DocumentSchema(ORMModel):
+    id: str
+    citizen_id: str
+    hospital_id: str | None = None
+    doctor_id: str | None = None
+    uploader_role: str | None = None
+    category: str
+    title: str | None = None
+    description: str | None = None
+    filename: str
+    content_type: str | None = None
+    size_bytes: int | None = None
+    created_date: datetime
+
+
+# ----------------------------- Timeline / full record ----------------------------- #
+class TimelineEntry(BaseModel):
+    kind: str          # visit/prescription/surgery/report/diagnosis/certificate/vaccination/document
+    title: str
+    description: str | None = None
+    date: datetime
+    hospital: str | None = None
+    doctor: str | None = None
+    ref_id: str | None = None
+
+
+class ActivityEntry(BaseModel):
+    action: str
+    patient_name: str | None = None
+    patient_healthpass_id: str | None = None
+    actor_role: str | None = None
+    date: datetime
+
+
+# ----------------------------- Family ----------------------------- #
+RELATIONSHIPS = [
+    "Father", "Mother", "Grandfather", "Grandmother", "Husband", "Wife",
+    "Son", "Daughter", "Brother", "Sister", "Guardian", "Other",
+]
+SHARE_SCOPES = ["none", "emergency", "summary", "full"]
+
+
+class FamilyAddRequest(BaseModel):
+    aadhaar_number: str = Field(min_length=12, max_length=12)
+    relationship: str
+    name: str | None = None
+    shared_scope: str = "none"  # how much of MY data this relative may see
+
+
+class FamilyAccessUpdate(BaseModel):
+    shared_scope: str  # none/emergency/summary/full
+
+
+class FamilyMemberOut(BaseModel):
+    id: str
+    name: str
+    relationship: str
+    member_healthpass_id: str | None = None
+    linked: bool = False           # true if relative has a HealthPass account
+    shared_scope: str = "none"     # what I share with them
+
+
+class SharedWithMe(BaseModel):
+    link_id: str
+    owner_name: str
+    owner_healthpass_id: str
+    relationship: str              # how the owner labelled me
+    shared_scope: str
+
+
+class FamilyHistoryEntry(BaseModel):
+    id: str | None = None
+    relation: str
+    condition: str
+    status: str = "living"
+    notes: str | None = None
+    created_date: datetime | None = None

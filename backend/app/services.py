@@ -1,0 +1,376 @@
+"""Mock external services and core utilities.
+
+In this local build the following are stubbed/mocked (clearly marked) and are
+designed to be swapped for real providers later without changing call sites:
+  - Aadhaar verification (UIDAI)        -> aadhaar.verify()
+  - OTP / SMS gateway                   -> otp.send()/otp.verify()
+  - Email gateway                       -> email.send()
+  - File storage (AWS S3 in production)  -> storage.save()
+
+Real, non-mocked utilities: ID generation, QR codes, HMAC certificate signing,
+Aadhaar field encryption.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import io
+import json
+import os
+import random
+import time
+from datetime import datetime, timezone
+
+import qrcode
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from .config import settings
+
+# --------------------------------------------------------------------------- #
+# OTP / SMS  (MOCK)
+# --------------------------------------------------------------------------- #
+# In-memory OTP store: { identifier: (otp, expires_at_epoch) }
+_OTP_STORE: dict[str, tuple[str, float]] = {}
+_DEV_OTP = "123456"  # in development the OTP is always printed and 123456 works
+
+
+class _OTPService:
+    def send(self, identifier: str) -> str:
+        otp = _DEV_OTP if settings.ENV != "production" else f"{random.randint(0, 999999):06d}"
+        _OTP_STORE[identifier] = (otp, time.time() + 300)  # 5 minute expiry
+        print(f"[MOCK SMS] OTP for {identifier}: {otp} (valid 5 min)")
+        return otp
+
+    def verify(self, identifier: str, otp: str) -> bool:
+        if settings.ENV != "production" and otp == _DEV_OTP:
+            return True
+        entry = _OTP_STORE.get(identifier)
+        if not entry:
+            return False
+        code, expires = entry
+        if time.time() > expires:
+            _OTP_STORE.pop(identifier, None)
+            return False
+        if code == otp:
+            _OTP_STORE.pop(identifier, None)
+            return True
+        return False
+
+
+otp = _OTPService()
+
+
+# --------------------------------------------------------------------------- #
+# Aadhaar verification (MOCK) + encryption (REAL)
+# --------------------------------------------------------------------------- #
+class _AadhaarService:
+    def verify(self, aadhaar_number: str) -> bool:
+        """Mock UIDAI check. Accepts any 12-digit numeric Aadhaar."""
+        return aadhaar_number.isdigit() and len(aadhaar_number) == 12
+
+    def encrypt(self, aadhaar_number: str) -> str:
+        """Symmetric encryption stub using the JWT secret as key material.
+        Aadhaar is NEVER stored in plain text (SRS 155)."""
+        key = hashlib.sha256(settings.JWT_SECRET.encode()).digest()
+        data = aadhaar_number.encode()
+        # XOR stream + base64 (demo-grade; replace with AWS KMS/AES-256-GCM in prod)
+        keystream = (key * (len(data) // len(key) + 1))[: len(data)]
+        cipher = bytes(b ^ k for b, k in zip(data, keystream))
+        return base64.b64encode(cipher).decode()
+
+    def last4(self, aadhaar_number: str) -> str:
+        return aadhaar_number[-4:]
+
+
+aadhaar = _AadhaarService()
+
+
+# --------------------------------------------------------------------------- #
+# Email (MOCK)
+# --------------------------------------------------------------------------- #
+class _EmailService:
+    def send(self, to: str, subject: str, body: str) -> None:
+        print(f"[MOCK EMAIL] to={to} subject={subject!r}\n{body}\n")
+
+
+email = _EmailService()
+
+
+# --------------------------------------------------------------------------- #
+# File storage (MOCK local; AWS S3 in production)
+# --------------------------------------------------------------------------- #
+class _StorageService:
+    def __init__(self) -> None:
+        os.makedirs(settings.FILE_STORAGE_DIR, exist_ok=True)
+
+    def save(self, category: str, filename: str, content: bytes) -> str:
+        ts = datetime.now(timezone.utc).strftime("%Y/%m")
+        folder = os.path.join(settings.FILE_STORAGE_DIR, category, ts)
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, filename)
+        with open(path, "wb") as f:
+            f.write(content)
+        # In prod this would return an s3:// path; here a relative local path.
+        return path
+
+
+storage = _StorageService()
+
+
+# --------------------------------------------------------------------------- #
+# ID generation (REAL)
+# --------------------------------------------------------------------------- #
+def _seq(db: Session, model, column) -> int:
+    return (db.query(func.count(column)).scalar() or 0) + 1
+
+
+def gen_healthpass_id(db: Session, state_code: str = "GJ") -> str:
+    from .models import Citizen
+
+    n = _seq(db, Citizen, Citizen.id)
+    year = datetime.now().year
+    return f"HP-{settings.COUNTRY_CODE}-{state_code}-{year}-{n:08d}"
+
+
+def gen_hospital_code(db: Session, state_code: str = "GUJ") -> str:
+    from .models import Hospital
+
+    n = _seq(db, Hospital, Hospital.id)
+    return f"HSP-{state_code}-{n:04d}"
+
+
+def gen_doctor_code(db: Session, state_code: str = "GUJ") -> str:
+    from .models import Doctor
+
+    n = _seq(db, Doctor, Doctor.id)
+    year = datetime.now().year
+    return f"DOC-{state_code}-{year}-{n:03d}"
+
+
+def gen_prescription_number(db: Session) -> str:
+    from .models import Prescription
+
+    n = _seq(db, Prescription, Prescription.id)
+    return f"RX-{datetime.now().year}-{n:06d}"
+
+
+def gen_report_number(db: Session) -> str:
+    from .models import Report
+
+    n = _seq(db, Report, Report.id)
+    return f"RPT-{datetime.now().year}-{n:06d}"
+
+
+def gen_certificate_number(db: Session, cert_type: str) -> str:
+    from .models import Certificate
+
+    prefix = "".join(w[0] for w in cert_type.split()[:3]).upper()[:3] or "CRT"
+    n = _seq(db, Certificate, Certificate.id)
+    return f"{prefix}-{datetime.now().year}-{n:06d}"
+
+
+# --------------------------------------------------------------------------- #
+# Certificate signing + QR (REAL)
+# --------------------------------------------------------------------------- #
+def sign_certificate(certificate_number: str, citizen_id: str, cert_type: str) -> str:
+    """Detached HMAC-SHA256 digital signature over canonical certificate fields."""
+    msg = f"{certificate_number}|{citizen_id}|{cert_type}".encode()
+    return hmac.new(settings.CERT_SIGNING_SECRET.encode(), msg, hashlib.sha256).hexdigest()
+
+
+def verify_signature(certificate_number: str, citizen_id: str, cert_type: str, signature: str) -> bool:
+    expected = sign_certificate(certificate_number, citizen_id, cert_type)
+    return hmac.compare_digest(expected, signature or "")
+
+
+def build_qr_payload(certificate_number: str, signature: str, hospital_code: str | None, doctor_code: str | None) -> str:
+    payload = {
+        "v": 1,
+        "cert": certificate_number,
+        "sig": signature[:32],  # truncated signature reference; full sig validated server-side
+        "hsp": hospital_code,
+        "doc": doctor_code,
+        "ts": int(time.time()),
+    }
+    return json.dumps(payload, separators=(",", ":"))
+
+
+def qr_png_base64(data: str) -> str:
+    """Return a base64-encoded PNG data URI for the given payload string."""
+    img = qrcode.make(data)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+def _qr_reader(data: str):
+    from reportlab.lib.utils import ImageReader
+
+    img = qrcode.make(data)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return ImageReader(buf)
+
+
+# --------------------------------------------------------------------------- #
+# PDF generation (REAL) — health card, doctor card, prescription
+# --------------------------------------------------------------------------- #
+BLUE = (0.18, 0.43, 0.84)
+
+
+def health_card_pdf(citizen, address=None, emergency=None) -> bytes:
+    """A wallet-style HealthPass health card PDF with QR + key details."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    w, h = A4
+    x, y, cw, ch = 60, h - 320, w - 120, 230
+
+    # card background
+    c.setFillColorRGB(*BLUE)
+    c.roundRect(x, y, cw, ch, 14, fill=1, stroke=0)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 22)
+    c.drawString(x + 22, y + ch - 38, "HealthPass")
+    c.setFont("Helvetica-Oblique", 10)
+    c.drawString(x + 22, y + ch - 54, "One Person. One Medical Identity.")
+
+    name = f"{citizen.first_name} {citizen.last_name or ''}".strip()
+    lines = [
+        ("Name", name),
+        ("HealthPass ID", citizen.healthpass_id),
+        ("DOB", str(citizen.dob) if citizen.dob else "—"),
+        ("Gender", citizen.gender or "—"),
+        ("Blood group", citizen.blood_group or "—"),
+    ]
+    if address:
+        addr = ", ".join(filter(None, [address.address_line1, address.city, address.state, address.pincode]))
+        lines.append(("Address", addr or "—"))
+    if emergency:
+        lines.append(("Emergency", f"{emergency.name} · {emergency.mobile_number or ''}"))
+    lines.append(("Organ donor", "Yes" if citizen.organ_donor else "No"))
+
+    ty = y + ch - 82
+    for label, val in lines:
+        c.setFont("Helvetica", 8)
+        c.drawString(x + 22, ty, label.upper())
+        c.setFont("Helvetica-Bold", 12)
+        c.drawString(x + 22, ty - 14, str(val)[:48])
+        ty -= 30
+
+    c.drawImage(_qr_reader(f"HEALTHPASS:{citizen.healthpass_id}"),
+                x + cw - 150, y + 30, width=120, height=120)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica", 7)
+    c.drawCentredString(x + cw - 90, y + 20, "Scan to verify identity")
+
+    c.setFillColorRGB(0.4, 0.45, 0.5)
+    c.setFont("Helvetica", 8)
+    c.drawString(60, 60, "This card is digitally generated by HealthPass. Verify authenticity via the HealthPass portal.")
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def doctor_card_pdf(doctor, hospital=None) -> bytes:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    w, h = A4
+    x, y, cw, ch = 60, h - 300, w - 120, 210
+    c.setFillColorRGB(0.12, 0.32, 0.62)
+    c.roundRect(x, y, cw, ch, 14, fill=1, stroke=0)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 18)
+    c.drawString(x + 22, y + ch - 34, "HealthPass — Doctor ID")
+    name = f"Dr. {doctor.first_name} {doctor.last_name or ''}".strip()
+    rows = [
+        ("Name", name),
+        ("Doctor ID", doctor.doctor_code or "—"),
+        ("Registration", doctor.registration_number or "—"),
+        ("Specialization", doctor.specialization or "—"),
+        ("Hospital", hospital.hospital_name if hospital else "—"),
+        ("Status", doctor.status),
+    ]
+    ty = y + ch - 64
+    for label, val in rows:
+        c.setFont("Helvetica", 8)
+        c.drawString(x + 22, ty, label.upper())
+        c.setFont("Helvetica-Bold", 12)
+        c.drawString(x + 22, ty - 14, str(val)[:46])
+        ty -= 26
+    c.drawImage(_qr_reader(f"HP-DOCTOR:{doctor.doctor_code}"),
+                x + cw - 140, y + 30, width=110, height=110)
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def prescription_pdf(rx, citizen, doctor=None, hospital=None) -> bytes:
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    w, h = A4
+    c.setFillColorRGB(*BLUE)
+    c.rect(0, h - 70, w, 70, fill=1, stroke=0)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 20)
+    c.drawString(50, h - 45, hospital.hospital_name if hospital else "HealthPass")
+    c.setFont("Helvetica", 9)
+    c.drawString(50, h - 60, "Digital Prescription")
+
+    c.setFillColorRGB(0.1, 0.15, 0.2)
+    y = h - 100
+    c.setFont("Helvetica", 10)
+    c.drawString(50, y, f"Prescription #: {rx.prescription_number}")
+    c.drawRightString(w - 50, y, f"Date: {rx.prescription_date:%d-%b-%Y}")
+    y -= 18
+    c.drawString(50, y, f"Patient: {citizen.first_name} {citizen.last_name or ''}  ({citizen.healthpass_id})")
+    y -= 16
+    if doctor:
+        c.drawString(50, y, f"Doctor: Dr. {doctor.first_name} {doctor.last_name or ''}  [{doctor.doctor_code or ''}]")
+        y -= 16
+    if rx.diagnosis:
+        c.drawString(50, y, f"Diagnosis: {rx.diagnosis}")
+        y -= 16
+
+    y -= 10
+    c.setFont("Helvetica-Bold", 11)
+    c.drawString(50, y, "Medicines")
+    y -= 6
+    c.line(50, y, w - 50, y)
+    y -= 18
+    c.setFont("Helvetica-Bold", 9)
+    for label, dx in [("Medicine", 50), ("Dosage", 240), ("Frequency", 330), ("Duration", 450)]:
+        c.drawString(dx, y, label)
+    y -= 4
+    c.line(50, y, w - 50, y)
+    y -= 16
+    c.setFont("Helvetica", 9)
+    for it in rx.items:
+        c.drawString(50, y, (it.medicine_name or "")[:32])
+        c.drawString(240, y, (it.dosage or "")[:14])
+        c.drawString(330, y, (it.frequency or "")[:18])
+        c.drawString(450, y, (it.duration or "")[:16])
+        y -= 16
+        if it.instructions:
+            c.setFont("Helvetica-Oblique", 8)
+            c.drawString(60, y, f"↳ {it.instructions[:90]}")
+            c.setFont("Helvetica", 9)
+            y -= 14
+
+    c.setFillColorRGB(0.4, 0.45, 0.5)
+    c.setFont("Helvetica", 8)
+    c.drawString(50, 60, "Generated by HealthPass. This is a digitally generated prescription.")
+    c.showPage()
+    c.save()
+    return buf.getvalue()

@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+backend/.env
+backend/healthpass.db
+backend/storage/
+
+# Node
+node_modules/
+frontend/dist/
+.DS_Store
+
+
+@"
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+build/
+.next/
+coverage/
+*.log
+"@ | Out-File -Encoding utf8 .gitignore

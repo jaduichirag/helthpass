@@ -1,0 +1,234 @@
+import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { api } from "../api";
+import { useAuth } from "../auth";
+import { Badge } from "../components";
+
+function AuthShell({ children }) {
+  return (
+    <div className="auth-wrap">
+      <div className="auth-card">
+        <div className="auth-brand">HealthPass<small>One Person. One Medical Identity.</small></div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function Login() {
+  const { login } = useAuth();
+  const nav = useNavigate();
+  const [mode, setMode] = useState("citizen");
+  const [identifier, setId] = useState("");
+  const [otp, setOtp] = useState("");
+  const [password, setPw] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+
+  const sendOtp = async () => {
+    setErr(""); setMsg("");
+    try {
+      await api.post("/auth/request-otp", { identifier }, false);
+      setOtpSent(true);
+      setMsg("OTP sent. In this demo build, use 123456.");
+    } catch (e) { setErr(e.message); }
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setErr("");
+    try {
+      const body = mode === "citizen" ? { identifier, otp } : { identifier, password };
+      const data = await api.post("/auth/login", body, false);
+      login(data);
+      nav("/");
+    } catch (e) { setErr(e.message); }
+  };
+
+  return (
+    <AuthShell>
+      <div className="tabs">
+        <div className={`tab ${mode === "citizen" ? "active" : ""}`} onClick={() => setMode("citizen")}>Citizen</div>
+        <div className={`tab ${mode === "staff" ? "active" : ""}`} onClick={() => setMode("staff")}>Hospital / Admin / Verifier</div>
+      </div>
+      {err && <div className="error">{err}</div>}
+      {msg && <div className="success">{msg}</div>}
+      <form onSubmit={submit}>
+        <label>{mode === "citizen" ? "Mobile number or HealthPass ID" : "Email"}</label>
+        <input value={identifier} onChange={(e) => setId(e.target.value)} placeholder={mode === "citizen" ? "9990000001 or HP-IND-GJ-..." : "you@org.in"} required />
+        {mode === "citizen" ? (
+          <>
+            {!otpSent ? (
+              <button type="button" className="btn secondary" style={{ marginTop: 12 }} onClick={sendOtp}>Send OTP</button>
+            ) : (
+              <>
+                <label>OTP</label>
+                <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="123456" required />
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <label>Password</label>
+            <input type="password" value={password} onChange={(e) => setPw(e.target.value)} required />
+          </>
+        )}
+        <button className="btn" style={{ marginTop: 16, width: "100%" }}
+          disabled={mode === "citizen" && !otpSent}>Log in</button>
+      </form>
+      <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>
+        New here? <Link to="/register">Register as a citizen</Link> · <Link to="/register-hospital">Register a hospital</Link>
+      </p>
+    </AuthShell>
+  );
+}
+
+export function Register() {
+  const { login } = useAuth();
+  const nav = useNavigate();
+  const [step, setStep] = useState(1);
+  const [form, setForm] = useState({ aadhaar_number: "", mobile_number: "", first_name: "", last_name: "", gender: "", blood_group: "", dob: "" });
+  const [token, setToken] = useState("");
+  const [otp, setOtp] = useState("");
+  const [err, setErr] = useState("");
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const start = async (e) => {
+    e.preventDefault(); setErr("");
+    try {
+      const payload = { ...form };
+      if (!payload.dob) delete payload.dob;
+      const res = await api.post("/auth/register", payload, false);
+      const t = (res.detail || "").replace("registration_token=", "");
+      setToken(t); setStep(2);
+    } catch (e) { setErr(e.message); }
+  };
+  const verify = async (e) => {
+    e.preventDefault(); setErr("");
+    try {
+      const data = await api.post("/auth/verify-otp", { mobile_number: form.mobile_number, otp, registration_token: token }, false);
+      login(data); nav("/dashboard");
+    } catch (e) { setErr(e.message); }
+  };
+
+  return (
+    <AuthShell>
+      <h2 style={{ textAlign: "center", fontSize: 18 }}>Citizen Registration</h2>
+      {err && <div className="error">{err}</div>}
+      {step === 1 ? (
+        <form onSubmit={start}>
+          <div className="row">
+            <div><label>First name</label><input value={form.first_name} onChange={set("first_name")} required /></div>
+            <div><label>Last name</label><input value={form.last_name} onChange={set("last_name")} /></div>
+          </div>
+          <label>Aadhaar number (12 digits)</label>
+          <input value={form.aadhaar_number} onChange={set("aadhaar_number")} maxLength={12} placeholder="111122223333" required />
+          <label>Mobile number</label>
+          <input value={form.mobile_number} onChange={set("mobile_number")} placeholder="9990000009" required />
+          <div className="row">
+            <div><label>Date of birth</label><input type="date" value={form.dob} onChange={set("dob")} /></div>
+            <div><label>Gender</label>
+              <select value={form.gender} onChange={set("gender")}><option value="">—</option><option>Male</option><option>Female</option><option>Other</option></select></div>
+            <div><label>Blood group</label>
+              <select value={form.blood_group} onChange={set("blood_group")}><option value="">—</option>{["O+","O-","A+","A-","B+","B-","AB+","AB-"].map(b=> <option key={b}>{b}</option>)}</select></div>
+          </div>
+          <button className="btn" style={{ marginTop: 16, width: "100%" }}>Continue</button>
+        </form>
+      ) : (
+        <form onSubmit={verify}>
+          <div className="success">OTP sent to {form.mobile_number}. Use 123456 in this demo.</div>
+          <label>Enter OTP</label>
+          <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="123456" required />
+          <button className="btn" style={{ marginTop: 16, width: "100%" }}>Verify & create HealthPass ID</button>
+        </form>
+      )}
+      <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">Back to login</Link></p>
+    </AuthShell>
+  );
+}
+
+export function HospitalRegister() {
+  const nav = useNavigate();
+  const [form, setForm] = useState({ hospital_name: "", registration_number: "", state: "", city: "", email: "", contact_number: "", admin_password: "" });
+  const [done, setDone] = useState(false);
+  const [err, setErr] = useState("");
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const submit = async (e) => {
+    e.preventDefault(); setErr("");
+    try { await api.post("/hospitals/register", form, false); setDone(true); }
+    catch (e) { setErr(e.message); }
+  };
+  return (
+    <AuthShell>
+      <h2 style={{ textAlign: "center", fontSize: 18 }}>Hospital Registration</h2>
+      {err && <div className="error">{err}</div>}
+      {done ? (
+        <>
+          <div className="success">Submitted! Your hospital is <Badge status="pending" /> admin approval. You can log in once approved with the admin email and password you set.</div>
+          <button className="btn" style={{ width: "100%", marginTop: 12 }} onClick={() => nav("/login")}>Go to login</button>
+        </>
+      ) : (
+        <form onSubmit={submit}>
+          <label>Hospital name</label><input value={form.hospital_name} onChange={set("hospital_name")} required />
+          <div className="row">
+            <div><label>Registration no.</label><input value={form.registration_number} onChange={set("registration_number")} /></div>
+            <div><label>State</label><input value={form.state} onChange={set("state")} /></div>
+            <div><label>City</label><input value={form.city} onChange={set("city")} /></div>
+          </div>
+          <label>Admin email</label><input type="email" value={form.email} onChange={set("email")} required />
+          <label>Contact number</label><input value={form.contact_number} onChange={set("contact_number")} />
+          <label>Admin password</label><input type="password" value={form.admin_password} onChange={set("admin_password")} minLength={8} required />
+          <button className="btn" style={{ marginTop: 16, width: "100%" }}>Submit for approval</button>
+        </form>
+      )}
+      <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">Back to login</Link></p>
+    </AuthShell>
+  );
+}
+
+export function PublicVerify() {
+  const [value, setValue] = useState("");
+  const [result, setResult] = useState(null);
+  const [err, setErr] = useState("");
+  const verify = async (e) => {
+    e.preventDefault(); setErr(""); setResult(null);
+    try {
+      const looksJson = value.trim().startsWith("{");
+      const body = looksJson ? { qr_payload: value } : { certificate_number: value.trim() };
+      const r = await api.post("/verify/certificate", body, false);
+      setResult(r);
+    } catch (e) { setErr(e.message); }
+  };
+  return (
+    <AuthShell>
+      <h2 style={{ textAlign: "center", fontSize: 18 }}>Certificate / QR Verification</h2>
+      <p className="muted" style={{ fontSize: 13 }}>Public, consent-free certificate validity check (e.g. airport, employer). No medical data is exposed.</p>
+      {err && <div className="error">{err}</div>}
+      <form onSubmit={verify}>
+        <label>Certificate number or scanned QR payload</label>
+        <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="MF-2026-000001" required />
+        <button className="btn" style={{ marginTop: 14, width: "100%" }}>Verify</button>
+      </form>
+      {result && (
+        <div className="card section-gap">
+          <div style={{ fontSize: 18, marginBottom: 8 }}>
+            Result: <Badge status={result.result} />
+          </div>
+          {result.result !== "invalid" && (
+            <table><tbody>
+              <tr><th>Type</th><td>{result.certificate_type}</td></tr>
+              <tr><th>Number</th><td>{result.certificate_number}</td></tr>
+              <tr><th>Holder</th><td>{result.citizen_name}</td></tr>
+              <tr><th>Hospital</th><td>{result.issuing_hospital}</td></tr>
+              <tr><th>Doctor</th><td>{result.issuing_doctor}</td></tr>
+              <tr><th>Issued</th><td>{result.issue_date}</td></tr>
+              <tr><th>Expires</th><td>{result.expiry_date || "—"}</td></tr>
+            </tbody></table>
+          )}
+        </div>
+      )}
+      <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">Back to login</Link></p>
+    </AuthShell>
+  );
+}

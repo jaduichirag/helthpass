@@ -1,0 +1,317 @@
+from datetime import date, datetime, timedelta, timezone
+
+from app.database import SessionLocal, init_db
+from app import services
+from app.models import (
+    Address, Allergy, Appointment, AuditLog, Certificate, Citizen, ConsentRecord,
+    Department, Disease, Doctor, Document, EmergencyContact, FamilyHistory,
+    FamilyMember, Hospital, Implant, Notification, Nurse, Organization, Prescription,
+    PrescriptionItem, Report, Role, Surgery, User, Vaccination, VerificationLog,
+    VerificationRequest, Visit,
+)
+from app.security import hash_password
+
+
+def _issue_cert(db, citizen, hospital, doctor, ctype, title, details, expiry=None, issue=None):
+    number = services.gen_certificate_number(db, ctype)
+    sig = services.sign_certificate(number, citizen.id, ctype)
+    cert = Certificate(
+        certificate_number=number, citizen_id=citizen.id, hospital_id=hospital.id,
+        doctor_id=doctor.id, certificate_type=ctype, title=title, details=details,
+        issue_date=issue or date.today(), expiry_date=expiry, signature=sig,
+        qr_payload=services.build_qr_payload(number, sig, hospital.hospital_code, doctor.doctor_code),
+        status="issued",
+    )
+    db.add(cert)
+    db.flush()
+    return cert
+
+
+def _prescription(db, citizen, doctor, hospital, diagnosis, items):
+    rx = Prescription(prescription_number=services.gen_prescription_number(db),
+                      citizen_id=citizen.id, doctor_id=doctor.id, hospital_id=hospital.id,
+                      diagnosis=diagnosis)
+    for m in items:
+        rx.items.append(PrescriptionItem(**m))
+    db.add(rx)
+    db.flush()
+    return rx
+
+
+def _report(db, citizen, doctor, hospital, rtype):
+    r = Report(report_number=services.gen_report_number(db), citizen_id=citizen.id,
+               hospital_id=hospital.id, doctor_id=doctor.id, report_type=rtype, status="final")
+    db.add(r)
+    db.flush()
+    return r
+
+
+def run():
+    init_db()
+    db = SessionLocal()
+    try:
+        if db.query(User).filter(User.user_type == "admin").first():
+            print("Seed data already present. Skipping. (Delete healthpass.db to reseed.)")
+            return
+
+        for name in ["citizen", "doctor", "nurse", "hospital_admin", "verifier", "government", "admin"]:
+            db.add(Role(role_name=name))
+
+        admin = User(user_type="admin", email="admin@healthpass.in",
+                     password_hash=hash_password("Admin@12345"), status="active")
+        gov = User(user_type="government", email="gov@healthpass.in",
+                   password_hash=hash_password("Gov@12345"), status="active")
+        db.add_all([admin, gov])
+
+        # Approved hospital + admin
+        hosp_user = User(user_type="hospital_admin", email="city.hospital@healthpass.in",
+                         mobile_number="9876500001", password_hash=hash_password("Hospital@123"),
+                         status="active")
+        db.add(hosp_user)
+        db.flush()
+        hospital = Hospital(
+            hospital_code="HSP-GUJ-0001", hospital_name="City General Hospital",
+            registration_number="GJ-REG-1001", gst_number="24ABCDE1234F1Z5", pan_number="ABCDE1234F",
+            nabh_number="NABH-2026-001", state="Gujarat", city="Ahmedabad",
+            address="Civil Road, Ahmedabad", contact_number="9876500001",
+            email="city.hospital@healthpass.in", admin_user_id=hosp_user.id, status="approved",
+        )
+        db.add(hospital)
+        db.flush()
+        db.add_all([
+            Department(hospital_id=hospital.id, department_name="Cardiology", head_doctor="Dr. Sharma"),
+            Department(hospital_id=hospital.id, department_name="Orthopedics"),
+            Department(hospital_id=hospital.id, department_name="General Medicine"),
+        ])
+        db.add(Nurse(hospital_id=hospital.id, name="Sunita Rao", registration_number="NUR-2201",
+                     department="Cardiology", mobile="9876500077", shift="Day", status="active"))
+
+        # PENDING hospital
+        ph_user = User(user_type="hospital_admin", email="sunrise.clinic@healthpass.in",
+                       mobile_number="9876500002", password_hash=hash_password("Hospital@123"),
+                       status="active")
+        db.add(ph_user)
+        db.flush()
+        db.add(Hospital(hospital_name="Sunrise Clinic", registration_number="GJ-REG-2002",
+                        state="Gujarat", city="Surat", email="sunrise.clinic@healthpass.in",
+                        contact_number="9876500002", admin_user_id=ph_user.id, status="pending"))
+
+        # Approved doctor
+        doc_user = User(user_type="doctor", email="dr.sharma@cityhospital.in",
+                        password_hash=hash_password("Doctor@123"), status="active")
+        db.add(doc_user)
+        db.flush()
+        doctor = Doctor(
+            user_id=doc_user.id, hospital_id=hospital.id, doctor_code="DOC-GUJ-2026-001",
+            registration_number="MCI-55123", first_name="Anil", last_name="Sharma",
+            specialization="Cardiology", qualification="MBBS, MD", experience="12 years",
+            email="dr.sharma@cityhospital.in", mobile="9876500010", status="approved",
+        )
+        db.add(doctor)
+        db.flush()
+
+        # PENDING doctor
+        db.add(Doctor(hospital_id=hospital.id, doctor_code="DOC-GUJ-2026-002",
+                      registration_number="MCI-66234", first_name="Priya", last_name="Verma",
+                      specialization="Orthopedics", qualification="MS Ortho", experience="6 years",
+                      email="dr.verma@cityhospital.in", mobile="9876500011", status="pending"))
+
+        # Approved verifier (airport)
+        ver_user = User(user_type="verifier", email="airport@healthpass.in",
+                        password_hash=hash_password("Verify@123"), status="active")
+        db.add(ver_user)
+        db.flush()
+        org = Organization(name="Ahmedabad International Airport", org_type="airport",
+                           registration_number="AAI-001", email="airport@healthpass.in",
+                           admin_user_id=ver_user.id, status="approved")
+        db.add(org)
+        db.flush()
+
+        # PENDING verifier (insurance)
+        ins_user = User(user_type="verifier", email="claims@acmeinsure.in",
+                        password_hash=hash_password("Verify@123"), status="active")
+        db.add(ins_user)
+        db.flush()
+        db.add(Organization(name="Acme Health Insurance", org_type="insurance",
+                            registration_number="IRDAI-7788", email="claims@acmeinsure.in",
+                            admin_user_id=ins_user.id, status="pending"))
+
+        # Citizens
+        citizens_info = [
+            ("111122223333", "9990000001", "Ravi", "Patel", date(1985, 4, 12), "Male", "O+"),
+            ("222233334444", "9990000002", "Meera", "Shah", date(1992, 9, 30), "Female", "A+"),
+        ]
+        created = []
+        for aadhaar, mobile, fn, ln, dob, gender, bg in citizens_info:
+            cu = User(user_type="citizen", mobile_number=mobile, status="active")
+            db.add(cu)
+            db.flush()
+            c = Citizen(
+                user_id=cu.id, healthpass_id=services.gen_healthpass_id(db),
+                aadhaar_encrypted=services.aadhaar.encrypt(aadhaar),
+                aadhaar_last4=services.aadhaar.last4(aadhaar),
+                first_name=fn, last_name=ln, dob=dob, gender=gender, blood_group=bg,
+                organ_donor=True, insurance_info="Star Health - Policy SH-99812",
+            )
+            db.add(c)
+            db.flush()
+            db.add(Address(citizen_id=c.id, country="India", state="Gujarat", city="Ahmedabad",
+                           pincode="380001", address_line1="12 MG Road"))
+            db.add(EmergencyContact(citizen_id=c.id, name=fn + " spouse",
+                                    relationship_type="Spouse", mobile_number="9990001111"))
+            created.append(c)
+
+        ravi, meera = created
+
+        # Ravi: full history
+        db.add_all([
+            Disease(citizen_id=ravi.id, doctor_id=doctor.id, hospital_id=hospital.id,
+                    disease_name="Type 2 Diabetes", diagnosis_date=date(2020, 1, 15), status="active"),
+            Disease(citizen_id=ravi.id, doctor_id=doctor.id, hospital_id=hospital.id,
+                    disease_name="Hypertension", diagnosis_date=date(2021, 6, 1), status="active"),
+            Allergy(citizen_id=ravi.id, allergen="Penicillin", severity="High"),
+        ])
+        _prescription(db, ravi, doctor, hospital, "Diabetes management", [
+            {"medicine_name": "Metformin", "dosage": "500mg", "frequency": "Twice daily", "duration": "90 days"},
+            {"medicine_name": "Telmisartan", "dosage": "40mg", "frequency": "Once daily", "duration": "90 days"},
+        ])
+        surgery = Surgery(citizen_id=ravi.id, doctor_id=doctor.id, hospital_id=hospital.id,
+                          surgery_name="Knee Replacement", surgery_type="Orthopedic",
+                          department="Orthopedics", outcome="Successful",
+                          surgery_date=datetime(2023, 3, 10, tzinfo=timezone.utc))
+        surgery.implants.append(Implant(implant_type="Artificial Knee Joint",
+                                         manufacturer="OrthoMed", serial_number="OM-KJ-88231"))
+        db.add(surgery)
+        _report(db, ravi, doctor, hospital, "Blood Test")
+        db.add(Vaccination(citizen_id=ravi.id, hospital_id=hospital.id, vaccine_name="COVID-19",
+                           dose_number=2, vaccination_date=date(2022, 1, 10)))
+        ravi_fit = _issue_cert(db, ravi, hospital, doctor, "Medical Fitness", "Fit for employment",
+                               "Patient is medically fit for sedentary work.",
+                               expiry=date.today() + timedelta(days=365))
+        _issue_cert(db, ravi, hospital, doctor, "Implant Certificate", "Artificial Knee Joint Implant",
+                    "Metallic orthopedic implant. May trigger metal detectors.",
+                    issue=date(2023, 3, 12))
+        db.add(Appointment(citizen_id=ravi.id, doctor_id=doctor.id, hospital_id=hospital.id,
+                           department="Cardiology", scheduled_at=datetime.now(timezone.utc),
+                           status="scheduled"))
+
+        # Meera: complete lighter history
+        db.add(Disease(citizen_id=meera.id, doctor_id=doctor.id, hospital_id=hospital.id,
+                       disease_name="Asthma", diagnosis_date=date(2019, 8, 5), status="resolved"))
+        db.add(Allergy(citizen_id=meera.id, allergen="Dust mites", severity="Medium"))
+        _prescription(db, meera, doctor, hospital, "Seasonal allergy", [
+            {"medicine_name": "Cetirizine", "dosage": "10mg", "frequency": "Once daily", "duration": "14 days"},
+        ])
+        _report(db, meera, doctor, hospital, "X-Ray")
+        db.add(Vaccination(citizen_id=meera.id, hospital_id=hospital.id, vaccine_name="Influenza",
+                           dose_number=1, vaccination_date=date(2025, 11, 1),
+                           next_due_date=date(2026, 11, 1)))
+        _issue_cert(db, meera, hospital, doctor, "Medical Fitness", "Fit for travel",
+                    "Patient is medically fit to travel.", expiry=date.today() + timedelta(days=180))
+        db.add(Appointment(citizen_id=meera.id, doctor_id=doctor.id, hospital_id=hospital.id,
+                           department="General Medicine",
+                           scheduled_at=datetime.now(timezone.utc) + timedelta(days=2), status="confirmed"))
+
+        # Visits (encounter history with date/time + reason + description)
+        db.add_all([
+            Visit(citizen_id=ravi.id, hospital_id=hospital.id, doctor_id=doctor.id,
+                  visit_type="OPD", reason="Routine diabetes check-up",
+                  description="HbA1c reviewed; Metformin continued. BP slightly elevated.",
+                  visit_date=datetime(2026, 5, 2, 10, 30, tzinfo=timezone.utc),
+                  created_by_user_id=doc_user.id),
+            Visit(citizen_id=ravi.id, hospital_id=hospital.id, doctor_id=doctor.id,
+                  visit_type="Follow-up", reason="Knee pain review",
+                  description="Post knee-replacement follow-up. Healing well.",
+                  visit_date=datetime(2026, 6, 10, 16, 0, tzinfo=timezone.utc),
+                  created_by_user_id=doc_user.id),
+            Visit(citizen_id=meera.id, hospital_id=hospital.id, doctor_id=doctor.id,
+                  visit_type="OPD", reason="Cough and breathlessness",
+                  description="Seasonal allergy flare. Cetirizine prescribed; chest X-ray ordered.",
+                  visit_date=datetime(2026, 6, 12, 9, 15, tzinfo=timezone.utc),
+                  created_by_user_id=doc_user.id),
+        ])
+
+        # Sample uploaded document (a discharge summary text file) for Ravi
+        sample = ("DISCHARGE SUMMARY\nCity General Hospital\n\n"
+                  "Patient: Ravi Patel\nProcedure: Knee Replacement\n"
+                  "Outcome: Successful. Advised physiotherapy for 6 weeks.\n").encode()
+        dpath = services.storage.save("documents", "discharge_summary_ravi.txt", sample)
+        db.add(Document(citizen_id=ravi.id, hospital_id=hospital.id, doctor_id=doctor.id,
+                        uploaded_by_user_id=doc_user.id, uploader_role="doctor",
+                        category="Discharge Summary", title="Knee Replacement — Discharge Summary",
+                        description="Post-operative discharge summary",
+                        filename="discharge_summary_ravi.txt", content_type="text/plain",
+                        file_path=dpath, size_bytes=len(sample)))
+
+        # Family links: Ravi shares FULL with Meera; Meera shares only EMERGENCY with Ravi.
+        db.add(FamilyMember(citizen_id=ravi.id, member_citizen_id=meera.id,
+                            member_healthpass_id=meera.healthpass_id, member_aadhaar_last4="4444",
+                            name="Meera Shah", relationship_type="Wife",
+                            shared_scope="full", access_granted=True))
+        db.add(FamilyMember(citizen_id=meera.id, member_citizen_id=ravi.id,
+                            member_healthpass_id=ravi.healthpass_id, member_aadhaar_last4="3333",
+                            name="Ravi Patel", relationship_type="Husband",
+                            shared_scope="emergency", access_granted=True))
+        db.add_all([
+            FamilyHistory(citizen_id=ravi.id, relation="Father", condition="Type 2 Diabetes",
+                          status="deceased", notes="Diagnosed at 50"),
+            FamilyHistory(citizen_id=ravi.id, relation="Mother", condition="Hypertension",
+                          status="living"),
+        ])
+
+        # Notifications, consent, verification request
+        db.add_all([
+            Notification(user_id=ravi.user_id, title="New prescription",
+                         message="Prescription issued by City General Hospital", category="prescription"),
+            Notification(user_id=ravi.user_id, title="Certificate issued",
+                         message="Your Medical Fitness certificate is ready", category="certificate"),
+            Notification(user_id=meera.user_id, title="Welcome to HealthPass",
+                         message="Your medical identity is active.", category="info"),
+        ])
+        db.add(VerificationRequest(citizen_id=ravi.id, organization_id=org.id,
+                                   requester_label=org.name, request_type="Implant Certificate",
+                                   purpose="Airport security implant verification", status="pending"))
+        db.add(ConsentRecord(citizen_id=ravi.id, organization_id=org.id, grantee_label=org.name,
+                             consent_type="7d", purpose="Implant verification", scope="implant",
+                             end_date=datetime.now(timezone.utc) + timedelta(days=7), status="active"))
+
+        db.flush()
+        db.add_all([
+            VerificationLog(certificate_id=ravi_fit.id, organization_label=org.name,
+                            verifier_user_id=ver_user.id, certificate_type="Medical Fitness",
+                            result="valid", ip_address="10.0.0.5"),
+            VerificationLog(organization_label=org.name, verifier_user_id=ver_user.id,
+                            certificate_type="Disability", result="invalid", ip_address="10.0.0.9"),
+        ])
+        db.add_all([
+            AuditLog(user_id=doc_user.id, actor_role="doctor", action="patient.profile.viewed",
+                     target_citizen_id=ravi.id, ip_address="10.0.0.2"),
+            AuditLog(user_id=ver_user.id, actor_role="verifier", action="verify.patient",
+                     target_citizen_id=ravi.id, ip_address="10.0.0.5"),
+            AuditLog(user_id=doc_user.id, actor_role="doctor", action="record.prescription.created",
+                     target_citizen_id=meera.id, ip_address="10.0.0.2"),
+        ])
+
+        db.commit()
+
+        print("\n=== HealthPass demo data seeded ===")
+        print("Platform Admin : admin@healthpass.in / Admin@12345")
+        print("Government     : gov@healthpass.in / Gov@12345")
+        print("Hospital Admin : city.hospital@healthpass.in / Hospital@123   (approved)")
+        print("Hospital (2)   : sunrise.clinic@healthpass.in / Hospital@123  (PENDING approval)")
+        print("Doctor         : dr.sharma@cityhospital.in / Doctor@123       (approved)")
+        print("Verifier       : airport@healthpass.in / Verify@123           (approved)")
+        print("Verifier (2)   : claims@acmeinsure.in / Verify@123            (PENDING approval)")
+        print("Citizen login (OTP = 123456):")
+        for c in created:
+            print("   " + c.first_name + " " + (c.last_name or "") + "  mobile=" +
+                  c.user.mobile_number + "  HealthPass ID=" + c.healthpass_id)
+        print("Family demo: Ravi (Aadhaar 1111 2222 3333) shares FULL with Meera;")
+        print("             Meera (Aadhaar 2222 3333 4444) shares EMERGENCY-only with Ravi.")
+        print("Sample certificate to verify publicly: " + ravi_fit.certificate_number)
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    run()

@@ -1,0 +1,94 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import "./styles.css";
+import { AuthProvider, useAuth } from "./auth";
+import { Protected } from "./components";
+
+import { Login, Register, HospitalRegister, PublicVerify } from "./pages/auth";
+import {
+  CitizenDashboard, Profile, Diseases, Prescriptions, Surgeries, Reports,
+  Vaccinations, Certificates, Emergency, Consent, VerificationRequests,
+  Notifications, AccessLogs, History, Documents, Family,
+} from "./pages/citizen";
+import {
+  HospitalDashboard, PatientSearch, RegisterPatient, PatientProfile,
+  Doctors, Departments, Appointments, HospitalActivity,
+} from "./pages/hospital";
+import { VerifierVerify, VerifierRequests, VerifierHistory } from "./pages/verifier";
+import {
+  AdminDashboard, AdminHospitals, AdminDoctors, AdminVerifiers, AdminUsers,
+  AdminAudit, AdminPermissions,
+} from "./pages/admin";
+
+function Home() {
+  const { session } = useAuth();
+  if (!session) return <Navigate to="/login" replace />;
+  const dest = {
+    citizen: "/dashboard", hospital_admin: "/h/dashboard", doctor: "/h/dashboard",
+    verifier: "/v/verify", admin: "/a/dashboard", government: "/a/dashboard",
+  }[session.role] || "/login";
+  return <Navigate to={dest} replace />;
+}
+
+const C = ["citizen"], H = ["hospital_admin", "doctor", "nurse"], V = ["verifier"], A = ["admin", "government"];
+
+ReactDOM.createRoot(document.getElementById("root")).render(
+  <React.StrictMode>
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/register-hospital" element={<HospitalRegister />} />
+          <Route path="/verify" element={<PublicVerify />} />
+
+          {/* Citizen */}
+          <Route path="/dashboard" element={<Protected roles={C}><CitizenDashboard /></Protected>} />
+          <Route path="/profile" element={<Protected roles={C}><Profile /></Protected>} />
+          <Route path="/history" element={<Protected roles={C}><History /></Protected>} />
+          <Route path="/documents" element={<Protected roles={C}><Documents /></Protected>} />
+          <Route path="/family" element={<Protected roles={C}><Family /></Protected>} />
+          <Route path="/diseases" element={<Protected roles={C}><Diseases /></Protected>} />
+          <Route path="/prescriptions" element={<Protected roles={C}><Prescriptions /></Protected>} />
+          <Route path="/surgeries" element={<Protected roles={C}><Surgeries /></Protected>} />
+          <Route path="/reports" element={<Protected roles={C}><Reports /></Protected>} />
+          <Route path="/vaccinations" element={<Protected roles={C}><Vaccinations /></Protected>} />
+          <Route path="/certificates" element={<Protected roles={C}><Certificates /></Protected>} />
+          <Route path="/emergency" element={<Protected roles={C}><Emergency /></Protected>} />
+          <Route path="/consent" element={<Protected roles={C}><Consent /></Protected>} />
+          <Route path="/requests" element={<Protected roles={C}><VerificationRequests /></Protected>} />
+          <Route path="/notifications" element={<Protected roles={C}><Notifications /></Protected>} />
+          <Route path="/access-logs" element={<Protected roles={C}><AccessLogs /></Protected>} />
+
+          {/* Hospital */}
+          <Route path="/h/dashboard" element={<Protected roles={H}><HospitalDashboard /></Protected>} />
+          <Route path="/h/patients" element={<Protected roles={H}><PatientSearch /></Protected>} />
+          <Route path="/h/register-patient" element={<Protected roles={H}><RegisterPatient /></Protected>} />
+          <Route path="/h/patients/:id" element={<Protected roles={H}><PatientProfile /></Protected>} />
+          <Route path="/h/activity" element={<Protected roles={H}><HospitalActivity /></Protected>} />
+          <Route path="/h/doctors" element={<Protected roles={H}><Doctors /></Protected>} />
+          <Route path="/h/departments" element={<Protected roles={H}><Departments /></Protected>} />
+          <Route path="/h/appointments" element={<Protected roles={H}><Appointments /></Protected>} />
+
+          {/* Verifier */}
+          <Route path="/v/verify" element={<Protected roles={V}><VerifierVerify /></Protected>} />
+          <Route path="/v/requests" element={<Protected roles={V}><VerifierRequests /></Protected>} />
+          <Route path="/v/history" element={<Protected roles={V}><VerifierHistory /></Protected>} />
+
+          {/* Admin / Government */}
+          <Route path="/a/dashboard" element={<Protected roles={A}><AdminDashboard /></Protected>} />
+          <Route path="/a/hospitals" element={<Protected roles={A}><AdminHospitals /></Protected>} />
+          <Route path="/a/doctors" element={<Protected roles={A}><AdminDoctors /></Protected>} />
+          <Route path="/a/verifiers" element={<Protected roles={A}><AdminVerifiers /></Protected>} />
+          <Route path="/a/permissions" element={<Protected roles={A}><AdminPermissions /></Protected>} />
+          <Route path="/a/users" element={<Protected roles={A}><AdminUsers /></Protected>} />
+          <Route path="/a/audit" element={<Protected roles={A}><AdminAudit /></Protected>} />
+
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
+  </React.StrictMode>
+);

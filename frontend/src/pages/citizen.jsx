@@ -1,0 +1,537 @@
+import { useState } from "react";
+import { api } from "../api";
+import { useData } from "../hooks";
+import { Badge, PageTitle, Empty, Modal } from "../components";
+
+function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
+
+export function CitizenDashboard() {
+  const q = useData("/citizens/dashboard");
+  const qr = useData("/citizens/qr");
+  if (q.loading || q.error) return <><PageTitle title="Dashboard" /><Loading q={q} /></>;
+  const d = q.data;
+  return (
+    <>
+      <PageTitle title={`Welcome, ${d.profile.name}`} />
+      <div className="grid">
+        <div className="card"><div className="stat">{d.profile.blood_group || "—"}</div><div className="stat-label">Blood group</div></div>
+        <div className="card"><div className="stat">{d.profile.age ?? "—"}</div><div className="stat-label">Age</div></div>
+        <div className="card"><div className="stat">{d.active_diseases.length}</div><div className="stat-label">Active conditions</div></div>
+        <div className="card"><div className="stat">{d.recent_prescriptions.length}</div><div className="stat-label">Recent prescriptions</div></div>
+      </div>
+      <div className="grid section-gap" style={{ gridTemplateColumns: "2fr 1fr" }}>
+        <div className="card">
+          <h3>Profile summary</h3>
+          <table><tbody>
+            <tr><th>HealthPass ID</th><td>{d.profile.healthpass_id}</td></tr>
+            <tr><th>Gender</th><td>{d.profile.gender || "—"}</td></tr>
+            <tr><th>Active conditions</th><td>{d.active_diseases.join(", ") || "None"}</td></tr>
+            <tr><th>Emergency profile</th><td>{d.emergency_profile_complete ? <Badge status="active" /> : <Badge status="pending" />}</td></tr>
+          </tbody></table>
+        </div>
+        <div className="card" style={{ textAlign: "center" }}>
+          <h3>My Health Card</h3>
+          {qr.data?.qr_image && <img className="qr" src={qr.data.qr_image} alt="HealthPass QR" />}
+          <div className="muted" style={{ fontSize: 12, margin: "8px 0" }}>{d.profile.healthpass_id}</div>
+          <button className="btn" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>
+            ⬇ Download Health Card (PDF)
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function Profile() {
+  const q = useData("/citizens/profile");
+  const [form, setForm] = useState(null);
+  const [msg, setMsg] = useState("");
+  if (q.loading || q.error) return <><PageTitle title="Profile" /><Loading q={q} /></>;
+  const p = form || q.data;
+  const set = (k) => (e) => setForm({ ...p, [k]: e.target.value });
+  const save = async () => {
+    setMsg("");
+    try { await api.put("/citizens/profile", p); setMsg("Profile updated."); q.reload(); }
+    catch (e) { setMsg(e.message); }
+  };
+  return (
+    <>
+      <PageTitle title="Profile"><button className="btn" onClick={save}>Save</button></PageTitle>
+      {msg && <div className="success">{msg}</div>}
+      <div className="card">
+        <div className="row">
+          <div><label>First name</label><input value={p.first_name || ""} onChange={set("first_name")} /></div>
+          <div><label>Last name</label><input value={p.last_name || ""} onChange={set("last_name")} /></div>
+        </div>
+        <div className="row">
+          <div><label>Gender</label><input value={p.gender || ""} onChange={set("gender")} /></div>
+          <div><label>Blood group</label><input value={p.blood_group || ""} onChange={set("blood_group")} /></div>
+          <div><label>Insurance</label><input value={p.insurance_info || ""} onChange={set("insurance_info")} /></div>
+        </div>
+        <table className="section-gap"><tbody>
+          <tr><th>HealthPass ID</th><td>{p.healthpass_id}</td></tr>
+          <tr><th>Aadhaar</th><td>XXXX-XXXX-{p.aadhaar_last4}</td></tr>
+        </tbody></table>
+      </div>
+    </>
+  );
+}
+
+export function Diseases() {
+  const q = useData("/diseases");
+  return (
+    <>
+      <PageTitle title="Diseases" />
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div className="card"><table>
+          <thead><tr><th>Condition</th><th>Diagnosed</th><th>Status</th><th>Notes</th></tr></thead>
+          <tbody>{q.data.map((d) => (
+            <tr key={d.id}><td>{d.disease_name}</td><td>{d.diagnosis_date || "—"}</td><td><Badge status={d.status} /></td><td>{d.notes || "—"}</td></tr>
+          ))}</tbody>
+        </table></div>
+      ) : <Empty text="No diagnoses recorded." />)}
+    </>
+  );
+}
+
+export function Prescriptions() {
+  const q = useData("/prescriptions");
+  return (
+    <>
+      <PageTitle title="Prescriptions" />
+      <Loading q={q} />
+      {q.data && (q.data.length ? q.data.map((rx) => (
+        <div className="card section-gap" key={rx.id}>
+          <div className="page-title"><h3 style={{ fontSize: 16 }}>{rx.prescription_number}</h3>
+            <div className="row" style={{ flex: "0 0 auto", alignItems: "center" }}>
+              <span className="muted">{new Date(rx.prescription_date).toLocaleDateString()}</span>
+              <button className="btn secondary" onClick={() => api.download(`/prescriptions/${rx.id}/pdf`, `${rx.prescription_number}.pdf`)}>⬇ PDF</button>
+            </div></div>
+          {rx.diagnosis && <p className="muted">Diagnosis: {rx.diagnosis}</p>}
+          <table>
+            <thead><tr><th>Medicine</th><th>Dosage</th><th>Frequency</th><th>Duration</th></tr></thead>
+            <tbody>{rx.items.map((it) => (
+              <tr key={it.id}><td>{it.medicine_name}</td><td>{it.dosage}</td><td>{it.frequency}</td><td>{it.duration}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )) : <Empty text="No prescriptions yet." />)}
+    </>
+  );
+}
+
+export function Surgeries() {
+  const q = useData("/surgeries");
+  return (
+    <>
+      <PageTitle title="Surgeries" />
+      <Loading q={q} />
+      {q.data && (q.data.length ? q.data.map((s) => (
+        <div className="card section-gap" key={s.id}>
+          <div className="page-title"><h3 style={{ fontSize: 16 }}>{s.surgery_name}</h3>
+            <Badge status={s.status} /></div>
+          <table><tbody>
+            <tr><th>Date</th><td>{new Date(s.surgery_date).toLocaleDateString()}</td></tr>
+            <tr><th>Department</th><td>{s.department || "—"}</td></tr>
+            <tr><th>Outcome</th><td>{s.outcome || "—"}</td></tr>
+          </tbody></table>
+          {s.implants?.length > 0 && (
+            <div className="section-gap"><b>Implants</b>
+              <table><thead><tr><th>Type</th><th>Manufacturer</th><th>Serial</th></tr></thead>
+              <tbody>{s.implants.map((i) => <tr key={i.id}><td>{i.implant_type}</td><td>{i.manufacturer}</td><td>{i.serial_number}</td></tr>)}</tbody></table>
+            </div>
+          )}
+        </div>
+      )) : <Empty text="No surgeries recorded." />)}
+    </>
+  );
+}
+
+export function Reports() {
+  const q = useData("/reports");
+  return (
+    <>
+      <PageTitle title="Medical Reports" />
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div className="card"><table>
+          <thead><tr><th>Number</th><th>Type</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody>{q.data.map((r) => <tr key={r.id}><td>{r.report_number}</td><td>{r.report_type}</td><td>{new Date(r.report_date).toLocaleDateString()}</td><td><Badge status={r.status} /></td></tr>)}</tbody>
+        </table></div>
+      ) : <Empty text="No reports uploaded." />)}
+    </>
+  );
+}
+
+export function Vaccinations() {
+  const q = useData("/vaccinations");
+  return (
+    <>
+      <PageTitle title="Vaccinations" />
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div className="card"><table>
+          <thead><tr><th>Vaccine</th><th>Dose</th><th>Date</th><th>Next due</th></tr></thead>
+          <tbody>{q.data.map((v) => <tr key={v.id}><td>{v.vaccine_name}</td><td>{v.dose_number}</td><td>{v.vaccination_date}</td><td>{v.next_due_date || "—"}</td></tr>)}</tbody>
+        </table></div>
+      ) : <Empty text="No vaccinations recorded." />)}
+    </>
+  );
+}
+
+export function Certificates() {
+  const q = useData("/certificates");
+  const [qr, setQr] = useState(null);
+  const showQr = async (id) => {
+    const r = await api.get(`/certificates/${id}/qr`);
+    setQr(r);
+  };
+  return (
+    <>
+      <PageTitle title="Certificates" />
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div className="card"><table>
+          <thead><tr><th>Type</th><th>Number</th><th>Issued</th><th>Expires</th><th>Status</th><th></th></tr></thead>
+          <tbody>{q.data.map((c) => (
+            <tr key={c.id}><td>{c.certificate_type}</td><td>{c.certificate_number}</td><td>{c.issue_date}</td>
+              <td>{c.expiry_date || "—"}</td><td><Badge status={c.status} /></td>
+              <td><button className="btn secondary" onClick={() => showQr(c.id)}>QR</button></td></tr>
+          ))}</tbody>
+        </table></div>
+      ) : <Empty text="No certificates issued." />)}
+      {qr && (
+        <Modal title={qr.certificate_number} onClose={() => setQr(null)}>
+          <div style={{ textAlign: "center" }}>
+            <img className="qr" src={qr.qr_image} alt="QR" />
+            <p className="muted" style={{ fontSize: 13 }}>{qr.issuing_hospital} · {qr.issuing_doctor}</p>
+            <p className="muted" style={{ fontSize: 12 }}>Anyone can validate this at the public verification page.</p>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+export function Emergency() {
+  const q = useData("/citizens/emergency-profile");
+  const [c, setC] = useState({ name: "", relationship_type: "", mobile_number: "" });
+  const add = async () => { await api.post("/citizens/emergency-contacts", c); setC({ name: "", relationship_type: "", mobile_number: "" }); q.reload(); };
+  if (q.loading || q.error) return <><PageTitle title="Emergency Profile" /><Loading q={q} /></>;
+  const d = q.data;
+  return (
+    <>
+      <PageTitle title="Emergency Profile" />
+      <div className="card">
+        <table><tbody>
+          <tr><th>Blood group</th><td>{d.blood_group || "—"}</td></tr>
+          <tr><th>Allergies</th><td>{d.allergies.join(", ") || "None"}</td></tr>
+          <tr><th>Critical conditions</th><td>{d.critical_diseases.join(", ") || "None"}</td></tr>
+          <tr><th>Organ donor</th><td>{d.organ_donor ? "Yes" : "No"}</td></tr>
+          <tr><th>Insurance</th><td>{d.insurance_info || "—"}</td></tr>
+        </tbody></table>
+      </div>
+      <div className="card section-gap">
+        <h3>Emergency contacts</h3>
+        {d.emergency_contacts.length ? (
+          <table><thead><tr><th>Name</th><th>Relationship</th><th>Mobile</th></tr></thead>
+            <tbody>{d.emergency_contacts.map((e) => <tr key={e.id}><td>{e.name}</td><td>{e.relationship_type}</td><td>{e.mobile_number}</td></tr>)}</tbody></table>
+        ) : <Empty text="No contacts added." />}
+        <div className="row section-gap">
+          <input placeholder="Name" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} />
+          <input placeholder="Relationship" value={c.relationship_type} onChange={(e) => setC({ ...c, relationship_type: e.target.value })} />
+          <input placeholder="Mobile" value={c.mobile_number} onChange={(e) => setC({ ...c, mobile_number: e.target.value })} />
+          <button className="btn" onClick={add} disabled={!c.name}>Add</button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export function Consent() {
+  const q = useData("/consents");
+  const [form, setForm] = useState({ grantee_label: "", consent_type: "7d", purpose: "", scope: "" });
+  const grant = async () => { await api.post("/consents", form); setForm({ grantee_label: "", consent_type: "7d", purpose: "", scope: "" }); q.reload(); };
+  const revoke = async (id) => { await api.del(`/consents/${id}`); q.reload(); };
+  return (
+    <>
+      <PageTitle title="Consent Management" />
+      <div className="card">
+        <h3>Grant access</h3>
+        <div className="row">
+          <input placeholder="Organization / grantee" value={form.grantee_label} onChange={(e) => setForm({ ...form, grantee_label: e.target.value })} />
+          <select value={form.consent_type} onChange={(e) => setForm({ ...form, consent_type: e.target.value })}>
+            <option value="one_time">One time</option><option value="24h">24 hours</option>
+            <option value="7d">7 days</option><option value="30d">30 days</option><option value="permanent">Permanent</option>
+          </select>
+          <input placeholder="Purpose" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} />
+          <button className="btn" onClick={grant} disabled={!form.grantee_label}>Grant</button>
+        </div>
+      </div>
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div className="card section-gap"><table>
+          <thead><tr><th>Grantee</th><th>Type</th><th>Purpose</th><th>Expires</th><th>Status</th><th></th></tr></thead>
+          <tbody>{q.data.map((c) => (
+            <tr key={c.id}><td>{c.grantee_label}</td><td>{c.consent_type}</td><td>{c.purpose || "—"}</td>
+              <td>{c.end_date ? new Date(c.end_date).toLocaleDateString() : "—"}</td><td><Badge status={c.status} /></td>
+              <td>{c.status === "active" && <button className="btn danger" onClick={() => revoke(c.id)}>Revoke</button>}</td></tr>
+          ))}</tbody>
+        </table></div>
+      ) : <Empty text="No consents granted." />)}
+    </>
+  );
+}
+
+export function VerificationRequests() {
+  const q = useData("/consents/verification-requests");
+  const respond = async (id, action) => { await api.post(`/consents/verification-requests/${id}/respond`, { action }); q.reload(); };
+  return (
+    <>
+      <PageTitle title="Verification Requests" />
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div className="card"><table>
+          <thead><tr><th>From</th><th>Type</th><th>Purpose</th><th>Status</th><th></th></tr></thead>
+          <tbody>{q.data.map((r) => (
+            <tr key={r.id}><td>{r.requester_label}</td><td>{r.request_type}</td><td>{r.purpose || "—"}</td><td><Badge status={r.status} /></td>
+              <td>{r.status === "pending" && (<div className="row" style={{ flexWrap: "nowrap" }}>
+                <button className="btn green" onClick={() => respond(r.id, "approve")}>Approve</button>
+                <button className="btn danger" onClick={() => respond(r.id, "reject")}>Reject</button></div>)}</td></tr>
+          ))}</tbody>
+        </table></div>
+      ) : <Empty text="No verification requests." />)}
+    </>
+  );
+}
+
+export function Notifications() {
+  const q = useData("/citizens/notifications");
+  const read = async (id) => { await api.put(`/citizens/notifications/${id}/read`, {}); q.reload(); };
+  return (
+    <>
+      <PageTitle title="Notifications" />
+      <Loading q={q} />
+      {q.data && (q.data.length ? q.data.map((n) => (
+        <div className="card section-gap" key={n.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div><b>{n.title}</b> {n.status === "unread" && <Badge status="unread" />}<div className="muted">{n.message}</div>
+            <div className="muted" style={{ fontSize: 12 }}>{new Date(n.created_date).toLocaleString()}</div></div>
+          {n.status === "unread" && <button className="btn ghost" onClick={() => read(n.id)}>Mark read</button>}
+        </div>
+      )) : <Empty text="No notifications." />)}
+    </>
+  );
+}
+
+export function AccessLogs() {
+  const q = useData("/citizens/access-logs");
+  return (
+    <>
+      <PageTitle title="Access Logs" />
+      <p className="muted">Every access to your medical data is logged for transparency.</p>
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div className="card"><table>
+          <thead><tr><th>Action</th><th>By role</th><th>IP</th><th>When</th></tr></thead>
+          <tbody>{q.data.map((l) => <tr key={l.id}><td>{l.action}</td><td>{l.actor_role}</td><td>{l.ip_address || "—"}</td><td>{new Date(l.created_date).toLocaleString()}</td></tr>)}</tbody>
+        </table></div>
+      ) : <Empty text="No access recorded yet." />)}
+    </>
+  );
+}
+
+const KIND_BADGE = {
+  visit: "blue", prescription: "green", surgery: "amber", report: "gray",
+  diagnosis: "red", certificate: "green", document: "blue", vaccination: "green",
+};
+
+export function History() {
+  const q = useData("/citizens/timeline");
+  return (
+    <>
+      <PageTitle title="Medical History" />
+      <p className="muted">Your complete health timeline — every visit and record with date, time and what it was for.</p>
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div style={{ position: "relative" }}>
+          {q.data.map((e, i) => (
+            <div className="card section-gap" key={i}>
+              <div className="page-title" style={{ marginBottom: 6 }}>
+                <h3 style={{ fontSize: 15 }}>
+                  <span className={`badge ${KIND_BADGE[e.kind] || "blue"}`} style={{ marginRight: 8 }}>{e.kind}</span>
+                  {e.title}
+                </h3>
+                <span className="muted" style={{ fontSize: 13 }}>{new Date(e.date).toLocaleString()}</span>
+              </div>
+              {e.description && <div style={{ fontSize: 14 }}>{e.description}</div>}
+              <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
+                {[e.hospital, e.doctor].filter(Boolean).join(" · ") || ""}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : <Empty text="No history yet." />)}
+    </>
+  );
+}
+
+const RELATIONSHIPS = ["Father", "Mother", "Grandfather", "Grandmother", "Husband", "Wife",
+  "Son", "Daughter", "Brother", "Sister", "Guardian", "Other"];
+const SCOPES = [
+  ["none", "Don't share data (only add as family)"],
+  ["emergency", "Emergency info only"],
+  ["summary", "Medical summary"],
+  ["full", "Full records"],
+];
+
+export function Family() {
+  const fam = useData("/family");
+  const shared = useData("/family/shared-with-me");
+  const hist = useData("/family/history");
+  const [form, setForm] = useState({ aadhaar_number: "", relationship: "Father", name: "", shared_scope: "none" });
+  const [err, setErr] = useState("");
+  const [viewing, setViewing] = useState(null);
+  const [hForm, setHForm] = useState({ relation: "Father", condition: "", status: "living", notes: "" });
+
+  const add = async () => {
+    setErr("");
+    try { await api.post("/family", form); setForm({ aadhaar_number: "", relationship: "Father", name: "", shared_scope: "none" }); fam.reload(); }
+    catch (e) { setErr(e.message); }
+  };
+  const setScope = async (id, scope) => { await api.put(`/family/${id}/access`, { shared_scope: scope }); fam.reload(); };
+  const removeMember = async (id) => { await api.del(`/family/${id}`); fam.reload(); };
+  const viewRecords = async (linkId, name) => {
+    try { const d = await api.get(`/family/shared-with-me/${linkId}/records`); setViewing({ ...d, name }); }
+    catch (e) { alert(e.message); }
+  };
+  const addHist = async () => { if (!hForm.condition) return; await api.post("/family/history", hForm); setHForm({ relation: "Father", condition: "", status: "living", notes: "" }); hist.reload(); };
+  const delHist = async (id) => { await api.del(`/family/history/${id}`); hist.reload(); };
+
+  return (
+    <>
+      <PageTitle title="Family" />
+      {err && <div className="error">{err}</div>}
+
+      <div className="card">
+        <h3>Add a family member (by Aadhaar)</h3>
+        <div className="row">
+          <input placeholder="Aadhaar number (12 digits)" maxLength={12} value={form.aadhaar_number}
+            onChange={(e) => setForm({ ...form, aadhaar_number: e.target.value })} />
+          <select value={form.relationship} onChange={(e) => setForm({ ...form, relationship: e.target.value })}>
+            {RELATIONSHIPS.map((r) => <option key={r}>{r}</option>)}
+          </select>
+          <input placeholder="Name (optional)" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        </div>
+        <label>How much of YOUR data should they see?</label>
+        <select value={form.shared_scope} onChange={(e) => setForm({ ...form, shared_scope: e.target.value })}>
+          {SCOPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+        <button className="btn section-gap" onClick={add} disabled={form.aadhaar_number.length !== 12}>Add family member</button>
+        <p className="muted" style={{ fontSize: 12 }}>If the Aadhaar belongs to a registered citizen, their account is linked. Choose "Don't share" to add them without giving data access.</p>
+      </div>
+
+      <div className="card section-gap">
+        <h3>My family</h3>
+        {fam.data && (fam.data.length ? (
+          <table><thead><tr><th>Name</th><th>Relationship</th><th>Account</th><th>I share with them</th><th></th></tr></thead>
+            <tbody>{fam.data.map((m) => (
+              <tr key={m.id}>
+                <td>{m.name}</td><td>{m.relationship}</td>
+                <td>{m.linked ? <span className="badge green">Linked</span> : <span className="badge gray">Not registered</span>}</td>
+                <td>
+                  <select value={m.shared_scope} disabled={!m.linked} onChange={(e) => setScope(m.id, e.target.value)}>
+                    {SCOPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </td>
+                <td><button className="btn danger" onClick={() => removeMember(m.id)}>Remove</button></td>
+              </tr>
+            ))}</tbody></table>
+        ) : <Empty text="No family members added." />)}
+      </div>
+
+      <div className="card section-gap">
+        <h3>Shared with me</h3>
+        <p className="muted" style={{ fontSize: 13 }}>Relatives who allowed you to view their records.</p>
+        {shared.data && (shared.data.length ? (
+          <table><thead><tr><th>Name</th><th>Relationship</th><th>Access level</th><th></th></tr></thead>
+            <tbody>{shared.data.map((s) => (
+              <tr key={s.link_id}><td>{s.owner_name}</td><td>{s.relationship}</td><td><span className="badge blue">{s.shared_scope}</span></td>
+                <td><button className="btn secondary" onClick={() => viewRecords(s.link_id, s.owner_name)}>View records</button></td></tr>
+            ))}</tbody></table>
+        ) : <Empty text="No one has shared their records with you yet." />)}
+      </div>
+
+      <div className="card section-gap">
+        <h3>Family medical history</h3>
+        <p className="muted" style={{ fontSize: 13 }}>Hereditary / past conditions in your family.</p>
+        <div className="row">
+          <select value={hForm.relation} onChange={(e) => setHForm({ ...hForm, relation: e.target.value })}>
+            {RELATIONSHIPS.map((r) => <option key={r}>{r}</option>)}
+          </select>
+          <input placeholder="Condition (e.g. Diabetes)" value={hForm.condition} onChange={(e) => setHForm({ ...hForm, condition: e.target.value })} />
+          <select value={hForm.status} onChange={(e) => setHForm({ ...hForm, status: e.target.value })}>
+            <option value="living">Living</option><option value="deceased">Deceased</option>
+          </select>
+          <input placeholder="Notes" value={hForm.notes} onChange={(e) => setHForm({ ...hForm, notes: e.target.value })} />
+          <button className="btn" onClick={addHist} disabled={!hForm.condition}>Add</button>
+        </div>
+        {hist.data && (hist.data.length ? (
+          <table className="section-gap"><thead><tr><th>Relation</th><th>Condition</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+            <tbody>{hist.data.map((h) => (
+              <tr key={h.id}><td>{h.relation}</td><td>{h.condition}</td><td>{h.status}</td><td>{h.notes || "—"}</td>
+                <td><button className="btn ghost" onClick={() => delHist(h.id)}>✕</button></td></tr>
+            ))}</tbody></table>
+        ) : <Empty text="No family history recorded." />)}
+      </div>
+
+      {viewing && (
+        <Modal title={`${viewing.name} — ${viewing.scope} access`} onClose={() => setViewing(null)}>
+          <table><tbody>
+            <tr><th>Name</th><td>{viewing.owner.name}</td></tr>
+            <tr><th>Blood group</th><td>{viewing.owner.blood_group || "—"}</td></tr>
+            {viewing.owner.address && <tr><th>Address</th><td>{viewing.owner.address}</td></tr>}
+          </tbody></table>
+          <h4 className="section-gap">Emergency</h4>
+          <p>Allergies: {viewing.emergency.allergies.join(", ") || "None"}</p>
+          <p>Critical: {viewing.emergency.critical_diseases.join(", ") || "None"}</p>
+          {viewing.diseases && (<><h4 className="section-gap">Diseases</h4>
+            <p>{viewing.diseases.map((d) => `${d.name} (${d.status})`).join(", ") || "—"}</p></>)}
+          {viewing.prescriptions && (<><h4>Prescriptions</h4>
+            <p>{viewing.prescriptions.map((p) => p.number).join(", ") || "—"}</p></>)}
+          {viewing.visits && (<><h4 className="section-gap">Visits</h4>
+            {viewing.visits.map((v, i) => <div key={i} style={{ fontSize: 13 }}>{new Date(v.date).toLocaleDateString()} — {v.reason}</div>)}</>)}
+          {viewing.documents && viewing.documents.length > 0 && (<><h4 className="section-gap">Documents</h4>
+            {viewing.documents.map((d) => <div key={d.id}><button className="btn secondary" style={{ marginTop: 4 }}
+              onClick={() => api.download(`/documents/${d.id}/download`, d.filename).catch((e) => alert(e.message))}>⬇ {d.title || d.filename}</button></div>)}</>)}
+        </Modal>
+      )}
+    </>
+  );
+}
+
+export function Documents() {
+  const q = useData("/documents");
+  return (
+    <>
+      <PageTitle title="My Documents" />
+      <p className="muted">Files uploaded by your hospitals and doctors — download anytime.</p>
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div className="card"><table>
+          <thead><tr><th>Category</th><th>Title</th><th>File</th><th>Size</th><th>Uploaded</th><th></th></tr></thead>
+          <tbody>{q.data.map((d) => (
+            <tr key={d.id}>
+              <td><span className="badge blue">{d.category}</span></td>
+              <td>{d.title || "—"}</td>
+              <td>{d.filename}</td>
+              <td>{d.size_bytes ? Math.ceil(d.size_bytes / 1024) + " KB" : "—"}</td>
+              <td>{new Date(d.created_date).toLocaleDateString()}</td>
+              <td><button className="btn secondary" onClick={() => api.download(`/documents/${d.id}/download`, d.filename)}>⬇ Download</button></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      ) : <Empty text="No documents uploaded yet." />)}
+    </>
+  );
+}
