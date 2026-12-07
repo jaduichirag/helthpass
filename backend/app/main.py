@@ -42,6 +42,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Lets the frontend (on another domain in production) read download filenames.
+    expose_headers=["Content-Disposition"],
 )
 
 

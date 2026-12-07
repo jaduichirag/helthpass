@@ -12,15 +12,18 @@ working backend + four web portals — architected so the remaining enterprise m
 AI fraud detection, mobile apps) slot in without rework.
 
 The database runs locally on **SQLite** for zero‑setup. Because the code uses
-SQLAlchemy, moving to **PostgreSQL** for production is a one‑line change in `.env`
-(`DATABASE_URL=...`). External integrations (Aadhaar, OTP/SMS, email, S3) are clearly
+SQLAlchemy, moving to **PostgreSQL** (e.g. Supabase) is a one‑line change in `.env`
+(`DATABASE_URL=...`). Uploaded files go to local disk, or to **Supabase Storage**
+when it is configured. External integrations (Aadhaar, OTP/SMS, email) are clearly
 marked **mocks** that are swappable for real providers without changing call sites.
+See **§5 Deploying** for Render + Supabase.
 
 ---
 
 ## 1. Quick start
 
 ### Backend (FastAPI)
+Needs **Python 3.11 – 3.13**.
 ```bash
 cd backend
 python -m venv .venv
@@ -30,6 +33,7 @@ copy .env.example .env          # macOS/Linux: cp .env.example .env
 python seed.py                  # creates healthpass.db + demo data (prints logins)
 uvicorn app.main:app --reload   # API on http://localhost:8000
 ```
+- All API routes live under **`/api/v1/...`** (e.g. `POST /api/v1/auth/login`).
 - Interactive API docs (Swagger): **http://localhost:8000/api/docs**
 - ReDoc: **http://localhost:8000/api/redoc**
 
@@ -140,10 +144,12 @@ backend/app/
   schemas.py       Pydantic request/response models
   security.py      bcrypt + JWT (access/refresh)
   deps.py          current-user, RBAC guards, audit helper
-  services.py      MOCK Aadhaar/OTP/email/storage + REAL id/QR/signing
+  services.py      MOCK Aadhaar/OTP/email, file storage (local or Supabase),
+                   REAL id/QR/signing
   routers/         auth, citizens, medical, certificates, consent,
                    verification, hospital, admin
-seed.py            demo data
+seed.py            demo data (idempotent: skips if already seeded)
+render.yaml        Render Blueprint (backend + frontend)
 ```
 
 ---
@@ -165,13 +171,96 @@ seed.py            demo data
 
 ---
 
-## 5. Moving toward production (next phases)
+## 5. Deploying (Render + Supabase)
+
+Production layout: **Supabase** holds the PostgreSQL database and uploaded files
+(Supabase Storage); **Render** runs two services from this repo — the FastAPI
+backend as a **Web Service** and the React frontend as a **Static Site**.
+
+### 5.1 Supabase
+1. **Database URL** — Project → **Connect** → *Transaction pooler* (port **6543**).
+   Copy the URI and put your database password in it. Paste it as‑is; the app
+   converts `postgres://` / `postgresql://` to the driver it needs. (Use the
+   pooler, not the direct `db.<ref>.supabase.co` host — that one is IPv6‑only.)
+2. **Storage bucket** — Storage → **New bucket** → name `documents`, keep it
+   **private** (files are served only through the API, which enforces RBAC and
+   consent).
+3. **Service key** — Project Settings → **API Keys** → `service_role` (secret).
+   Only ever put it in Render's environment variables, never in the frontend
+   or in git.
+
+Tables are created automatically on first start; no SQL needs running.
+
+### 5.2 Render — option A: Blueprint (both services at once)
+Dashboard → **New → Blueprint** → pick this repo. `render.yaml` creates
+`healthpass-api` and `healthpass-web`; fill in the values it asks for (table below).
+
+### 5.2 Render — option B: create the two services by hand
+
+**Backend → New → Web Service**
+
+| Setting | Value |
+|---|---|
+| Root Directory | `backend` |
+| Runtime | Python 3 |
+| Build Command | `pip install -r requirements.txt` |
+| Start Command | `python seed.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/api/v1/health` |
+
+**Frontend → New → Static Site**
+
+| Setting | Value |
+|---|---|
+| Root Directory | `frontend` |
+| Build Command | `npm ci && npm run build` |
+| Publish Directory | `dist` |
+| Redirects/Rewrites | Rewrite `/*` → `/index.html` (so page refreshes work) |
+
+### 5.3 Environment variables
+
+**Backend (`healthpass-api`)**
+
+| Key | Value |
+|---|---|
+| `PYTHON_VERSION` | `3.12.8` |
+| `DATABASE_URL` | Supabase pooler URI from 5.1 |
+| `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| `SUPABASE_SERVICE_KEY` | `service_role` key from 5.1 |
+| `SUPABASE_BUCKET` | `documents` |
+| `CORS_ORIGINS` | frontend URL, e.g. `https://healthpass-web.onrender.com` |
+| `JWT_SECRET`, `CERT_SIGNING_SECRET` | long random values (Render: *Generate*) |
+| `ENV` | `development` — see note below |
+
+**Frontend (`healthpass-web`)**
+
+| Key | Value |
+|---|---|
+| `VITE_API_URL` | backend URL, e.g. `https://healthpass-api.onrender.com` |
+
+`VITE_API_URL` is baked in at build time — after changing it, redeploy the
+static site. After the backend URL or frontend URL changes, update
+`CORS_ORIGINS` / `VITE_API_URL` to match.
+
+> **About `ENV`:** there is no real SMS gateway yet. With `ENV=development` the
+> citizen OTP is always `123456` (fine for a demo, but anyone who knows a
+> citizen's mobile number can log in). With `ENV=production` the OTP is random
+> and only printed in the Render logs, so citizens cannot log in until an SMS
+> provider is wired into `services.otp`. Either way, use only synthetic data.
+
+The first start seeds the demo accounts from §2 (later restarts skip it).
+Render's free plan sleeps when idle, so the first request after a pause can take
+30–60 s.
+
+---
+
+## 6. Moving toward production (next phases)
 
 The structure is deliberately production‑shaped. Recommended path:
 
-1. **Database** — point `DATABASE_URL` at PostgreSQL 16; add Alembic migrations.
-2. **Real integrations** — replace the four mocks in `services.py` (UIDAI Aadhaar,
-   an SMS gateway, SES/SMTP email, AWS S3 file storage).
+1. **Database** — add Alembic migrations (tables are currently created with
+   `create_all`, which adds new tables but never alters existing ones).
+2. **Real integrations** — replace the three mocks in `services.py` (UIDAI
+   Aadhaar, an SMS gateway, SES/SMTP email).
 3. **Hardening** — rotate `JWT_SECRET`/`CERT_SIGNING_SECRET` via a secrets manager,
    add refresh-token revocation, rate limiting, MFA enforcement.
 4. **Remaining SRS modules** — insurance/employer/university verification workflows,
@@ -181,7 +270,7 @@ The structure is deliberately production‑shaped. Recommended path:
 
 ---
 
-## 6. Notes
+## 7. Notes
 
 - This is a functional MVP scaffold, **not** a clinically certified or
   security-audited system. Do not use with real patient data until the production

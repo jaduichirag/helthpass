@@ -3,6 +3,10 @@ const TOKEN_KEY = "hp_access";
 const REFRESH_KEY = "hp_refresh";
 const SESSION_KEY = "hp_session";
 
+// Backend origin. Empty in dev (Vite proxies /api to :8000); set VITE_API_URL
+// at build time when the API lives on another domain, e.g. on Render.
+const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "") + "/api/v1";
+
 export function saveSession(data) {
   localStorage.setItem(TOKEN_KEY, data.access_token);
   localStorage.setItem(REFRESH_KEY, data.refresh_token);
@@ -38,7 +42,7 @@ async function request(method, path, body, auth = true) {
     const t = localStorage.getItem(TOKEN_KEY);
     if (t) headers["Authorization"] = `Bearer ${t}`;
   }
-  const res = await fetch(`/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
@@ -62,7 +66,7 @@ async function request(method, path, body, auth = true) {
 // Download an authenticated file (PDF / document) and trigger a browser save.
 async function downloadFile(path, fallbackName = "download") {
   const t = localStorage.getItem(TOKEN_KEY);
-  const res = await fetch(`/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     headers: t ? { Authorization: `Bearer ${t}` } : {},
   });
   if (!res.ok) {
@@ -72,8 +76,9 @@ async function downloadFile(path, fallbackName = "download") {
     throw new Error(msg);
   }
   const disp = res.headers.get("content-disposition") || "";
-  const m = disp.match(/filename="?([^"]+)"?/);
-  const name = m ? m[1] : fallbackName;
+  const utf8 = disp.match(/filename\*=UTF-8''([^;]+)/i);
+  const plain = disp.match(/filename="?([^";]+)"?/);
+  const name = utf8 ? decodeURIComponent(utf8[1]) : plain ? plain[1] : fallbackName;
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -88,7 +93,7 @@ async function downloadFile(path, fallbackName = "download") {
 // Upload a file via multipart/form-data (token auto-attached).
 async function uploadFile(path, formData) {
   const t = localStorage.getItem(TOKEN_KEY);
-  const res = await fetch(`/api/v1${path}`, {
+  const res = await fetch(`${API_BASE}${path}`, {
     method: "POST",
     headers: t ? { Authorization: `Bearer ${t}` } : {},
     body: formData,
