@@ -1,0 +1,49 @@
+# Render Blueprint: Dashboard -> New -> Blueprint -> pick this repo.
+# Database and file storage live in Supabase; see README "Deploying".
+services:
+  - type: web
+    name: healthpass-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # seed.py creates tables + demo data once; it skips if data already exists.
+    startCommand: python seed.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      # "development" keeps the fixed demo OTP 123456 so citizens can log in.
+      # There is no real SMS gateway yet: with "production" the OTP is random
+      # and only printed to the Render logs. Switch once SMS is wired up.
+      - key: ENV
+        value: development
+      - key: DATABASE_URL
+        sync: false # Supabase pooler connection string (port 6543)
+      - key: SUPABASE_URL
+        value: https://maywlvgrxgxobmvrzyjz.supabase.co
+      - key: SUPABASE_SERVICE_KEY
+        sync: false # Supabase -> Project Settings -> API -> service_role key
+      - key: SUPABASE_BUCKET
+        value: documents
+      - key: CORS_ORIGINS
+        sync: false # e.g. https://healthpass-web.onrender.com
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CERT_SIGNING_SECRET
+        generateValue: true
+
+  - type: web
+    name: healthpass-web
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      # Single-page app: let React Router handle every path.
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: VITE_API_URL
+        sync: false # e.g. https://healthpass-api.onrender.com

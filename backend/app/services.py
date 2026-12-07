@@ -5,7 +5,7 @@ designed to be swapped for real providers later without changing call sites:
   - Aadhaar verification (UIDAI)        -> aadhaar.verify()
   - OTP / SMS gateway                   -> otp.send()/otp.verify()
   - Email gateway                       -> email.send()
-  - File storage (AWS S3 in production)  -> storage.save()
+  - File storage: Supabase Storage if configured, else local disk -> storage.save()/load()
 
 Real, non-mocked utilities: ID generation, QR codes, HMAC certificate signing,
 Aadhaar field encryption.
@@ -19,7 +19,11 @@ import io
 import json
 import os
 import random
+import re
 import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 
 import qrcode
@@ -99,21 +103,75 @@ email = _EmailService()
 
 
 # --------------------------------------------------------------------------- #
-# File storage (MOCK local; AWS S3 in production)
+# File storage: Supabase Storage when configured, else local disk (dev)
 # --------------------------------------------------------------------------- #
-class _StorageService:
-    def __init__(self) -> None:
-        os.makedirs(settings.FILE_STORAGE_DIR, exist_ok=True)
+SUPABASE_PREFIX = "supabase://"
 
-    def save(self, category: str, filename: str, content: bytes) -> str:
+
+class StorageError(Exception):
+    pass
+
+
+class _StorageService:
+    """save() returns a path string stored in the DB; load() reads it back.
+
+    Paths are either a local filesystem path (dev) or
+    ``supabase://<bucket>/<key>`` (production, private bucket accessed with the
+    service-role key — files are only ever served through the API, which does
+    the RBAC / consent checks).
+    """
+
+    def save(self, category: str, filename: str, content: bytes,
+             content_type: str | None = None) -> str:
         ts = datetime.now(timezone.utc).strftime("%Y/%m")
+        if settings.use_supabase_storage:
+            key = f"{category}/{ts}/{_safe_key(filename)}"
+            self._supabase("POST", key, content,
+                           {"Content-Type": content_type or "application/octet-stream",
+                            "x-upsert": "true"})
+            return f"{SUPABASE_PREFIX}{settings.SUPABASE_BUCKET}/{key}"
         folder = os.path.join(settings.FILE_STORAGE_DIR, category, ts)
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, filename)
         with open(path, "wb") as f:
             f.write(content)
-        # In prod this would return an s3:// path; here a relative local path.
         return path
+
+    def load(self, path: str) -> bytes | None:
+        """Return file bytes, or None if the file no longer exists."""
+        if path.startswith(SUPABASE_PREFIX):
+            bucket, _, key = path[len(SUPABASE_PREFIX):].partition("/")
+            return self._supabase("GET", key, bucket=bucket)
+        if not os.path.exists(path):
+            return None
+        with open(path, "rb") as f:
+            return f.read()
+
+    def _supabase(self, method: str, key: str, data: bytes | None = None,
+                  headers: dict | None = None, bucket: str | None = None) -> bytes | None:
+        if not settings.use_supabase_storage:
+            raise StorageError("Supabase Storage is not configured")
+        bucket = bucket or settings.SUPABASE_BUCKET
+        url = (f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/"
+               f"{urllib.parse.quote(bucket)}/{urllib.parse.quote(key)}")
+        req = urllib.request.Request(url, data=data, method=method, headers={
+            "Authorization": f"Bearer {settings.SUPABASE_SERVICE_KEY}",
+            "apikey": settings.SUPABASE_SERVICE_KEY,
+            **(headers or {}),
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.read()
+        except urllib.error.HTTPError as e:
+            if method == "GET" and e.code in (400, 404):
+                return None  # Supabase answers 400/404 for a missing object
+            raise StorageError(f"Supabase Storage {method} failed: {e.code} {e.read()[:200]!r}") from e
+
+
+def _safe_key(filename: str) -> str:
+    """Supabase object keys reject many characters; keep it to a safe set."""
+    base = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._")
+    return base or "file"
 
 
 storage = _StorageService()

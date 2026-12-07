@@ -8,11 +8,11 @@
 """
 from __future__ import annotations
 
-import os
 from datetime import datetime, timezone
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile, status
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from .. import schemas, services
@@ -21,6 +21,12 @@ from ..deps import CurrentUser, get_current_user, write_audit
 from ..models import Citizen, ConsentRecord, Doctor, Document, Hospital
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
+
+
+def content_disposition(filename: str) -> str:
+    """Attachment header that survives non-ASCII filenames (RFC 6266)."""
+    ascii_name = filename.encode("ascii", "replace").decode().replace('"', "")
+    return f'attachment; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(filename)}'
 
 
 def _hospital_and_doctor(db: Session, current: CurrentUser):
@@ -69,7 +75,7 @@ async def upload_document(
 
     content = await file.read()
     safe_name = f"{datetime.now(timezone.utc):%Y%m%d%H%M%S}_{file.filename}"
-    path = services.storage.save("documents", safe_name, content)
+    path = services.storage.save("documents", safe_name, content, file.content_type)
 
     doc = Document(
         citizen_id=citizen_id,
@@ -141,9 +147,10 @@ def download_document(
     if not allowed:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not permitted")
 
-    if not os.path.exists(doc.file_path):
-        raise HTTPException(status.HTTP_410_GONE, "File no longer available on disk")
+    content = services.storage.load(doc.file_path)
+    if content is None:
+        raise HTTPException(status.HTTP_410_GONE, "File no longer available")
     write_audit(db, user_id=current.id, role=current.role, action="document.downloaded",
                 request=request, target_citizen_id=doc.citizen_id)
-    return FileResponse(doc.file_path, filename=doc.filename,
-                        media_type=doc.content_type or "application/octet-stream")
+    return Response(content, media_type=doc.content_type or "application/octet-stream",
+                    headers={"Content-Disposition": content_disposition(doc.filename)})

@@ -51,7 +51,7 @@ def run():
     db = SessionLocal()
     try:
         if db.query(User).filter(User.user_type == "admin").first():
-            print("Seed data already present. Skipping. (Delete healthpass.db to reseed.)")
+            print("Seed data already present. Skipping. (Use an empty database to reseed.)")
             return
 
         for name in ["citizen", "doctor", "nurse", "hospital_admin", "verifier", "government", "admin"]:
@@ -235,7 +235,7 @@ def run():
         sample = ("DISCHARGE SUMMARY\nCity General Hospital\n\n"
                   "Patient: Ravi Patel\nProcedure: Knee Replacement\n"
                   "Outcome: Successful. Advised physiotherapy for 6 weeks.\n").encode()
-        dpath = services.storage.save("documents", "discharge_summary_ravi.txt", sample)
+        dpath = services.storage.save("documents", "discharge_summary_ravi.txt", sample, "text/plain")
         db.add(Document(citizen_id=ravi.id, hospital_id=hospital.id, doctor_id=doctor.id,
                         uploaded_by_user_id=doc_user.id, uploader_role="doctor",
                         category="Discharge Summary", title="Knee Replacement — Discharge Summary",
