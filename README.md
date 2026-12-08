@@ -270,6 +270,16 @@ With `ENV=production` the backend:
   15 minutes, 30 per IP per minute);
 - encrypts Aadhaar numbers with **AES-256-GCM**.
 
+**Demo accounts in production** (optional, for showing the platform): set
+`SEED_DEMO_DATA=true` and `DEMO_PASSWORD` (12+ characters) and deploy. Startup
+loads the same sample hospital, doctor, verifiers and citizens as in §2, but
+every staff account uses `DEMO_PASSWORD` (the §2 passwords are never used in
+production), and **no demo platform admin is created**: `gov@healthpass.in` is a
+read-only regulator that can view the admin pages but cannot approve, suspend or
+change settings. Citizens log in with the demo OTP. Your real admin from
+`ADMIN_EMAIL` is still created. Remove `SEED_DEMO_DATA` to stop it re-adding
+demo data after a wipe.
+
 **Wiping all data** (e.g. to clear demo data): set `RESET_ALL_DATA_TOKEN` to any
 new value (such as today's date) and deploy. On start it deletes every table and
 every uploaded file once, records the value so restarts don't wipe again, then
