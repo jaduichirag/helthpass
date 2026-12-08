@@ -152,8 +152,30 @@ class _StorageService:
         if not settings.use_supabase_storage:
             raise StorageError("Supabase Storage is not configured")
         bucket = bucket or settings.SUPABASE_BUCKET
-        url = (f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/"
-               f"{urllib.parse.quote(bucket)}/{urllib.parse.quote(key)}")
+        path = f"object/{urllib.parse.quote(bucket)}/{urllib.parse.quote(key)}"
+        code, body = self._call(method, path, data, headers)
+        if method == "POST" and code >= 400 and b"bucket not found" in body.lower():
+            # First upload to a fresh project: create the bucket (private) and retry.
+            self._create_bucket(bucket)
+            code, body = self._call(method, path, data, headers)
+        if code < 400:
+            return body
+        if method == "GET" and code in (400, 404):
+            return None  # Supabase answers 400/404 for a missing object
+        raise StorageError(f"Supabase Storage {method} failed: {code} {body[:500]!r}")
+
+    def _create_bucket(self, bucket: str) -> None:
+        payload = json.dumps({"id": bucket, "name": bucket, "public": False}).encode()
+        code, body = self._call("POST", "bucket", payload, {"Content-Type": "application/json"})
+        # 409 / "already exists" just means another worker created it first.
+        if code >= 400 and b"already exists" not in body.lower() and code != 409:
+            raise StorageError(f"Could not create Supabase bucket {bucket!r}: {code} {body[:500]!r}")
+        print(f"[storage] created private Supabase bucket {bucket!r}")
+
+    def _call(self, method: str, path: str, data: bytes | None,
+              headers: dict | None) -> tuple[int, bytes]:
+        """One Storage API request; returns (status, body) instead of raising."""
+        url = f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/{path}"
         k = settings.SUPABASE_SERVICE_KEY
         both = {"apikey": k, "Authorization": f"Bearer {k}"}
         # Legacy service_role keys are JWTs and go in both headers. New
@@ -165,18 +187,16 @@ class _StorageService:
                                          headers={**auth, **(headers or {})})
             try:
                 with urllib.request.urlopen(req, timeout=30) as resp:
-                    return resp.read()
+                    return resp.status, resp.read()
             except urllib.error.HTTPError as e:
-                body = e.read()[:500]
+                body = e.read()
                 low = body.lower()
                 auth_problem = e.code in (401, 403) or (
                     e.code == 400 and any(w in low for w in (b"authoriz", b"jws", b"jwt")))
                 if auth_problem and i + 1 < len(attempts):
                     continue
-                if method == "GET" and e.code in (400, 404) and not auth_problem:
-                    return None  # Supabase answers 400/404 for a missing object
-                raise StorageError(f"Supabase Storage {method} failed: {e.code} {body!r}") from e
-        return None
+                return e.code, body
+        raise AssertionError("unreachable")
 
 
 def _safe_key(filename: str) -> str:
