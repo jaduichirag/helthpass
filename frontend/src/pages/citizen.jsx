@@ -45,33 +45,62 @@ export function CitizenDashboard() {
 export function Profile() {
   const q = useData("/citizens/profile");
   const [form, setForm] = useState(null);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState(null);
   if (q.loading || q.error) return <><PageTitle title="Profile" /><Loading q={q} /></>;
   const p = form || q.data;
-  const set = (k) => (e) => setForm({ ...p, [k]: e.target.value });
+  const dirty = form !== null;
+  const set = (k) => (e) => setForm({ ...p, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const save = async () => {
-    setMsg("");
-    try { await api.put("/citizens/profile", p); setMsg("Profile updated."); q.reload(); }
-    catch (e) { setMsg(e.message); }
+    setMsg(null);
+    try { await api.put("/citizens/profile", p); setMsg({ ok: true, text: "Profile saved." }); setForm(null); q.reload(); }
+    catch (e) { setMsg({ ok: false, text: e.message }); }
   };
   return (
     <>
-      <PageTitle title="Profile"><button className="btn" onClick={save}>Save</button></PageTitle>
-      {msg && <div className="success">{msg}</div>}
-      <div className="card">
-        <div className="row">
+      <PageTitle title="Profile" />
+      {msg && <div className={msg.ok ? "success" : "error"}>{msg.text}</div>}
+      <div className="card patient-head">
+        <div className="ph-avatar">{`${(p.first_name || "?")[0]}${(p.last_name || "")[0] || ""}`.toUpperCase()}</div>
+        <div className="ph-main">
+          <h1>{p.first_name} {p.last_name || ""}</h1>
+          <div className="ph-id">{p.healthpass_id}</div>
+          <div className="ph-chips">
+            <span>Aadhaar XXXX-XXXX-{p.aadhaar_last4 || "····"}</span>
+            {p.blood_group && <span className="blood">{p.blood_group}</span>}
+            {p.organ_donor && <span>Organ donor</span>}
+          </div>
+        </div>
+      </div>
+
+      <div className="card section-gap-sm" style={{ marginTop: 16 }}>
+        <h3>Personal details</h3>
+        <div className="form-grid">
           <div><label>First name</label><input value={p.first_name || ""} onChange={set("first_name")} /></div>
           <div><label>Last name</label><input value={p.last_name || ""} onChange={set("last_name")} /></div>
+          <div><label>Date of birth</label><input type="date" value={p.dob || ""} onChange={set("dob")} /></div>
+          <div><label>Gender</label>
+            <select value={p.gender || ""} onChange={set("gender")}><option value="">—</option><option>Male</option><option>Female</option><option>Other</option></select></div>
         </div>
-        <div className="row">
-          <div><label>Gender</label><input value={p.gender || ""} onChange={set("gender")} /></div>
-          <div><label>Blood group</label><input value={p.blood_group || ""} onChange={set("blood_group")} /></div>
-          <div><label>Insurance</label><input value={p.insurance_info || ""} onChange={set("insurance_info")} /></div>
+      </div>
+
+      <div className="card" style={{ marginTop: 16 }}>
+        <h3>Medical & insurance</h3>
+        <div className="form-grid">
+          <div><label>Blood group</label>
+            <select value={p.blood_group || ""} onChange={set("blood_group")}><option value="">—</option>{["O+","O-","A+","A-","B+","B-","AB+","AB-"].map((b) => <option key={b}>{b}</option>)}</select></div>
+          <div><label>Insurance</label><input value={p.insurance_info || ""} onChange={set("insurance_info")} placeholder="Provider and policy number" /></div>
         </div>
-        <table className="section-gap"><tbody>
-          <tr><th>HealthPass ID</th><td>{p.healthpass_id}</td></tr>
-          <tr><th>Aadhaar</th><td>XXXX-XXXX-{p.aadhaar_last4}</td></tr>
-        </tbody></table>
+        <label className="check" style={{ marginTop: 14 }}>
+          <input type="checkbox" checked={!!p.organ_donor} onChange={set("organ_donor")} /> I am a registered organ donor
+        </label>
+      </div>
+
+      <div className="save-bar">
+        <span className="muted small">{dirty ? "You have unsaved changes." : "Your HealthPass ID and Aadhaar can't be changed here."}</span>
+        <div className="row tight">
+          {dirty && <button className="btn ghost" onClick={() => setForm(null)}>Discard</button>}
+          <button className="btn" onClick={save} disabled={!dirty}>Save changes</button>
+        </div>
       </div>
     </>
   );
