@@ -1,49 +1,55 @@
 // Public developer documentation: how a hospital's software connects to HealthPass.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Nav } from "./landing";
+import { Nav, Footer } from "./landing";
 import "../landing.css";
 
 const API = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\/+$/, "");
 const BASE = `${API}/fhir/r4`;
+const H = `-H "Authorization: Bearer $HP_KEY"`;
+const HJ = `\\
+  ${H} \\
+  -H "Content-Type: application/fhir+json"`;
 
-function Code({ children, lang = "bash" }) {
+function Code({ children, label = "bash" }) {
   const [copied, setCopied] = useState(false);
+  const copy = () => { navigator.clipboard?.writeText(children); setCopied(true); setTimeout(() => setCopied(false), 1400); };
   return (
     <div className="dv-code">
-      <button onClick={() => { navigator.clipboard?.writeText(children); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
-        {copied ? "Copied" : "Copy"}
-      </button>
-      <pre data-lang={lang}><code>{children}</code></pre>
+      <div className="dv-code-bar"><span>{label}</span><button onClick={copy}>{copied ? "Copied ✓" : "Copy"}</button></div>
+      <pre><code>{children}</code></pre>
     </div>
   );
 }
 
-const STEPS = [
-  ["Get an API key", "Your hospital admin opens Integration → API Keys in the HealthPass portal and creates a key for your HIS/EMR. It is shown once; store it as a secret."],
-  ["Find the patient", "Search by HealthPass ID or mobile number. New patient? Register them with Aadhaar and mobile; an existing record is matched, never duplicated."],
-  ["Ask for consent", "Without consent you see the patient's identity and your own records. To see other hospitals' records, ask: OTP at the desk, approval in the app, or emergency break-glass."],
-  ["Read the full history", "Patient/$everything returns visits, diagnoses, medicines, procedures, reports, vaccinations, allergies and documents from every hospital, each tagged with who recorded it."],
-  ["Send what you did", "Post each encounter, diagnosis, prescription, report or document as it happens, or many at once in a transaction. The patient is notified and the next hospital will see it."],
+const TOC = [
+  ["overview", "Overview"],
+  ["auth", "1. Authenticate"],
+  ["patient", "2. Find the patient"],
+  ["consent", "3. Ask for consent"],
+  ["read", "4. Read the history"],
+  ["write", "5. Send records"],
+  ["resources", "Resources"],
+  ["rules", "Privacy rules"],
+  ["errors", "Errors & limits"],
 ];
 
-const MAP = [
-  ["Patient", "HealthPass citizen", "read, search (identifier, phone), create"],
-  ["Encounter", "Visit (OPD, emergency, admission…)", "create, read, search"],
-  ["Condition", "Diagnosis / disease", "create, read, search"],
-  ["MedicationRequest", "Prescription line; groupIdentifier = prescription number", "create, read, search"],
-  ["Procedure", "Surgery, with implants as focalDevice", "create, read, search"],
-  ["DiagnosticReport", "Lab / imaging report; PDF in presentedForm", "create, read, search"],
-  ["Immunization", "Vaccination", "create, read, search"],
-  ["AllergyIntolerance", "Allergy", "create, read, search"],
-  ["DocumentReference", "Any file: discharge summary, scan…", "create, read, search"],
-  ["Consent", "Patient's permission for your hospital", "read, search, $verify-otp"],
+const RESOURCES = [
+  ["Patient", "HealthPass citizen", "read · search · create"],
+  ["Encounter", "Visit (OPD, emergency, admission)", "read · search · create"],
+  ["Condition", "Diagnosis", "read · search · create"],
+  ["MedicationRequest", "Prescription line (grouped by groupIdentifier)", "read · search · create"],
+  ["Procedure", "Surgery, implants as focalDevice", "read · search · create"],
+  ["DiagnosticReport", "Lab / imaging report, PDF in presentedForm", "read · search · create"],
+  ["Immunization", "Vaccination", "read · search · create"],
+  ["AllergyIntolerance", "Allergy", "read · search · create"],
+  ["DocumentReference", "Any file: discharge summary, scan…", "read · search · create"],
+  ["Consent", "The patient's permission for your hospital", "read · search · $verify-otp"],
   ["Binary", "File content of a document or report", "read"],
   ["Organization", "Hospital", "read"],
 ];
 
-export function Developers() {
-  const tx = `{
+const TX = `{
   "resourceType": "Bundle",
   "type": "transaction",
   "entry": [
@@ -51,8 +57,7 @@ export function Developers() {
       "fullUrl": "urn:uuid:visit-1",
       "request": { "method": "POST", "url": "Encounter" },
       "resource": {
-        "resourceType": "Encounter",
-        "status": "finished",
+        "resourceType": "Encounter", "status": "finished",
         "class": { "code": "EMER" },
         "subject": { "reference": "Patient/PATIENT_ID" },
         "reasonCode": [{ "text": "Chest pain" }],
@@ -64,15 +69,13 @@ export function Developers() {
       "resource": {
         "resourceType": "Condition",
         "subject": { "reference": "Patient/PATIENT_ID" },
-        "code": { "text": "Unstable angina" },
-        "onsetDateTime": "2026-12-08"
+        "code": { "text": "Unstable angina" }
       }
     },
     {
       "request": { "method": "POST", "url": "MedicationRequest" },
       "resource": {
-        "resourceType": "MedicationRequest",
-        "status": "active", "intent": "order",
+        "resourceType": "MedicationRequest", "status": "active", "intent": "order",
         "subject": { "reference": "Patient/PATIENT_ID" },
         "groupIdentifier": { "value": "YOUR-RX-1001" },
         "medicationCodeableConcept": { "text": "Aspirin 75 mg" },
@@ -81,88 +84,138 @@ export function Developers() {
     }
   ]
 }`;
+
+function useActiveSection() {
+  const [active, setActive] = useState("overview");
+  useEffect(() => {
+    const els = TOC.map(([id]) => document.getElementById(id)).filter(Boolean);
+    const obs = new IntersectionObserver((entries) => {
+      const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (vis[0]) setActive(vis[0].target.id);
+    }, { rootMargin: "-90px 0px -65% 0px" });
+    els.forEach((el) => obs.observe(el));
+    return () => obs.disconnect();
+  }, []);
+  return active;
+}
+
+export function Developers() {
+  const active = useActiveSection();
   return (
     <div className="lp dv">
       <Nav />
+
+      {/* Hero */}
       <section className="dv-hero">
-        <div className="lp-wrap">
-          <span className="lp-eyebrow">For hospital IT teams</span>
-          <h1>Connect your hospital to HealthPass</h1>
-          <p className="lp-lead">
-            One national record for every patient. Your hospital software reads a patient's history from every
-            other hospital, with the patient's permission, and sends back what your doctors record. Built on
-            <b> HL7 FHIR R4</b>, the global standard for health data exchange and the one used by India's ABDM.
-          </p>
-          <div className="dv-base"><span>Base URL</span><code>{BASE}</code></div>
-          <div className="lp-hero-cta">
-            <Link className="lp-btn lp-btn-primary" to="/register-hospital">Register your hospital</Link>
-            <Link className="lp-btn lp-btn-ghost" to="/login">Hospital admin log in</Link>
+        <div className="lp-wrap dv-hero-grid">
+          <div>
+            <span className="lp-eyebrow">For hospital IT teams</span>
+            <h1>Connect your hospital to HealthPass</h1>
+            <p className="lp-lead">
+              Read a patient's history from every hospital, with their permission, and send back what your doctors
+              record. A standard <b>HL7 FHIR R4</b> API, the format used by India's ABDM.
+            </p>
+            <div className="lp-hero-cta">
+              <Link className="lp-btn lp-btn-primary lp-btn-lg" to="/register-hospital">Register your hospital</Link>
+              <a className="lp-btn lp-btn-ghost lp-btn-lg" href="#auth">Read the quick start</a>
+            </div>
+          </div>
+          <div className="dv-term" aria-hidden="true">
+            <div className="dv-term-bar"><i /><i /><i /><span>FHIR R4</span></div>
+            <pre>
+<span className="c"># full history, with the patient's consent</span>{"\n"}
+<span className="k">GET</span> /fhir/r4/Patient/<span className="v">{"{id}"}</span>/$everything{"\n\n"}
+<span className="c">200 OK · application/fhir+json</span>{"\n"}
+{"{"} <span className="s">"resourceType"</span>: <span className="s">"Bundle"</span>,{"\n"}
+{"  "}<span className="s">"meta"</span>: {"{"} <span className="s">"tag"</span>: [{"{"} <span className="s">"code"</span>: <span className="v">"full"</span> {"}"}] {"}"},{"\n"}
+{"  "}<span className="s">"entry"</span>: [ Encounter, Condition,{"\n"}
+{"    "}MedicationRequest, DiagnosticReport, … ] {"}"}
+            </pre>
+            <div className="dv-term-base"><span>Base URL</span><code>{BASE}</code></div>
           </div>
         </div>
       </section>
 
-      <section className="lp-section">
+      {/* Patient journey */}
+      <section className="dv-journey-sec">
         <div className="lp-wrap">
-          <h2 className="dv-h2">When a patient moves from one hospital to another</h2>
-          <div className="dv-journey">
-            <div className="dv-hosp">
-              <b>Hospital A</b><span>Treats Ravi for a heart condition</span>
-              <ul><li>Visit: chest pain</li><li>Diagnosis: angina</li><li>Prescription: aspirin</li><li>ECG report (PDF)</li></ul>
-              <em>Sent to HealthPass by Hospital A's HIS, or typed into the portal</em>
+          <h2 className="dv-h2">When a patient moves to another hospital</h2>
+          <div className="dv-flow">
+            <div className="dv-flow-step">
+              <span className="dv-flow-n">1</span>
+              <b>Hospital A records care</b>
+              <p>Visit, diagnosis, prescription and ECG report are sent to Ravi's HealthPass ID by Hospital A's software or portal.</p>
             </div>
-            <div className="dv-arrow"><div>HealthPass ID<br />HP-IND-GJ-…</div><span>→</span><small>One record, every hospital adds to it</small></div>
-            <div className="dv-hosp">
-              <b>Hospital B</b><span>Ravi arrives months later, in another city</span>
-              <ul><li>Finds Ravi by HealthPass ID</li><li>Ravi reads out the OTP sent to his phone</li><li>Sees Hospital A's records, marked “recorded by Hospital A”</li><li>Adds its own visit, which Hospital A will see next time</li></ul>
-              <em>Without Ravi's OK, Hospital B sees only his identity and its own records</em>
+            <div className="dv-flow-step">
+              <span className="dv-flow-n">2</span>
+              <b>Ravi says yes</b>
+              <p>At Hospital B he reads out the OTP sent to his phone, or taps Approve in the app. Without that, B sees only his identity.</p>
+            </div>
+            <div className="dv-flow-step">
+              <span className="dv-flow-n">3</span>
+              <b>Hospital B sees everything</b>
+              <p>Every record shows "recorded by Hospital A". What B adds goes to the same history for the next hospital.</p>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="lp-section lp-soft">
-        <div className="lp-wrap">
-          <h2 className="dv-h2">How integration works</h2>
-          <ol className="dv-steps">
-            {STEPS.map(([t, d], i) => <li key={t}><span>{i + 1}</span><div><b>{t}</b><p>{d}</p></div></li>)}
-          </ol>
-        </div>
-      </section>
+      {/* Docs */}
+      <section className="dv-docs">
+        <div className="lp-wrap dv-docs-grid">
+          <aside className="dv-toc">
+            <div className="dv-toc-title">On this page</div>
+            {TOC.map(([id, label]) => <a key={id} href={`#${id}`} className={active === id ? "on" : ""}>{label}</a>)}
+          </aside>
 
-      <section className="lp-section">
-        <div className="lp-wrap dv-doc">
-          <h2 className="dv-h2">Quick start</h2>
+          <div className="dv-doc">
+            <section id="overview">
+              <h2>Overview</h2>
+              <div className="dv-facts">
+                <div><small>Base URL</small><code>{BASE}</code></div>
+                <div><small>Format</small><span>FHIR R4 · JSON</span></div>
+                <div><small>Auth</small><span>Bearer API key</span></div>
+                <div><small>Rate limit</small><span>300 requests / min / key</span></div>
+              </div>
+              <p>Without consent, your hospital sees the patient's identity and the records <b>you</b> wrote. With consent,
+                you see their history from every hospital. You can always add new records; the patient is notified.</p>
+            </section>
 
-          <h3>1. Authenticate</h3>
-          <p>Every call carries your hospital's API key. Keys have <code>read</code> and/or <code>write</code> scope and can be revoked any time from the portal.</p>
-          <Code>{`export HP_KEY="hp_live_..."     # from Integration → API Keys
-curl ${BASE}/metadata          # capability statement, no key needed`}</Code>
+            <section id="auth">
+              <h2>1. Authenticate</h2>
+              <p>Your hospital admin creates a key under <b>Integration → API Keys</b> in the portal. It is shown once, has
+                <code>read</code> and/or <code>write</code> scope, and can be revoked at any time.</p>
+              <Code>{`export HP_KEY="hp_live_..."
+export HP="${BASE}"
 
-          <h3>2. Find or register the patient</h3>
-          <Code>{`curl -H "Authorization: Bearer $HP_KEY" \\
-  "${BASE}/Patient?identifier=https://healthpass.in/fhir/sid/healthpass-id|HP-IND-GJ-2026-00000001"
+curl $HP/metadata        # capability statement, no key needed`}</Code>
+            </section>
 
-# or by mobile number
-curl -H "Authorization: Bearer $HP_KEY" "${BASE}/Patient?phone=9990000001"
-
-# new patient (an existing Aadhaar returns the existing record, 200 instead of 201)
-curl -X POST -H "Authorization: Bearer $HP_KEY" -H "Content-Type: application/fhir+json" \\
-  ${BASE}/Patient -d '{
+            <section id="patient">
+              <h2>2. Find or register the patient</h2>
+              <p>Search by HealthPass ID or mobile number. Registering an Aadhaar that already exists returns the existing patient.</p>
+              <Code>{`curl ${H} "$HP/Patient?identifier=HP-IND-GJ-2026-00000001"
+curl ${H} "$HP/Patient?phone=9990000001"`}</Code>
+              <Code label="new patient">{`curl -X POST $HP/Patient ${HJ} \\
+  -d '{
   "resourceType": "Patient",
   "identifier": [{ "system": "https://healthpass.in/fhir/sid/aadhaar", "value": "123412341234" }],
   "name": [{ "given": ["Asha"], "family": "Kumar" }],
   "gender": "female", "birthDate": "1990-01-02",
   "telecom": [{ "system": "phone", "value": "9820012345" }]
 }'`}</Code>
+            </section>
 
-          <h3>3. Ask the patient for access</h3>
-          <p>
-            <b>method</b> is <code>otp</code> (code texted to the patient, they read it out), <code>app</code> (patient approves
-            in the HealthPass app) or <code>break_glass</code> (emergency: 24 hours, reason required, patient notified).
-            The answer is a <code>Consent</code> resource: <code>proposed</code> until the patient agrees, then <code>active</code>.
-          </p>
-          <Code>{`curl -X POST -H "Authorization: Bearer $HP_KEY" -H "Content-Type: application/fhir+json" \\
-  ${BASE}/Patient/PATIENT_ID/\\$request-access -d '{
+            <section id="consent">
+              <h2>3. Ask the patient for access</h2>
+              <div className="dv-methods">
+                <div><b>otp</b><span>A code is texted to the patient. They read it out at the desk.</span></div>
+                <div><b>app</b><span>The patient approves in the HealthPass app.</span></div>
+                <div className="warn"><b>break_glass</b><span>Emergency only. 24 hours, reason required, patient notified.</span></div>
+              </div>
+              <p>You get back a <code>Consent</code>: <code>proposed</code> until the patient agrees, then <code>active</code>.</p>
+              <Code>{`curl -X POST $HP/Patient/PATIENT_ID/\\$request-access ${HJ} \\
+  -d '{
   "resourceType": "Parameters",
   "parameter": [
     { "name": "method", "valueCode": "otp" },
@@ -172,59 +225,90 @@ curl -X POST -H "Authorization: Bearer $HP_KEY" -H "Content-Type: application/fh
 }'
 
 # the patient reads out the code
-curl -X POST -H "Authorization: Bearer $HP_KEY" -H "Content-Type: application/fhir+json" \\
-  ${BASE}/Consent/CONSENT_ID/\\$verify-otp -d '{
+curl -X POST $HP/Consent/CONSENT_ID/\\$verify-otp ${HJ} \\
+  -d '{
   "resourceType": "Parameters", "parameter": [{ "name": "otp", "valueString": "123456" }]
 }'`}</Code>
+            </section>
 
-          <h3>4. Read the full history</h3>
-          <p>
-            Returns a <code>Bundle</code>. <code>meta.tag</code> says <code>full</code> or <code>own-records-only</code>. Each record has a
-            <code> recorded-by</code> extension naming the hospital that wrote it. Narrow it with <code>_type</code>, or search one type
-            with <code>?patient=</code>.
-          </p>
-          <Code>{`curl -H "Authorization: Bearer $HP_KEY" "${BASE}/Patient/PATIENT_ID/\\$everything"
-curl -H "Authorization: Bearer $HP_KEY" "${BASE}/Patient/PATIENT_ID/\\$everything?_type=Condition,MedicationRequest"
-curl -H "Authorization: Bearer $HP_KEY" "${BASE}/DiagnosticReport?patient=PATIENT_ID"
-curl -H "Authorization: Bearer $HP_KEY" -o report.pdf "${BASE}/Binary/DOCUMENT_ID"`}</Code>
+            <section id="read">
+              <h2>4. Read the full history</h2>
+              <p>A <code>Bundle</code> whose <code>meta.tag</code> is <code>full</code> or <code>own-records-only</code>.
+                Each record has a <code>recorded-by</code> extension naming the hospital that wrote it.</p>
+              <Code>{`curl ${H} "$HP/Patient/PATIENT_ID/\\$everything"
+curl ${H} "$HP/Patient/PATIENT_ID/\\$everything?_type=Condition,MedicationRequest"
+curl ${H} "$HP/DiagnosticReport?patient=PATIENT_ID"
+curl ${H} -o report.pdf "$HP/Binary/DOCUMENT_ID"`}</Code>
+            </section>
 
-          <h3>5. Send what your doctors recorded</h3>
-          <p>
-            Post one resource at a time, or several in a <b>transaction</b>: all are saved or none are. Entries can point to
-            each other with <code>urn:uuid</code> full URLs. Medicines with the same <code>groupIdentifier</code> become one prescription.
-            Files go in base64 (<code>DocumentReference.content.attachment.data</code> or <code>DiagnosticReport.presentedForm</code>, up to 10 MB).
-          </p>
-          <Code lang="json">{tx}</Code>
-          <Code>{`curl -X POST -H "Authorization: Bearer $HP_KEY" -H "Content-Type: application/fhir+json" \\
-  ${BASE} -d @bundle.json`}</Code>
+            <section id="write">
+              <h2>5. Send what your doctors recorded</h2>
+              <p>Post one resource, or several in a <b>transaction</b>: all are saved or none are. Medicines sharing a
+                <code>groupIdentifier</code> become one prescription. Files go in base64, up to 10 MB.</p>
+              <Code>{`curl -X POST $HP/Condition ${HJ} \\
+  -d '{
+  "resourceType": "Condition",
+  "subject": { "reference": "Patient/PATIENT_ID" },
+  "code": { "text": "Hypertension" }
+}'
 
-          <h3>What maps to what</h3>
-          <div className="dv-table"><table>
-            <thead><tr><th>FHIR resource</th><th>In HealthPass</th><th>Supported</th></tr></thead>
-            <tbody>{MAP.map(([r, m, s]) => <tr key={r}><td><code>{r}</code></td><td>{m}</td><td>{s}</td></tr>)}</tbody>
-          </table></div>
+curl -X POST $HP ${HJ} \\
+  -d @bundle.json     # transaction`}</Code>
+              <details className="dv-details">
+                <summary>Example transaction bundle (visit + diagnosis + prescription)</summary>
+                <Code label="bundle.json">{TX}</Code>
+              </details>
+            </section>
 
-          <h3>Rules that protect patients</h3>
-          <ul className="dv-rules">
-            <li>Without consent you get the patient's identity and the records <b>your</b> hospital wrote. Nothing else.</li>
-            <li>Consent is per hospital and expires (1 to 365 days). The patient can revoke it at any time from the app.</li>
-            <li>Break-glass is for emergencies only: it lasts 24 hours, needs a reason, and the patient is told immediately.</li>
-            <li>Every read and write is written to the audit log with your key, and appears in the patient's access log.</li>
-            <li>The patient is notified whenever a hospital adds something to their record.</li>
-          </ul>
+            <section id="resources">
+              <h2>Supported resources</h2>
+              <div className="dv-res">
+                {RESOURCES.map(([r, m, s]) => (
+                  <div key={r}><code>{r}</code><span>{m}</span><small>{s}</small></div>
+                ))}
+              </div>
+            </section>
 
-          <h3>Errors and limits</h3>
-          <p>
-            Errors are FHIR <code>OperationOutcome</code> resources with the usual HTTP status: <code>401</code> bad or revoked key,
-            <code> 403</code> missing scope or consent, <code>404</code> unknown resource, <code>400</code> invalid input (a failed transaction
-            is fully rolled back). Each key may make 300 requests a minute (<code>429</code> beyond that).
-          </p>
+            <section id="rules">
+              <h2>Rules that protect patients</h2>
+              <ul className="dv-checks">
+                <li>Without consent: the patient's identity and your own records, nothing else.</li>
+                <li>Consent is per hospital, lasts 1–365 days, and the patient can revoke it any time.</li>
+                <li>Break-glass lasts 24 hours, needs a reason, and the patient is told immediately.</li>
+                <li>Every read and write is audited with your key and shows in the patient's access log.</li>
+                <li>The patient is notified whenever a hospital adds to their record.</li>
+              </ul>
+            </section>
+
+            <section id="errors">
+              <h2>Errors &amp; limits</h2>
+              <p>Errors are FHIR <code>OperationOutcome</code> resources.</p>
+              <div className="dv-errors">
+                <div><b>400</b><span>Invalid input. A failed transaction is fully rolled back.</span></div>
+                <div><b>401</b><span>Missing, unknown or revoked API key.</span></div>
+                <div><b>403</b><span>Key lacks the scope, or the record needs the patient's consent.</span></div>
+                <div><b>404</b><span>Unknown resource or unsupported type.</span></div>
+                <div><b>429</b><span>More than 300 requests a minute on one key.</span></div>
+              </div>
+            </section>
+          </div>
         </div>
       </section>
 
-      <footer className="lp-footer">
-        <div className="lp-wrap lp-copy">© {new Date().getFullYear()} HealthPass · <Link to="/">Home</Link> · <Link to="/register-hospital">Register a hospital</Link></div>
-      </footer>
+      <section className="dv-cta">
+        <div className="lp-wrap dv-cta-inner">
+          <div>
+            <h2>Ready to connect?</h2>
+            <p>Register your hospital. Once approved, your admin can create an API key in minutes.</p>
+          </div>
+          <div className="dv-cta-btns">
+            <Link className="lp-btn lp-btn-white lp-btn-lg" to="/register-hospital">Register your hospital</Link>
+            <Link className="lp-btn lp-btn-outline-white lp-btn-lg" to="/login">Hospital admin log in</Link>
+          </div>
+        </div>
+      </section>
+
+      <Footer />
     </div>
   );
 }
