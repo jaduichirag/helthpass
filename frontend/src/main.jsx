@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from "./auth";
 import { Protected } from "./components";
 
 import { Login, Register, HospitalRegister, PublicVerify } from "./pages/auth";
+import { Landing } from "./pages/landing";
 import {
   CitizenDashboard, Profile, Diseases, Prescriptions, Surgeries, Reports,
   Vaccinations, Certificates, Emergency, Consent, VerificationRequests,
@@ -21,16 +22,6 @@ import {
   AdminAudit, AdminPermissions,
 } from "./pages/admin";
 
-function Home() {
-  const { session } = useAuth();
-  if (!session) return <Navigate to="/login" replace />;
-  const dest = {
-    citizen: "/dashboard", hospital_admin: "/h/dashboard", doctor: "/h/dashboard",
-    verifier: "/v/verify", admin: "/a/dashboard", government: "/a/dashboard",
-  }[session.role] || "/login";
-  return <Navigate to={dest} replace />;
-}
-
 const C = ["citizen"], H = ["hospital_admin", "doctor", "nurse"], V = ["verifier"], A = ["admin", "government"];
 
 ReactDOM.createRoot(document.getElementById("root")).render(
@@ -38,7 +29,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/register-hospital" element={<HospitalRegister />} />

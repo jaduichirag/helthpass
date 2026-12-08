@@ -1,15 +1,16 @@
-import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Badge } from "../components";
 import { usePublicConfig } from "../hooks";
+import { DASHBOARD_PATH } from "./landing";
 
 function AuthShell({ children }) {
   return (
     <div className="auth-wrap">
       <div className="auth-card">
-        <div className="auth-brand">HealthPass<small>One Person. One Medical Identity.</small></div>
+        <Link to="/" className="auth-brand" style={{ display: "block" }}>HealthPass<small>One Person. One Medical Identity.</small></Link>
         {children}
       </div>
     </div>
@@ -44,7 +45,7 @@ export function Login() {
       const body = mode === "citizen" ? { identifier, otp } : { identifier, password };
       const data = await api.post("/auth/login", body, false);
       login(data);
-      nav("/");
+      nav(DASHBOARD_PATH[data.role] || "/");
     } catch (e) { setErr(e.message); }
   };
 
@@ -191,18 +192,22 @@ export function HospitalRegister() {
 }
 
 export function PublicVerify() {
-  const [value, setValue] = useState("");
+  const [params] = useSearchParams();
+  const [value, setValue] = useState(params.get("cert") || "");
   const [result, setResult] = useState(null);
   const [err, setErr] = useState("");
-  const verify = async (e) => {
-    e.preventDefault(); setErr(""); setResult(null);
+  const check = async (v) => {
+    setErr(""); setResult(null);
     try {
-      const looksJson = value.trim().startsWith("{");
-      const body = looksJson ? { qr_payload: value } : { certificate_number: value.trim() };
+      const looksJson = v.trim().startsWith("{");
+      const body = looksJson ? { qr_payload: v } : { certificate_number: v.trim() };
       const r = await api.post("/verify/certificate", body, false);
       setResult(r);
     } catch (e) { setErr(e.message); }
   };
+  const verify = (e) => { e.preventDefault(); check(value); };
+  // Arriving from the home page with ?cert=... checks it straight away.
+  useEffect(() => { if (params.get("cert")) check(params.get("cert")); }, []); // eslint-disable-line
   return (
     <AuthShell>
       <h2 style={{ textAlign: "center", fontSize: 18 }}>Certificate / QR Verification</h2>
