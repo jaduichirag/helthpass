@@ -12,10 +12,10 @@ from sqlalchemy.orm import Session
 
 from .. import care_access as ca
 from ..database import get_db
-from ..deps import CurrentUser, get_current_citizen, get_current_hospital, require_roles, write_audit
+from ..deps import require_active_staff, CurrentUser, get_current_citizen, get_current_hospital, require_roles, write_audit
 from ..models import CareAccess, Citizen, Hospital
 
-router = APIRouter(prefix="/api/v1/care-access", tags=["care-access"])
+router = APIRouter(prefix="/api/v1/care-access", tags=["care-access"], dependencies=[Depends(require_active_staff)])
 
 HospitalStaff = require_roles("hospital_admin", "doctor", "nurse")
 

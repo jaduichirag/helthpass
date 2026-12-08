@@ -15,13 +15,14 @@ from sqlalchemy.orm import Session
 from .. import ratelimit, schemas, services
 from ..config import settings
 from ..database import get_db
-from ..deps import CurrentUser, get_current_user, write_audit
-from ..models import Citizen, Doctor, Hospital, Organization, User
+from ..deps import CurrentUser, oauth2_scheme, end_all_sessions, get_current_user, revoke_token, session_user, write_audit
+from ..models import AuditLog, Citizen, Doctor, Hospital, Organization, User
 from ..security import (
     create_access_token,
     create_refresh_token,
     decode_token,
     hash_password,
+    password_problem,
     verify_password,
 )
 
@@ -44,8 +45,8 @@ def _profile_name(citizen: Citizen) -> str:
 def _tokens_for(user: User, role: str, profile_id: str | None = None,
                 healthpass_id: str | None = None, name: str | None = None) -> schemas.TokenResponse:
     return schemas.TokenResponse(
-        access_token=create_access_token(user.id, role),
-        refresh_token=create_refresh_token(user.id, role),
+        access_token=create_access_token(user.id, role, user.token_version or 0),
+        refresh_token=create_refresh_token(user.id, role, user.token_version or 0),
         role=role,
         user_id=user.id,
         profile_id=profile_id,
@@ -77,7 +78,8 @@ def register_citizen(body: schemas.CitizenRegisterRequest, db: Session = Depends
     services.otp.send(body.mobile_number)
     token = _registration_token(
         {
-            "aadhaar_number": body.aadhaar_number,
+            # The token is readable by the client, so Aadhaar travels encrypted.
+            "aadhaar_enc": services.aadhaar.encrypt(body.aadhaar_number),
             "mobile_number": body.mobile_number,
             "first_name": body.first_name,
             "last_name": body.last_name,
@@ -105,6 +107,11 @@ def verify_otp(body: schemas.OTPVerifyRequest, db: Session = Depends(get_db), re
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Mobile number mismatch")
     if not services.otp.verify(body.mobile_number, body.otp):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired OTP")
+    aadhaar_number = services.aadhaar.decrypt(profile.get("aadhaar_enc"))
+    if not aadhaar_number:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired registration token")
+    if db.query(User).filter(User.mobile_number == body.mobile_number, User.user_type == "citizen").first():
+        raise HTTPException(status.HTTP_409_CONFLICT, "Mobile number already registered")
 
     user = User(user_type="citizen", mobile_number=profile["mobile_number"], status="active")
     db.add(user)
@@ -114,8 +121,8 @@ def verify_otp(body: schemas.OTPVerifyRequest, db: Session = Depends(get_db), re
     citizen = Citizen(
         user_id=user.id,
         healthpass_id=services.gen_healthpass_id(db),
-        aadhaar_encrypted=services.aadhaar.encrypt(profile["aadhaar_number"]),
-        aadhaar_last4=services.aadhaar.last4(profile["aadhaar_number"]),
+        aadhaar_encrypted=services.aadhaar.encrypt(aadhaar_number),
+        aadhaar_last4=services.aadhaar.last4(aadhaar_number),
         first_name=profile["first_name"],
         last_name=profile.get("last_name"),
         dob=datetime.fromisoformat(dob).date() if dob else None,
@@ -135,11 +142,12 @@ def request_login_otp(body: schemas.RequestOTPRequest, db: Session = Depends(get
                       request: Request = None):
     ratelimit.check(request, "request-otp", body.identifier)
     user = _find_user_by_identifier(db, body.identifier)
-    if not user or not user.mobile_number:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "No account found")
-    services.otp.send(user.mobile_number)
+    # Same answer whether or not the account exists, so the endpoint cannot be
+    # used to find out who is registered.
+    if user and user.mobile_number and user.status != "suspended":
+        services.otp.send(user.mobile_number)
     return schemas.MessageResponse(
-        message="OTP sent",
+        message="If this number is registered, an OTP has been sent",
         detail="Demo mode: use 123456" if settings.demo_otp else None,
     )
 
@@ -179,6 +187,7 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db), request: Re
             authed = True
 
     if not authed:
+        write_audit(db, user_id=user.id, role=user.user_type, action="auth.login_failed", request=request)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
 
     user.last_login = datetime.now(timezone.utc)
@@ -208,21 +217,43 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db), request: Re
 
 
 @router.post("/refresh", response_model=schemas.TokenResponse)
-def refresh(body: schemas.RefreshRequest, db: Session = Depends(get_db)):
+def refresh(body: schemas.RefreshRequest, db: Session = Depends(get_db), request: Request = None):
+    ratelimit.check(request, "refresh", None, per_ip=(60, 60))
     payload = decode_token(body.refresh_token)
     if not payload or payload.get("type") != "refresh":
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
-    user = db.get(User, payload["sub"])
-    if not user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
+    user = session_user(db, payload)  # suspended, signed out everywhere or already used -> 401
+    # Rotation: each refresh token works once. A stolen copy stops working as
+    # soon as either party uses it.
+    revoke_token(db, payload)
     return _tokens_for(user, payload.get("role", user.user_type))
 
 
 @router.post("/logout", response_model=schemas.MessageResponse)
-def logout(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db), request: Request = None):
-    # Stateless JWT: client discards tokens. We log the event.
-    write_audit(db, user_id=current.id, role=current.role, action="auth.logout", request=request)
+def logout(body: schemas.LogoutRequest | None = None, token: str | None = Depends(oauth2_scheme),
+           db: Session = Depends(get_db), request: Request = None):
+    """End this device's session: the access token and, if sent, its refresh token."""
+    access = decode_token(token) if token else None
+    user_id = access.get("sub") if access else None
+    revoke_token(db, access)
+    if body and body.refresh_token:
+        rt = decode_token(body.refresh_token)
+        if rt and rt.get("type") == "refresh" and (user_id is None or rt.get("sub") == user_id):
+            revoke_token(db, rt)
+            user_id = user_id or rt.get("sub")
+    if user_id:
+        write_audit(db, user_id=user_id, role=access.get("role") if access else None,
+                    action="auth.logout", request=request)
     return schemas.MessageResponse(message="Logged out")
+
+
+@router.post("/logout-all", response_model=schemas.MessageResponse)
+def logout_all(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db),
+               request: Request = None):
+    """Sign out of every device, this one included."""
+    end_all_sessions(db, current.user)
+    write_audit(db, user_id=current.id, role=current.role, action="auth.logout_all", request=request)
+    return schemas.MessageResponse(message="Signed out of all devices")
 
 
 @router.post("/change-password", response_model=schemas.MessageResponse)
@@ -230,14 +261,89 @@ def change_password(
     body: schemas.ChangePasswordRequest,
     current: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
+    request: Request = None,
 ):
+    ratelimit.check(request, "change-password", current.id)
     user = current.user
-    if user.password_hash and body.old_password:
-        if not verify_password(body.old_password, user.password_hash):
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Old password incorrect")
+    if user.password_hash:
+        if not body.old_password or not verify_password(body.old_password, user.password_hash):
+            write_audit(db, user_id=user.id, role=current.role, action="auth.password_change_failed",
+                        request=request)
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
+        if verify_password(body.new_password, user.password_hash):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "New password must be different")
+    problem = password_problem(body.new_password)
+    if problem:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, problem)
     user.password_hash = hash_password(body.new_password)
-    db.commit()
-    return schemas.MessageResponse(message="Password updated")
+    user.password_changed_at = datetime.now(timezone.utc)
+    end_all_sessions(db, user)  # every other device must log in again
+    write_audit(db, user_id=user.id, role=current.role, action="auth.password_changed", request=request)
+    return schemas.MessageResponse(message="Password updated. Please log in again.")
+
+
+_SECURITY_EVENTS = {
+    "auth.login": "Signed in",
+    "auth.login_failed": "Failed sign-in attempt",
+    "auth.logout": "Signed out",
+    "auth.logout_all": "Signed out of all devices",
+    "auth.password_changed": "Password changed",
+    "auth.password_change_failed": "Wrong current password entered",
+    "citizen.registered": "Account created",
+}
+
+
+def _device(ua: str | None) -> str:
+    ua = ua or ""
+    browser = next((b for b in ("Edg", "OPR", "Chrome", "Firefox", "Safari") if b in ua), None)
+    browser = {"Edg": "Edge", "OPR": "Opera"}.get(browser, browser)
+    system = next((n for k, n in (("Android", "Android"), ("iPhone", "iPhone"), ("iPad", "iPad"),
+                                  ("Windows", "Windows"), ("Mac OS", "macOS"), ("Linux", "Linux")) if k in ua), None)
+    if browser or system:
+        return " on ".join(x for x in (browser, system) if x)
+    return "API client" if ua else "Unknown device"
+
+
+def _mask_ip(ip: str | None) -> str | None:
+    if not ip:
+        return None
+    if ":" in ip:
+        return ":".join(ip.split(":")[:3]) + ":…"
+    parts = ip.split(".")
+    return ".".join(parts[:3] + ["x"]) if len(parts) == 4 else ip
+
+
+@router.get("/security", response_model=dict)
+def security_overview(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    """What a user needs to check their own account: recent sign-ins and failed attempts."""
+    user = current.user
+    rows = (
+        db.query(AuditLog)
+        .filter(AuditLog.user_id == user.id, AuditLog.action.in_(list(_SECURITY_EVENTS)))
+        .order_by(AuditLog.created_date.desc())
+        .limit(10)
+        .all()
+    )
+    since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=30)
+    failed = (
+        db.query(func.count(AuditLog.id))
+        .filter(AuditLog.user_id == user.id, AuditLog.action == "auth.login_failed", AuditLog.created_date >= since)
+        .scalar()
+    )
+    return {
+        "role": current.role,
+        "sign_in_method": "otp" if user.user_type == "citizen" else "password",
+        "has_password": bool(user.password_hash),
+        "password_changed_at": user.password_changed_at,
+        "last_login": user.last_login,
+        "failed_attempts_30d": failed or 0,
+        "session_minutes": settings.ACCESS_TOKEN_EXPIRE_MINUTES,
+        "events": [
+            {"action": r.action, "label": _SECURITY_EVENTS[r.action], "at": r.created_date,
+             "device": _device(r.device_info), "ip": _mask_ip(r.ip_address)}
+            for r in rows
+        ],
+    }
 
 
 @router.get("/me", response_model=dict)

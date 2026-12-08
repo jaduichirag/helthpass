@@ -404,7 +404,16 @@ export function Doctors() {
   const q = useData("/hospitals/doctors");
   const [form, setForm] = useState({ first_name: "", last_name: "", specialization: "", registration_number: "", email: "" });
   const [err, setErr] = useState("");
-  const add = async () => { setErr(""); try { await api.post("/hospitals/doctors", form); setForm({ first_name: "", last_name: "", specialization: "", registration_number: "", email: "" }); q.reload(); } catch (e) { setErr(e.message); } };
+  const [created, setCreated] = useState(null);
+  const add = async () => {
+    setErr("");
+    try {
+      const d = await api.post("/hospitals/doctors", form);
+      if (d.temporary_password) setCreated(d);
+      setForm({ first_name: "", last_name: "", specialization: "", registration_number: "", email: "" });
+      q.reload();
+    } catch (e) { setErr(e.message); }
+  };
   return (
     <>
       <PageTitle title="Doctors" />
@@ -419,8 +428,21 @@ export function Doctors() {
           <input placeholder="Email (login)" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           <button className="btn" onClick={add} disabled={!form.first_name}>Add</button>
         </div>
-        <p className="muted" style={{ fontSize: 12 }}>New doctors are <b>pending</b> platform-admin verification (default login password: Doctor@123).</p>
+        <p className="muted" style={{ fontSize: 12 }}>New doctors stay <b>pending</b> until the platform admin verifies them, and cannot open patient records until then. Each gets their own one-time password.</p>
       </div>
+      {created && (
+        <Modal title="Doctor added" onClose={() => setCreated(null)}>
+          <p>Give this one-time password to <b>Dr. {created.first_name} {created.last_name || ""}</b> privately. It is shown only now. They should change it under <b>Security</b> after logging in.</p>
+          <div className="secret-box">
+            <div><small>Login</small><code>{created.email}</code></div>
+            <div><small>One-time password</small><code>{created.temporary_password}</code></div>
+          </div>
+          <div className="row" style={{ justifyContent: "flex-end", marginTop: 14 }}>
+            <button className="btn ghost" onClick={() => navigator.clipboard?.writeText(created.temporary_password)}>Copy password</button>
+            <button className="btn" onClick={() => setCreated(null)}>Done</button>
+          </div>
+        </Modal>
+      )}
       <Loading q={q} />
       {q.data && (q.data.length ? (
         <div className="card section-gap"><table>

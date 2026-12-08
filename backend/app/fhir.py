@@ -26,6 +26,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from . import services
+
 from .models import (
     Allergy,
     CareAccess,
@@ -149,7 +151,16 @@ def decode_attachment(att: dict, field: str) -> tuple[bytes, str, str]:
         raise FhirError(400, f"{field}.data is not valid base64")
     if len(content) > MAX_ATTACHMENT_BYTES:
         raise FhirError(413, f"{field} is larger than {MAX_ATTACHMENT_BYTES // (1024 * 1024)} MB", "too-costly")
-    return content, att.get("contentType") or "application/octet-stream", att.get("title") or "document"
+    title = services.clean_filename(att.get("title") or "document")
+    try:
+        ctype = services.check_upload(content, title if "." in title else title + _EXT.get(att.get("contentType"), ""))
+    except ValueError as e:
+        raise FhirError(400, f"{field}: {e}")
+    return content, ctype, title
+
+
+_EXT = {"text/plain": ".txt", "text/csv": ".csv", "application/msword": ".doc",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": ".docx"}
 
 
 def _null_free(d: Any) -> Any:

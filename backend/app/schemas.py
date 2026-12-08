@@ -30,13 +30,13 @@ class OTPVerifyRequest(BaseModel):
 
 class LoginRequest(BaseModel):
     # identifier = mobile number, healthpass id, or email
-    identifier: str
-    password: str | None = None
-    otp: str | None = None
+    identifier: str = Field(max_length=255)
+    password: str | None = Field(default=None, max_length=128)
+    otp: str | None = Field(default=None, max_length=10)
 
 
 class RequestOTPRequest(BaseModel):
-    identifier: str
+    identifier: str = Field(max_length=255)
 
 
 class TokenResponse(BaseModel):
@@ -51,12 +51,16 @@ class TokenResponse(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: str = Field(max_length=2048)
+
+
+class LogoutRequest(BaseModel):
+    refresh_token: str | None = Field(default=None, max_length=2048)
 
 
 class ChangePasswordRequest(BaseModel):
-    old_password: str | None = None
-    new_password: str = Field(min_length=8)
+    old_password: str | None = Field(default=None, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
 
 
 # ----------------------------- Citizen ----------------------------- #
@@ -331,7 +335,7 @@ class HospitalRegisterRequest(BaseModel):
     gst_number: str | None = None
     pan_number: str | None = None
     nabh_number: str | None = None
-    admin_password: str = Field(min_length=8)
+    admin_password: str = Field(min_length=10, max_length=128)
 
 
 class HospitalSchema(ORMModel):
@@ -370,6 +374,8 @@ class DoctorSchema(ORMModel):
     email: str | None = None
     mobile: str | None = None
     status: str
+    # Only in the response to creating the doctor: shown once to the hospital admin.
+    temporary_password: str | None = None
 
 
 class DepartmentSchema(ORMModel):

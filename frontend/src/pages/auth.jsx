@@ -27,7 +27,10 @@ export function Login() {
   const [password, setPw] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [err, setErr] = useState("");
-  const [msg, setMsg] = useState("");
+  const [params] = useSearchParams();
+  const [msg, setMsg] = useState(
+    params.get("idle") ? "You were signed out after a period of inactivity, to keep your records safe."
+      : params.get("expired") ? "Your session ended. Please log in again." : "");
   const { demo_otp } = usePublicConfig();
 
   const sendOtp = async () => {
@@ -35,7 +38,8 @@ export function Login() {
     try {
       await api.post("/auth/request-otp", { identifier }, false);
       setOtpSent(true);
-      setMsg(demo_otp ? "OTP sent. Demo mode: use 123456." : "OTP sent to your registered mobile number.");
+      setMsg(demo_otp ? "If this number is registered, an OTP has been sent. Demo mode: use 123456."
+        : "If this number is registered, an OTP has been sent to it.");
     } catch (e) { setErr(e.message); }
   };
 
@@ -74,7 +78,7 @@ export function Login() {
         ) : (
           <>
             <label>Password</label>
-            <input type="password" value={password} onChange={(e) => setPw(e.target.value)} required />
+            <input type="password" value={password} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required />
           </>
         )}
         <button className="btn btn-block" style={{ marginTop: 18 }}>
@@ -186,7 +190,8 @@ export function HospitalRegister() {
           </div>
           <label>Admin email</label><input type="email" value={form.email} onChange={set("email")} required />
           <label>Contact number</label><input value={form.contact_number} onChange={set("contact_number")} />
-          <label>Admin password</label><input type="password" value={form.admin_password} onChange={set("admin_password")} minLength={8} required />
+          <label>Admin password</label><input type="password" value={form.admin_password} onChange={set("admin_password")} minLength={10} autoComplete="new-password" required />
+          <small className="muted">At least 10 characters, with letters and numbers.</small>
           <button className="btn" style={{ marginTop: 16, width: "100%" }}>Submit for approval</button>
         </form>
       )}

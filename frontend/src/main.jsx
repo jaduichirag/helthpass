@@ -7,6 +7,7 @@ import { Protected } from "./components";
 
 import { Login, Register, HospitalRegister, PublicVerify } from "./pages/auth";
 import { Landing } from "./pages/landing";
+import { Security } from "./pages/security";
 import { Developers } from "./pages/developers";
 import { HospitalAccess, ApiKeys, HospitalGrants } from "./pages/interop";
 import {
@@ -83,6 +84,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/a/users" element={<Protected roles={A}><AdminUsers /></Protected>} />
           <Route path="/a/audit" element={<Protected roles={A}><AdminAudit /></Protected>} />
 
+          <Route path="/security" element={<Protected><Security /></Protected>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

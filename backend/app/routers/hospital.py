@@ -9,12 +9,12 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from .. import care_access, schemas, services
+from .. import care_access, ratelimit, schemas, services
 from ..database import get_db
-from ..deps import CurrentUser, get_current_hospital, get_current_user, require_roles, write_audit
+from ..deps import require_active_staff, CurrentUser, get_current_hospital, get_current_user, require_roles, write_audit
 from ..models import (
     Allergy,
     Appointment,
@@ -37,9 +37,9 @@ from ..models import (
     Vaccination,
     Visit,
 )
-from ..security import hash_password
+from ..security import hash_password, temporary_password
 
-router = APIRouter(prefix="/api/v1/hospitals", tags=["hospital-portal"])
+router = APIRouter(prefix="/api/v1/hospitals", tags=["hospital-portal"], dependencies=[Depends(require_active_staff)])
 
 HospitalStaff = require_roles("hospital_admin", "doctor", "nurse")
 
@@ -85,21 +85,34 @@ def search_patients(
     q: str,
     current: CurrentUser = Depends(HospitalStaff),
     db: Session = Depends(get_db),
+    request: Request = None,
 ):
+    # Search is for finding the patient at the desk, not for browsing the
+    # registry: exact HealthPass ID, mobile or Aadhaar, or a name of 3+ letters.
+    q = (q or "").strip()
+    if len(q) < 3:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Type at least 3 characters")
+    if len(q) > 64:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Search text is too long")
+    ratelimit.check(request, "patient-search", current.id, per_ip=(60, 60), per_id=(120, 10 * 60))
     query = db.query(Citizen).join(User, User.id == Citizen.user_id)
-    matches = (
-        query.filter(
-            or_(
-                Citizen.healthpass_id.ilike(f"%{q}%"),
-                Citizen.first_name.ilike(f"%{q}%"),
-                Citizen.last_name.ilike(f"%{q}%"),
-                User.mobile_number.ilike(f"%{q}%"),
-                Citizen.aadhaar_last4 == q[-4:],
-            )
+    digits = q.replace(" ", "")
+    if digits.isdigit() and len(digits) == 12:
+        matches = [c for c in query.filter(Citizen.aadhaar_last4 == digits[-4:]).all()
+                   if services.aadhaar.matches(c.aadhaar_encrypted, digits)]
+    elif digits.isdigit():
+        matches = query.filter(User.mobile_number == digits).limit(5).all() if len(digits) >= 10 else []
+    elif q.upper().startswith("HP-"):
+        matches = query.filter(func.upper(Citizen.healthpass_id) == q.upper()).limit(1).all()
+    else:
+        like = q.replace("%", "").replace("_", "")
+        matches = (
+            query.filter(or_(Citizen.first_name.ilike(f"{like}%"), Citizen.last_name.ilike(f"{like}%"),
+                             (Citizen.first_name + " " + func.coalesce(Citizen.last_name, "")).ilike(f"{like}%")))
+            .limit(10)
+            .all()
         )
-        .limit(25)
-        .all()
-    )
+    write_audit(db, user_id=current.id, role=current.role, action="patient.search", request=request)
     return [
         schemas.PatientSearchResult(
             citizen_id=c.id,
@@ -295,9 +308,13 @@ def add_doctor(
     db: Session = Depends(get_db),
 ):
     user = None
+    temp_password = None
     if body.email:
+        if db.query(User).filter(func.lower(User.email) == body.email.strip().lower()).first():
+            raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
+        temp_password = temporary_password()
         user = User(user_type="doctor", email=body.email, mobile_number=body.mobile,
-                    password_hash=hash_password("Doctor@123"), status="active")
+                    password_hash=hash_password(temp_password), status="active")
         db.add(user)
         db.flush()
     doctor = Doctor(
@@ -317,6 +334,7 @@ def add_doctor(
     db.add(doctor)
     db.commit()
     db.refresh(doctor)
+    doctor.temporary_password = temp_password  # returned once, never stored in plain text
     return doctor
 
 

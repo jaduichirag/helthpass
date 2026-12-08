@@ -38,6 +38,8 @@ from .config import settings
 # --------------------------------------------------------------------------- #
 # In-memory OTP store: { identifier: (otp, expires_at_epoch) }
 _OTP_STORE: dict[str, tuple[str, float]] = {}
+_OTP_FAILS: dict[str, int] = {}
+OTP_MAX_ATTEMPTS = 5
 _DEV_OTP = "123456"  # in development the OTP is always printed and 123456 works
 
 
@@ -45,6 +47,7 @@ class _OTPService:
     def send(self, identifier: str) -> str:
         otp = _DEV_OTP if settings.demo_otp else f"{secrets.randbelow(1_000_000):06d}"
         _OTP_STORE[identifier] = (otp, time.time() + 300)  # 5 minute expiry
+        _OTP_FAILS.pop(identifier, None)
         # MOCK SMS gateway: never log a real OTP; there is nothing to log in demo mode.
         print(f"[MOCK SMS] OTP requested for ...{identifier[-4:]} (valid 5 min)")
         return otp
@@ -53,15 +56,21 @@ class _OTPService:
         if settings.demo_otp and otp == _DEV_OTP:
             return True
         entry = _OTP_STORE.get(identifier)
-        if not entry:
+        if not entry or not otp:
             return False
         code, expires = entry
         if time.time() > expires:
             _OTP_STORE.pop(identifier, None)
             return False
-        if hmac.compare_digest(code, otp):
+        if hmac.compare_digest(code.encode(), str(otp).encode()):
             _OTP_STORE.pop(identifier, None)
+            _OTP_FAILS.pop(identifier, None)
             return True
+        # Five wrong guesses burn the code; the user must request a new one.
+        _OTP_FAILS[identifier] = _OTP_FAILS.get(identifier, 0) + 1
+        if _OTP_FAILS[identifier] >= OTP_MAX_ATTEMPTS:
+            _OTP_STORE.pop(identifier, None)
+            _OTP_FAILS.pop(identifier, None)
         return False
 
 
@@ -234,6 +243,64 @@ class _StorageService:
                     continue
                 return e.code, body
         raise AssertionError("unreachable")
+
+
+# --------------------------------------------------------------------------- #
+# Upload checks: only document and image types, recognised by their content
+# (not by the name or the Content-Type the client sends), at most 10 MB.
+# HTML, SVG and scripts are refused so a stored file can never run in a browser.
+# --------------------------------------------------------------------------- #
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def sniff_file_type(content: bytes, filename: str = "") -> str | None:
+    head = content[:16]
+    name = (filename or "").lower()
+    if head.startswith(b"%PDF-"):
+        return "application/pdf"
+    if head.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if head.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if head[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return "image/webp"
+    if head[:6] in (b"GIF87a", b"GIF89a"):
+        return "image/gif"
+    if content[4:12] in (b"ftypheic", b"ftypheix", b"ftypmif1", b"ftyphevc"):
+        return "image/heic"
+    if len(content) > 132 and content[128:132] == b"DICM":
+        return "application/dicom"
+    if head.startswith(b"PK\x03\x04") and name.endswith(".docx"):
+        return _DOCX
+    if head.startswith(b"\xd0\xcf\x11\xe0") and name.endswith(".doc"):
+        return "application/msword"
+    if name.endswith((".txt", ".csv")):
+        try:
+            text = content.decode("utf-8")
+        except UnicodeDecodeError:
+            return None
+        if "<" in text[:2048] and any(t in text[:2048].lower() for t in ("<html", "<script", "<svg", "<!doctype")):
+            return None
+        return "text/csv" if name.endswith(".csv") else "text/plain"
+    return None
+
+
+def check_upload(content: bytes, filename: str = "") -> str:
+    """Return the trusted content type, or raise ValueError with a user-facing reason."""
+    if not content:
+        raise ValueError("The file is empty")
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise ValueError("The file is larger than 10 MB")
+    kind = sniff_file_type(content, filename)
+    if not kind:
+        raise ValueError("Only PDF, image (JPG, PNG, WEBP, HEIC), DICOM, Word or text files are allowed")
+    return kind
+
+
+def clean_filename(filename: str | None) -> str:
+    name = re.sub(r"[\x00-\x1f\\/:*?\"<>|]+", "_", (filename or "document")).strip(" .")
+    return (name or "document")[:200]
 
 
 def _safe_key(filename: str) -> str:
