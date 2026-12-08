@@ -109,81 +109,196 @@ const RECORD_FORMS = {
   vaccination: { label: "Add vaccination", fields: [["vaccine_name", "Vaccine", true], ["dose_number", "Dose number", false]] },
 };
 
+const ADD_ACTIONS = [
+  ["visit", "Visit", "Reason for visit and notes"],
+  ["prescription", "Prescription", "Medicines, dose and duration"],
+  ["disease", "Diagnosis", "A condition or disease"],
+  ["surgery", "Surgery", "Procedure and outcome"],
+  ["report", "Lab report", "Blood test, imaging…"],
+  ["vaccination", "Vaccination", "Vaccine and dose"],
+  ["document", "Document", "Upload a file or scan"],
+  ["certificate", "Certificate", "Signed, QR-verifiable"],
+];
+
+const dateOf = (v) => (v ? new Date(v) : null);
+const fmtD = (v) => (v ? new Date(v).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
+
+function AddRecordMenu({ onPick }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="menu-wrap">
+      <button className="btn" onClick={() => setOpen(!open)}>+ Add record <span className="caret">▾</span></button>
+      {open && (<>
+        <div className="menu-scrim" onClick={() => setOpen(false)} />
+        <div className="menu">
+          {ADD_ACTIONS.map(([k, t, d]) => (
+            <button key={k} onClick={() => { setOpen(false); onPick(k); }}>
+              <b>{t}</b><small>{d}</small>
+            </button>
+          ))}
+        </div>
+      </>)}
+    </div>
+  );
+}
+
+function initialsOf(p) {
+  return `${(p.first_name || "?")[0]}${(p.last_name || "")[0] || ""}`.toUpperCase();
+}
+
+function buildTimeline(d) {
+  const items = [];
+  const push = (kind, date, title, sub, row) => items.push({ kind, date: dateOf(date), title, sub, row });
+  (d.visits || []).forEach((v) => push("Visit", v.visit_date, v.reason, [v.visit_type, v.description].filter(Boolean).join(" · "), v));
+  (d.diseases || []).forEach((x) => push("Diagnosis", x.diagnosis_date, x.disease_name, x.status, x));
+  (d.prescriptions || []).forEach((x) => push("Prescription", x.prescription_date,
+    (x.items || []).map((i) => i.medicine_name).join(", ") || x.prescription_number, x.diagnosis, x));
+  (d.surgeries || []).forEach((x) => push("Surgery", x.surgery_date, x.surgery_name, x.outcome, x));
+  (d.reports || []).forEach((x) => push("Report", x.report_date, x.report_type, x.report_number, x));
+  (d.vaccinations || []).forEach((x) => push("Vaccination", x.vaccination_date, x.vaccine_name, x.dose_number ? `Dose ${x.dose_number}` : "", x));
+  (d.documents || []).forEach((x) => push("Document", x.created_date, x.title || x.filename, x.category, x));
+  (d.certificates || []).forEach((x) => push("Certificate", x.issue_date || x.created_date, x.certificate_type, x.certificate_number, x));
+  return items.sort((a, b) => (b.date || 0) - (a.date || 0));
+}
+
 export function PatientProfile() {
   const { id } = useParams();
   const q = useData(`/hospitals/patients/${id}`);
-  const [modal, setModal] = useState(null); // disease/report/vaccination/prescription/surgery/certificate
+  const [modal, setModal] = useState(null);
+  const [tab, setTab] = useState("overview");
   if (q.loading || q.error) return <><PageTitle title="Patient" /><Loading q={q} /></>;
   const d = q.data;
   const p = d.profile;
+  const timeline = buildTimeline(d);
+  const active = (d.diseases || []).filter((x) => (x.status || "").toLowerCase() !== "resolved");
+  const tabs = [
+    ["overview", "Overview", null],
+    ["visits", "Visits", d.visits?.length],
+    ["meds", "Prescriptions", d.prescriptions?.length],
+    ["conditions", "Conditions", (d.diseases?.length || 0) + (d.allergies?.length || 0)],
+    ["procedures", "Surgeries", d.surgeries?.length],
+    ["results", "Reports & files", (d.reports?.length || 0) + (d.documents?.length || 0)],
+    ["immun", "Vaccinations", d.vaccinations?.length],
+    ["certs", "Certificates", d.certificates?.length],
+  ];
+
   return (
     <>
-      <PageTitle title={`${p.first_name} ${p.last_name || ""}`}>
-        <Link className="btn ghost" to="/h/patients">Back</Link>
-      </PageTitle>
-      <div className="card">
-        <table><tbody>
-          <tr><th>HealthPass ID</th><td>{p.healthpass_id}</td><th>Age</th><td>{d.age ?? "—"}</td></tr>
-          <tr><th>Gender</th><td>{p.gender || "—"}</td><th>Blood group</th><td>{p.blood_group || "—"}</td></tr>
-        </tbody></table>
-        <div className="row tight section-gap">
-          <button className="btn" onClick={() => setModal("visit")}>+ Visit</button>
-          <button className="btn" onClick={() => setModal("prescription")}>+ Prescription</button>
-          <button className="btn" onClick={() => setModal("disease")}>+ Diagnosis</button>
-          <button className="btn" onClick={() => setModal("surgery")}>+ Surgery</button>
-          <button className="btn" onClick={() => setModal("report")}>+ Report</button>
-          <button className="btn" onClick={() => setModal("vaccination")}>+ Vaccination</button>
-          <button className="btn secondary" onClick={() => setModal("certificate")}>+ Certificate</button>
-          <button className="btn secondary" onClick={() => setModal("document")}>⬆ Upload Document</button>
+      <Link to="/h/patients" className="back-link">← Patients</Link>
+
+      <div className="card patient-head">
+        <div className="ph-avatar">{initialsOf(p)}</div>
+        <div className="ph-main">
+          <h1>{p.first_name} {p.last_name || ""}</h1>
+          <div className="ph-id">{p.healthpass_id}</div>
+          <div className="ph-chips">
+            <span>{d.age ?? "—"} yrs</span>
+            <span>{p.gender || "Gender —"}</span>
+            <span className="blood">{p.blood_group || "Blood group —"}</span>
+            {p.organ_donor && <span>Organ donor</span>}
+          </div>
         </div>
+        <div className="ph-actions"><AddRecordMenu onPick={setModal} /></div>
       </div>
 
       {d.access && <AccessPanel citizenId={id} access={d.access} onChange={q.reload} />}
 
-      <div className="card section-gap">
-        <h3>Visit history</h3>
-        {d.visits?.length ? (
-          <table><thead><tr><th>Date &amp; time</th><th>Type</th><th>Reason</th><th>Notes</th><th>Recorded by</th></tr></thead>
-            <tbody>{d.visits.map((v) => (
-              <tr key={v.id}><td>{v.visit_date ? new Date(v.visit_date).toLocaleString() : "—"}</td>
-                <td><span className="badge blue">{v.visit_type}</span></td><td>{v.reason}</td><td>{v.description || "—"}</td><td><SourceTag row={v} /></td></tr>
-            ))}</tbody></table>
-        ) : <Empty text="No visits recorded." />}
+      <div className="ptabs" role="tablist">
+        {tabs.map(([k, label, n]) => (
+          <button key={k} role="tab" className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+            {label}{n ? <span className="count">{n}</span> : null}
+          </button>
+        ))}
       </div>
 
-      <div className="card section-gap">
-        <h3>Documents</h3>
-        {d.documents?.length ? (
-          <table><thead><tr><th>Category</th><th>Title</th><th>File</th><th>Uploaded</th><th>Recorded by</th><th></th></tr></thead>
-            <tbody>{d.documents.map((doc) => (
-              <tr key={doc.id}><td>{doc.category}</td><td>{doc.title || "—"}</td><td>{doc.filename}</td>
-                <td>{new Date(doc.created_date).toLocaleDateString()}</td><td><SourceTag row={doc} /></td>
-                <td><button className="btn secondary" onClick={() => api.download(`/documents/${doc.id}/download`, doc.filename)}>⬇</button></td></tr>
-            ))}</tbody></table>
-        ) : <Empty text="No documents uploaded." />}
-      </div>
+      {tab === "overview" && (
+        <div className="overview-grid">
+          <div className="card">
+            <h3>Recent activity</h3>
+            {timeline.length ? (
+              <ul className="timeline">
+                {timeline.slice(0, 12).map((e, i) => (
+                  <li key={i}>
+                    <span className={`tl-dot k-${e.kind.toLowerCase()}`} />
+                    <div className="tl-body">
+                      <div className="tl-top"><span className="tl-kind">{e.kind}</span><span className="tl-date">{fmtD(e.date)}</span></div>
+                      <div className="tl-title">{e.title}</div>
+                      {e.sub && <div className="tl-sub">{e.sub}</div>}
+                    </div>
+                    <SourceTag row={e.row} />
+                  </li>
+                ))}
+              </ul>
+            ) : <Empty text="Nothing recorded yet. Use + Add record to start." />}
+          </div>
+          <div className="side-stack">
+            <div className="card">
+              <h3>Active conditions</h3>
+              {active.length ? <div className="pill-list">{active.map((x) => <span key={x.id}>{x.disease_name}</span>)}</div>
+                : <p className="muted small">None recorded{d.access?.full_access ? "" : " by your hospital"}.</p>}
+            </div>
+            <div className="card">
+              <h3>Allergies</h3>
+              {d.access?.full_access
+                ? (d.allergies?.length ? <div className="pill-list warn">{d.allergies.map((a) => <span key={a.id}>{a.allergen}{a.severity ? ` · ${a.severity}` : ""}</span>)}</div>
+                  : <p className="muted small">No known allergies.</p>)
+                : <p className="muted small">Visible once the patient grants access.</p>}
+            </div>
+            <div className="card">
+              <h3>Current medicines</h3>
+              {d.prescriptions?.length ? (
+                <ul className="mini-list">{[...d.prescriptions].sort((a, b) => dateOf(b.prescription_date) - dateOf(a.prescription_date))[0].items.map((i) => (
+                  <li key={i.id || i.medicine_name}><b>{i.medicine_name}</b><small>{[i.dosage, i.frequency, i.duration].filter(Boolean).join(" · ")}</small></li>
+                ))}</ul>
+              ) : <p className="muted small">No prescriptions.</p>}
+            </div>
+          </div>
+        </div>
+      )}
 
-      <Section title="Diagnoses" rows={d.diseases} cols={[["disease_name","Condition"],["status","Status"],["diagnosis_date","Date"]]} />
-      <Section title="Prescriptions" rows={d.prescriptions} cols={[["prescription_number","Number"],["diagnosis","Diagnosis"]]} />
-      <Section title="Surgeries" rows={d.surgeries} cols={[["surgery_name","Surgery"],["outcome","Outcome"]]} />
-      <Section title="Reports" rows={d.reports} cols={[["report_number","Number"],["report_type","Type"]]} />
-      <Section title="Vaccinations" rows={d.vaccinations} cols={[["vaccine_name","Vaccine"],["dose_number","Dose"],["vaccination_date","Date"]]} />
-      <Section title="Certificates" rows={d.certificates} cols={[["certificate_type","Type"],["certificate_number","Number"],["status","Status"]]} />
-      {d.access?.full_access && <Section title="Allergies" rows={d.allergies} cols={[["allergen","Allergen"],["severity","Severity"],["notes","Notes"]]} />}
+      {tab === "visits" && <RecordTable rows={d.visits} empty="No visits recorded."
+        cols={[["Date", (v) => v.visit_date ? new Date(v.visit_date).toLocaleString() : "—"], ["Type", (v) => <span className="badge blue">{v.visit_type}</span>],
+          ["Reason", (v) => v.reason], ["Notes", (v) => v.description || "—"]]} />}
+      {tab === "meds" && <RecordTable rows={d.prescriptions} empty="No prescriptions."
+        cols={[["Date", (x) => fmtD(x.prescription_date)], ["Number", (x) => x.prescription_number], ["Diagnosis", (x) => x.diagnosis || "—"],
+          ["Medicines", (x) => <ul className="mini-list">{(x.items || []).map((i, k) => <li key={k}><b>{i.medicine_name}</b><small>{[i.dosage, i.frequency, i.duration].filter(Boolean).join(" · ")}</small></li>)}</ul>]]} />}
+      {tab === "conditions" && (<>
+        <RecordTable rows={d.diseases} empty="No conditions recorded."
+          cols={[["Condition", (x) => x.disease_name], ["Status", (x) => <Badge status={x.status} />], ["Diagnosed", (x) => fmtD(x.diagnosis_date)], ["Notes", (x) => x.notes || "—"]]} />
+        {d.access?.full_access && <RecordTable title="Allergies" rows={d.allergies} empty="No known allergies."
+          cols={[["Allergen", (x) => x.allergen], ["Severity", (x) => x.severity || "—"], ["Notes", (x) => x.notes || "—"]]} />}
+      </>)}
+      {tab === "procedures" && <RecordTable rows={d.surgeries} empty="No surgeries."
+        cols={[["Date", (x) => fmtD(x.surgery_date)], ["Surgery", (x) => x.surgery_name], ["Outcome", (x) => x.outcome || "—"],
+          ["Implants", (x) => (x.implants || []).map((i) => i.implant_type).join(", ") || "—"]]} />}
+      {tab === "results" && (<>
+        <RecordTable title="Reports" rows={d.reports} empty="No reports."
+          cols={[["Date", (x) => fmtD(x.report_date)], ["Type", (x) => x.report_type], ["Number", (x) => x.report_number], ["Status", (x) => <Badge status={x.status} />]]} />
+        <RecordTable title="Documents" rows={d.documents} empty="No documents uploaded."
+          cols={[["Uploaded", (x) => fmtD(x.created_date)], ["Title", (x) => x.title || x.filename], ["Category", (x) => x.category],
+            ["", (x) => <button className="btn ghost sm" onClick={() => api.download(`/documents/${x.id}/download`, x.filename).catch((e) => alert(e.message))}>Download</button>]]} />
+      </>)}
+      {tab === "immun" && <RecordTable rows={d.vaccinations} empty="No vaccinations."
+        cols={[["Date", (x) => fmtD(x.vaccination_date)], ["Vaccine", (x) => x.vaccine_name], ["Dose", (x) => x.dose_number ?? "—"], ["Next due", (x) => fmtD(x.next_due_date)]]} />}
+      {tab === "certs" && <RecordTable rows={d.certificates} empty="No certificates."
+        cols={[["Issued", (x) => fmtD(x.issue_date)], ["Type", (x) => x.certificate_type], ["Number", (x) => x.certificate_number], ["Status", (x) => <Badge status={x.status} />]]} />}
 
       {modal && <RecordModal kind={modal} citizenId={id} onClose={() => { setModal(null); q.reload(); }} />}
     </>
   );
 }
 
-function Section({ title, rows, cols }) {
+function RecordTable({ title, rows, cols, empty }) {
   return (
-    <div className="card section-gap">
-      <h3>{title}</h3>
+    <div className="card section-gap-sm">
+      {title && <h3>{title}</h3>}
       {rows?.length ? (
-        <table><thead><tr>{cols.map(([k, l]) => <th key={k}>{l}</th>)}<th>Recorded by</th></tr></thead>
-          <tbody>{rows.map((r, i) => <tr key={r.id || i}>{cols.map(([k]) => <td key={k}>{k === "status" ? <Badge status={r[k]} /> : (r[k] ?? "—")}</td>)}<td>{r.hospital_name ? <SourceTag row={r} /> : <span className="muted small">Patient</span>}</td></tr>)}</tbody></table>
-      ) : <Empty text={`No ${title.toLowerCase()}.`} />}
+        <table><thead><tr>{cols.map(([l], i) => <th key={i}>{l}</th>)}<th>Recorded by</th></tr></thead>
+          <tbody>{rows.map((r, i) => (
+            <tr key={r.id || i}>{cols.map(([, f], j) => <td key={j}>{f(r)}</td>)}
+              <td>{r.hospital_name ? <SourceTag row={r} /> : <span className="muted small">Patient</span>}</td></tr>
+          ))}</tbody></table>
+      ) : <Empty text={empty} />}
     </div>
   );
 }

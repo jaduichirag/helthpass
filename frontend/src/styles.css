@@ -174,3 +174,85 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue-light)
 .check input { width: auto; }
 .key-box { background: #0f1b2d; color: #d9f2ff; padding: 14px; border-radius: 10px; word-break: break-all; font-size: 13px; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; }
+
+/* ---- Patient profile (hospital view) ---- */
+.back-link { display: inline-block; font-size: 13px; color: var(--muted); margin-bottom: 12px; font-weight: 500; }
+.back-link:hover { color: var(--blue); }
+.patient-head { display: flex; align-items: center; gap: 18px; overflow: visible; }
+.ph-avatar { width: 56px; height: 56px; flex: 0 0 56px; border-radius: 16px; display: grid; place-items: center;
+  background: linear-gradient(135deg, #dbe8ff, #e6f7ef); color: var(--blue-dark); font-weight: 800; font-size: 20px; }
+.ph-main { flex: 1; min-width: 0; }
+.ph-main h1 { font-size: 22px; margin: 0; color: #0f2a4a; letter-spacing: -0.02em; }
+.ph-id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--muted); margin: 2px 0 10px; }
+.ph-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ph-chips span { font-size: 12.5px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #f1f4f9; color: #3a4756; }
+.ph-chips .blood { background: #fdecec; color: #b42f2f; }
+.ph-actions { flex: 0 0 auto; align-self: flex-start; }
+.menu-wrap { position: relative; }
+.caret { font-size: 11px; opacity: .8; }
+.menu-scrim { position: fixed; inset: 0; z-index: 20; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); width: 270px; background: #fff; border: 1px solid var(--border);
+  border-radius: 12px; box-shadow: 0 18px 40px rgba(15,42,74,.14); padding: 6px; z-index: 21; }
+.menu button { display: flex; flex-direction: column; align-items: flex-start; width: 100%; background: none; border: 0;
+  padding: 9px 12px; border-radius: 8px; cursor: pointer; font-family: inherit; text-align: left; }
+.menu button:hover { background: var(--blue-light); }
+.menu b { font-size: 14px; color: #0f2a4a; font-weight: 600; }
+.menu small { font-size: 12px; color: var(--muted); }
+.access-banner { margin-top: 14px; padding: 12px 16px; }
+.ptabs { display: flex; gap: 2px; margin: 20px 0 14px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.ptabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 14px; font: inherit; font-size: 14px;
+  font-weight: 550; color: var(--muted); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; margin-bottom: -1px; }
+.ptabs button:hover { color: var(--text); }
+.ptabs button.on { color: var(--blue-dark); border-bottom-color: var(--blue); }
+.count { font-size: 11px; font-weight: 700; background: #eef1f5; color: var(--muted); border-radius: 999px; padding: 1px 7px; }
+.ptabs button.on .count { background: var(--blue-light); color: var(--blue-dark); }
+.overview-grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr); gap: 16px; align-items: start; }
+.side-stack { display: grid; gap: 16px; }
+.section-gap-sm + .section-gap-sm { margin-top: 16px; }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-bottom: 1px solid var(--border); position: relative; }
+.timeline li:last-child { border-bottom: 0; }
+.tl-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; flex: 0 0 10px; background: var(--blue); box-shadow: 0 0 0 3px var(--blue-light); }
+.tl-dot.k-diagnosis { background: #d64545; box-shadow: 0 0 0 3px #fbe7e7; }
+.tl-dot.k-prescription { background: #1aa260; box-shadow: 0 0 0 3px #e3f6ec; }
+.tl-dot.k-surgery { background: #7a5af5; box-shadow: 0 0 0 3px #efeafe; }
+.tl-dot.k-report, .tl-dot.k-document { background: #d99b1f; box-shadow: 0 0 0 3px #fdf3df; }
+.tl-dot.k-vaccination, .tl-dot.k-certificate { background: #13a07a; box-shadow: 0 0 0 3px #e2f6ef; }
+.tl-body { flex: 1; min-width: 0; }
+.tl-top { display: flex; gap: 8px; align-items: baseline; }
+.tl-kind { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.tl-date { font-size: 12px; color: var(--muted); }
+.tl-title { font-weight: 600; font-size: 14.5px; margin-top: 2px; color: var(--text); }
+.tl-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.pill-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill-list span { font-size: 13px; padding: 5px 10px; border-radius: 8px; background: #f1f4f9; color: #2b3847; font-weight: 500; }
+.pill-list.warn span { background: #fdf3df; color: #8a5a00; }
+.mini-list { list-style: none; margin: 0; padding: 0; }
+.mini-list li { display: flex; flex-direction: column; padding: 4px 0; }
+.mini-list li + li { border-top: 1px dashed var(--border); }
+.mini-list b { font-size: 14px; font-weight: 600; }
+.mini-list small { font-size: 12.5px; color: var(--muted); }
+.btn.sm { padding: 6px 10px; font-size: 13px; }
+@media (max-width: 900px) {
+  .overview-grid { grid-template-columns: 1fr; }
+  .patient-head { flex-wrap: wrap; }
+  .ph-actions { width: 100%; }
+  .ph-actions .btn { width: 100%; }
+  .menu { left: 0; right: 0; width: auto; }
+}
+
+/* ---- Citizen profile ---- */
+.profile-head { display: flex; align-items: center; gap: 18px; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 16px; }
+.kv { display: grid; grid-template-columns: 140px 1fr; gap: 10px 16px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-weight: 500; }
+.save-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 16px;
+  padding: 14px 20px; background: #fff; border: 1px solid var(--border); border-radius: var(--radius); }
+.access-banner > div { flex: 1 1 360px; }
+@media (max-width: 600px) {
+  .timeline li { flex-wrap: wrap; }
+  .timeline .tl-body { flex-basis: calc(100% - 22px); }
+  .timeline .src-tag { margin-left: 22px; }
+  .tl-top { flex-wrap: wrap; }
+}
