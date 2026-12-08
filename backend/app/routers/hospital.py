@@ -12,10 +12,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from .. import schemas, services
+from .. import care_access, schemas, services
 from ..database import get_db
 from ..deps import CurrentUser, get_current_hospital, get_current_user, require_roles, write_audit
 from ..models import (
+    Allergy,
     Appointment,
     AuditLog,
     Certificate,
@@ -159,38 +160,77 @@ def register_patient(
 def patient_profile(
     citizen_id: str,
     current: CurrentUser = Depends(HospitalStaff),
+    hospital: Hospital = Depends(get_current_hospital),
     db: Session = Depends(get_db),
     request: Request = None,
 ):
+    """Identity + this hospital's own records always; records from other hospitals
+    only while the patient has granted this hospital access (see care_access)."""
     citizen = db.get(Citizen, citizen_id)
     if not citizen:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Patient not found")
-    write_audit(db, user_id=current.id, role=current.role, action="patient.profile.viewed",
+    grant = care_access.active_grant(db, citizen.id, hospital.id)
+    full = grant is not None
+    write_audit(db, user_id=current.id, role=current.role,
+                action="patient.profile.viewed:" + ("full" if full else "own-records"),
                 request=request, target_citizen_id=citizen.id)
-    return {
+
+    names: dict[str | None, str | None] = {None: None}
+
+    def label(hid):
+        if hid not in names:
+            h = db.get(Hospital, hid)
+            names[hid] = h.hospital_name if h else None
+        return names[hid]
+
+    hidden = {"count": 0}
+
+    def visible(rows):
+        out = []
+        for r in rows:
+            if care_access.can_see(r.hospital_id, hospital.id, full):
+                out.append(r)
+            else:
+                hidden["count"] += 1
+        return out
+
+    def dump(schema, rows):
+        return [{**schema.model_validate(r).model_dump(), "hospital_name": label(r.hospital_id),
+                 "own_record": r.hospital_id == hospital.id} for r in visible(rows)]
+
+    q = lambda model: db.query(model).filter(model.citizen_id == citizen.id)  # noqa: E731
+    visits = visible(q(Visit).order_by(Visit.visit_date.desc()))
+    documents = visible(q(Document).order_by(Document.created_date.desc()))
+    result = {
         "profile": schemas.CitizenProfile.model_validate(citizen).model_dump(),
         "age": _age(citizen.dob),
-        "diseases": [schemas.DiseaseSchema.model_validate(d).model_dump() for d in
-                     db.query(Disease).filter(Disease.citizen_id == citizen.id)],
-        "prescriptions": [schemas.PrescriptionSchema.model_validate(p).model_dump() for p in
-                          db.query(Prescription).filter(Prescription.citizen_id == citizen.id)],
-        "surgeries": [schemas.SurgerySchema.model_validate(s).model_dump() for s in
-                      db.query(Surgery).filter(Surgery.citizen_id == citizen.id)],
-        "reports": [schemas.ReportSchema.model_validate(r).model_dump() for r in
-                    db.query(Report).filter(Report.citizen_id == citizen.id)],
-        "certificates": [schemas.CertificateSchema.model_validate(c).model_dump() for c in
-                         db.query(Certificate).filter(Certificate.citizen_id == citizen.id)],
+        "diseases": dump(schemas.DiseaseSchema, q(Disease)),
+        "prescriptions": dump(schemas.PrescriptionSchema, q(Prescription)),
+        "surgeries": dump(schemas.SurgerySchema, q(Surgery)),
+        "reports": dump(schemas.ReportSchema, q(Report)),
+        "vaccinations": dump(schemas.VaccinationSchema, q(Vaccination)),
+        "certificates": dump(schemas.CertificateSchema, q(Certificate)),
+        "allergies": dump(schemas.AllergySchema, q(Allergy)) if full else [],
         "visits": [
             {"id": v.id, "visit_type": v.visit_type, "reason": v.reason, "description": v.description,
-             "visit_date": v.visit_date.isoformat() if v.visit_date else None}
-            for v in db.query(Visit).filter(Visit.citizen_id == citizen.id).order_by(Visit.visit_date.desc())
+             "visit_date": v.visit_date.isoformat() if v.visit_date else None,
+             "hospital_name": label(v.hospital_id), "own_record": v.hospital_id == hospital.id}
+            for v in visits
         ],
         "documents": [
             {"id": d.id, "category": d.category, "title": d.title, "filename": d.filename,
-             "created_date": d.created_date.isoformat()}
-            for d in db.query(Document).filter(Document.citizen_id == citizen.id).order_by(Document.created_date.desc())
+             "created_date": d.created_date.isoformat(), "hospital_name": label(d.hospital_id),
+             "own_record": d.hospital_id == hospital.id}
+            for d in documents
         ],
     }
+    result["access"] = {
+        "full_access": full,
+        "grant": care_access.serialize(db, grant) if grant else None,
+        "hidden_records": hidden["count"],
+        "hospital_name": hospital.hospital_name,
+    }
+    return result
 
 
 @router.get("/activity", response_model=list[schemas.ActivityEntry])
@@ -472,8 +512,13 @@ def create_vaccination(
                       dose_number=body.dose_number, vaccination_date=body.vaccination_date or date.today(),
                       next_due_date=body.next_due_date)
     db.add(vax)
+    citizen = db.get(Citizen, body.citizen_id)
+    if citizen:
+        _notify(db, citizen, "Vaccination recorded", f"{body.vaccine_name} recorded by {hospital.hospital_name}", "vaccination")
     db.commit()
     db.refresh(vax)
+    write_audit(db, user_id=current.id, role=current.role, action="record.vaccination.created",
+                target_citizen_id=body.citizen_id)
     return vax
 
 

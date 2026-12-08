@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from .. import schemas
+from .. import care_access, schemas
 from ..database import get_db
 from ..deps import CurrentUser, get_current_citizen, get_current_user, write_audit
 from ..models import Citizen, Doctor, Hospital, Notification, Visit
@@ -88,4 +88,17 @@ def patient_visits(
         db.query(Visit).filter(Visit.citizen_id == citizen_id)
         .order_by(Visit.visit_date.desc()).all()
     )
+    if current.role in ("hospital_admin", "doctor", "nurse"):
+        # Other hospitals' visits only with the patient's consent.
+        hospital_id = staff_hospital_id(db, current.id)
+        full = care_access.has_full_access(db, citizen_id, hospital_id)
+        visits = [v for v in visits if care_access.can_see(v.hospital_id, hospital_id, full)]
     return [_decorate(db, v) for v in visits]
+
+
+def staff_hospital_id(db: Session, user_id: str) -> str | None:
+    hospital = db.query(Hospital).filter(Hospital.admin_user_id == user_id).first()
+    if hospital:
+        return hospital.id
+    doctor = db.query(Doctor).filter(Doctor.user_id == user_id).first()
+    return doctor.hospital_id if doctor else None

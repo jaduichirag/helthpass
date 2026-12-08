@@ -245,6 +245,8 @@ class Allergy(Base):
     allergen: Mapped[str] = mapped_column(String(255))
     severity: Mapped[str | None] = mapped_column(String(50))
     notes: Mapped[str | None] = mapped_column(Text)
+    # Added later: set when a hospital records the allergy (NULL = entered by the citizen).
+    hospital_id: Mapped[str | None] = mapped_column(String(36))
 
 
 class Prescription(Base):
@@ -469,3 +471,51 @@ class Document(Base):
     file_path: Mapped[str] = mapped_column(Text)
     size_bytes: Mapped[int | None] = mapped_column(Integer)
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+# --------------------------------------------------------------------------- #
+# Hospital interoperability: patient-consented access + integration API keys
+# --------------------------------------------------------------------------- #
+class CareAccess(Base):
+    """A hospital's permission to see a patient's records written by OTHER hospitals.
+
+    A hospital always sees the patient's identity and the records it wrote itself.
+    The full cross-hospital history needs one of these, granted by the patient:
+      - method "otp":         the patient reads out an OTP sent to their mobile at the desk
+      - method "app":         the patient approves the request in the HealthPass app
+      - method "break_glass": emergency access without the patient (short, reason required,
+                              patient notified, audited)
+    status: pending | active | rejected | revoked | expired
+    """
+    __tablename__ = "care_access"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    requested_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    requested_via: Mapped[str] = mapped_column(String(20), default="portal")  # portal | api
+    method: Mapped[str] = mapped_column(String(20))
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    reason: Mapped[str | None] = mapped_column(Text)
+    duration_days: Mapped[int] = mapped_column(Integer, default=30)
+    requested_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class HospitalApiKey(Base):
+    """Secret key a hospital's own software (HIS / EMR / LIS) uses to call the FHIR API.
+
+    Only a SHA-256 hash is stored; the key itself is shown once when created.
+    scopes: space-separated, from "read write".
+    """
+    __tablename__ = "hospital_api_keys"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    key_prefix: Mapped[str] = mapped_column(String(20))
+    key_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    scopes: Mapped[str] = mapped_column(String(100), default="read write")
+    created_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    last_used: Mapped[datetime | None] = mapped_column(DateTime)
+    revoked_date: Mapped[datetime | None] = mapped_column(DateTime)

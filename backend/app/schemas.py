@@ -136,6 +136,7 @@ class AllergySchema(ORMModel):
     allergen: str
     severity: str | None = None
     notes: str | None = None
+    hospital_id: str | None = None
 
 
 class PrescriptionItemSchema(ORMModel):

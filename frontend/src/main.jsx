@@ -7,6 +7,8 @@ import { Protected } from "./components";
 
 import { Login, Register, HospitalRegister, PublicVerify } from "./pages/auth";
 import { Landing } from "./pages/landing";
+import { Developers } from "./pages/developers";
+import { HospitalAccess, ApiKeys, HospitalGrants } from "./pages/interop";
 import {
   CitizenDashboard, Profile, Diseases, Prescriptions, Surgeries, Reports,
   Vaccinations, Certificates, Emergency, Consent, VerificationRequests,
@@ -34,6 +36,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/register" element={<Register />} />
           <Route path="/register-hospital" element={<HospitalRegister />} />
           <Route path="/verify" element={<PublicVerify />} />
+          <Route path="/developers" element={<Developers />} />
 
           {/* Citizen */}
           <Route path="/dashboard" element={<Protected roles={C}><CitizenDashboard /></Protected>} />
@@ -52,6 +55,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/requests" element={<Protected roles={C}><VerificationRequests /></Protected>} />
           <Route path="/notifications" element={<Protected roles={C}><Notifications /></Protected>} />
           <Route path="/access-logs" element={<Protected roles={C}><AccessLogs /></Protected>} />
+          <Route path="/hospital-access" element={<Protected roles={C}><HospitalAccess /></Protected>} />
 
           {/* Hospital */}
           <Route path="/h/dashboard" element={<Protected roles={H}><HospitalDashboard /></Protected>} />
@@ -62,6 +66,8 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/h/doctors" element={<Protected roles={H}><Doctors /></Protected>} />
           <Route path="/h/departments" element={<Protected roles={H}><Departments /></Protected>} />
           <Route path="/h/appointments" element={<Protected roles={H}><Appointments /></Protected>} />
+          <Route path="/h/access" element={<Protected roles={H}><HospitalGrants /></Protected>} />
+          <Route path="/h/api-keys" element={<Protected roles={["hospital_admin"]}><ApiKeys /></Protected>} />
 
           {/* Verifier */}
           <Route path="/v/verify" element={<Protected roles={V}><VerifierVerify /></Protected>} />
