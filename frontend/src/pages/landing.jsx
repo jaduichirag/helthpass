@@ -263,6 +263,39 @@ function Faq() {
   );
 }
 
+export function Footer() {
+  return (
+    <footer className="lp-footer">
+      <div className="lp-wrap lp-footer-grid">
+        <div>
+          <div className="lp-logo light"><span className="lp-logo-mark"><Icons.plus size={18} /></span>HealthPass</div>
+          <p>One Person. One Medical Identity.</p>
+        </div>
+        <div>
+          <h4>For you</h4>
+          <Link to="/register">Create HealthPass</Link>
+          <Link to="/login">Log in</Link>
+          <a href="/#faq">FAQ</a>
+        </div>
+        <div>
+          <h4>For organizations</h4>
+          <Link to="/register-hospital">Register a hospital</Link>
+          <Link to="/verify">Verify a certificate</Link>
+          <Link to="/login">Staff log in</Link>
+        </div>
+        <div>
+          <h4>Platform</h4>
+          <a href="/#how">How it works</a>
+          <a href="/#security">Privacy & security</a>
+          <a href="/#who">Who it's for</a>
+          <Link to="/developers">Hospital integration API</Link>
+        </div>
+      </div>
+      <div className="lp-wrap lp-copy">© {new Date().getFullYear()} HealthPass. All rights reserved.</div>
+    </footer>
+  );
+}
+
 export function Landing() {
   return (
     <div className="lp">
@@ -418,34 +451,7 @@ export function Landing() {
         </div>
       </section>
 
-      <footer className="lp-footer">
-        <div className="lp-wrap lp-footer-grid">
-          <div>
-            <div className="lp-logo light"><span className="lp-logo-mark"><Icons.plus size={18} /></span>HealthPass</div>
-            <p>One Person. One Medical Identity.</p>
-          </div>
-          <div>
-            <h4>For you</h4>
-            <Link to="/register">Create HealthPass</Link>
-            <Link to="/login">Log in</Link>
-            <a href="#faq">FAQ</a>
-          </div>
-          <div>
-            <h4>For organizations</h4>
-            <Link to="/register-hospital">Register a hospital</Link>
-            <Link to="/verify">Verify a certificate</Link>
-            <Link to="/login">Staff log in</Link>
-          </div>
-          <div>
-            <h4>Platform</h4>
-            <a href="#how">How it works</a>
-            <a href="#security">Privacy & security</a>
-            <a href="#who">Who it's for</a>
-            <Link to="/developers">Hospital integration API</Link>
-          </div>
-        </div>
-        <div className="lp-wrap lp-copy">© {new Date().getFullYear()} HealthPass. All rights reserved.</div>
-      </footer>
+      <Footer />
     </div>
   );
 }
