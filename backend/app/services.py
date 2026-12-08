@@ -154,18 +154,29 @@ class _StorageService:
         bucket = bucket or settings.SUPABASE_BUCKET
         url = (f"{settings.SUPABASE_URL.rstrip('/')}/storage/v1/object/"
                f"{urllib.parse.quote(bucket)}/{urllib.parse.quote(key)}")
-        req = urllib.request.Request(url, data=data, method=method, headers={
-            "Authorization": f"Bearer {settings.SUPABASE_SERVICE_KEY}",
-            "apikey": settings.SUPABASE_SERVICE_KEY,
-            **(headers or {}),
-        })
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                return resp.read()
-        except urllib.error.HTTPError as e:
-            if method == "GET" and e.code in (400, 404):
-                return None  # Supabase answers 400/404 for a missing object
-            raise StorageError(f"Supabase Storage {method} failed: {e.code} {e.read()[:200]!r}") from e
+        k = settings.SUPABASE_SERVICE_KEY
+        both = {"apikey": k, "Authorization": f"Bearer {k}"}
+        # Legacy service_role keys are JWTs and go in both headers. New
+        # sb_secret_ keys are not JWTs; Supabase expects them in `apikey` only,
+        # but fall back to both headers if Storage insists on Authorization.
+        attempts = [{"apikey": k}, both] if k.startswith("sb_") else [both]
+        for i, auth in enumerate(attempts):
+            req = urllib.request.Request(url, data=data, method=method,
+                                         headers={**auth, **(headers or {})})
+            try:
+                with urllib.request.urlopen(req, timeout=30) as resp:
+                    return resp.read()
+            except urllib.error.HTTPError as e:
+                body = e.read()[:500]
+                low = body.lower()
+                auth_problem = e.code in (401, 403) or (
+                    e.code == 400 and any(w in low for w in (b"authoriz", b"jws", b"jwt")))
+                if auth_problem and i + 1 < len(attempts):
+                    continue
+                if method == "GET" and e.code in (400, 404) and not auth_problem:
+                    return None  # Supabase answers 400/404 for a missing object
+                raise StorageError(f"Supabase Storage {method} failed: {e.code} {body!r}") from e
+        return None
 
 
 def _safe_key(filename: str) -> str:
