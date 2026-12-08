@@ -47,6 +47,9 @@ class Settings(BaseSettings):
     ADMIN_PASSWORD: str = ""
     # None = follow ENV (on in development, off in production).
     SEED_DEMO_DATA: bool | None = None
+    # Shared password for the demo staff accounts when SEED_DEMO_DATA is on in
+    # production (the documented development passwords are never used there).
+    DEMO_PASSWORD: str = ""
     # Fixed OTP 123456 until a real SMS gateway is wired into services.otp.
     # None = follow ENV (on in development, off in production).
     DEMO_OTP: bool | None = None

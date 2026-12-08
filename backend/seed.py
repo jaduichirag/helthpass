@@ -3,9 +3,12 @@ from datetime import date, datetime, timedelta, timezone
 """Startup data script, run before the API starts (see render.yaml).
 
 - Optional one-off wipe: RESET_ALL_DATA_TOKEN (runs once per distinct value).
-- Development (SEED_DEMO_DATA on): loads the demo hospital/doctor/citizens.
-- Production (SEED_DEMO_DATA off): creates only the admin account from
-  ADMIN_EMAIL / ADMIN_PASSWORD when no admin exists yet.
+- SEED_DEMO_DATA (on in development, off in production by default) loads one
+  demo account per role plus sample records. In production it needs
+  DEMO_PASSWORD (12+ chars) for every demo staff account, and it never creates
+  a demo platform admin: the read-only "government" account stands in.
+- Production always creates the real admin from ADMIN_EMAIL / ADMIN_PASSWORD
+  when no admin exists yet.
 """
 from app.config import settings
 from app.database import Base, SessionLocal, engine, init_db
@@ -116,29 +119,45 @@ def run():
     reset_if_requested()
     if settings.seed_demo_data:
         seed_demo()
-    else:
+    if settings.is_production or not settings.seed_demo_data:
         ensure_admin()
 
 
+def _demo_passwords() -> dict | None:
+    """Development keeps the documented passwords; production uses DEMO_PASSWORD."""
+    if not settings.is_production:
+        return {"admin": "Admin@12345", "gov": "Gov@12345", "hospital": "Hospital@123",
+                "doctor": "Doctor@123", "verifier": "Verify@123"}
+    pw = settings.DEMO_PASSWORD
+    if len(pw) < 12:
+        print("[demo] WARNING: DEMO_PASSWORD (12+ characters) is required to load demo accounts in production.")
+        return None
+    return {"admin": None, "gov": pw, "hospital": pw, "doctor": pw, "verifier": pw}
+
+
 def seed_demo():
+    pw = _demo_passwords()
+    if pw is None:
+        return
     db = SessionLocal()
     try:
-        if db.query(User).filter(User.user_type == "admin").first():
+        if db.query(User).filter(User.email == "city.hospital@healthpass.in").first():
             print("Seed data already present. Skipping. (Use an empty database to reseed.)")
             return
 
-        for name in ROLE_NAMES:
-            db.add(Role(role_name=name))
+        if not db.query(Role).first():
+            for name in ROLE_NAMES:
+                db.add(Role(role_name=name))
 
-        admin = User(user_type="admin", email="admin@healthpass.in",
-                     password_hash=hash_password("Admin@12345"), status="active")
-        gov = User(user_type="government", email="gov@healthpass.in",
-                   password_hash=hash_password("Gov@12345"), status="active")
-        db.add_all([admin, gov])
+        if pw["admin"]:  # development only: no shared platform admin in production
+            db.add(User(user_type="admin", email="admin@healthpass.in",
+                        password_hash=hash_password(pw["admin"]), status="active"))
+        db.add(User(user_type="government", email="gov@healthpass.in",
+                    password_hash=hash_password(pw["gov"]), status="active"))
 
         # Approved hospital + admin
         hosp_user = User(user_type="hospital_admin", email="city.hospital@healthpass.in",
-                         mobile_number="9876500001", password_hash=hash_password("Hospital@123"),
+                         mobile_number="9876500001", password_hash=hash_password(pw["hospital"]),
                          status="active")
         db.add(hosp_user)
         db.flush()
@@ -161,7 +180,7 @@ def seed_demo():
 
         # PENDING hospital
         ph_user = User(user_type="hospital_admin", email="sunrise.clinic@healthpass.in",
-                       mobile_number="9876500002", password_hash=hash_password("Hospital@123"),
+                       mobile_number="9876500002", password_hash=hash_password(pw["hospital"]),
                        status="active")
         db.add(ph_user)
         db.flush()
@@ -171,7 +190,7 @@ def seed_demo():
 
         # Approved doctor
         doc_user = User(user_type="doctor", email="dr.sharma@cityhospital.in",
-                        password_hash=hash_password("Doctor@123"), status="active")
+                        password_hash=hash_password(pw["doctor"]), status="active")
         db.add(doc_user)
         db.flush()
         doctor = Doctor(
@@ -191,7 +210,7 @@ def seed_demo():
 
         # Approved verifier (airport)
         ver_user = User(user_type="verifier", email="airport@healthpass.in",
-                        password_hash=hash_password("Verify@123"), status="active")
+                        password_hash=hash_password(pw["verifier"]), status="active")
         db.add(ver_user)
         db.flush()
         org = Organization(name="Ahmedabad International Airport", org_type="airport",
@@ -202,7 +221,7 @@ def seed_demo():
 
         # PENDING verifier (insurance)
         ins_user = User(user_type="verifier", email="claims@acmeinsure.in",
-                        password_hash=hash_password("Verify@123"), status="active")
+                        password_hash=hash_password(pw["verifier"]), status="active")
         db.add(ins_user)
         db.flush()
         db.add(Organization(name="Acme Health Insurance", org_type="insurance",
@@ -368,13 +387,23 @@ def seed_demo():
         db.commit()
 
         print("\n=== HealthPass demo data seeded ===")
-        print("Platform Admin : admin@healthpass.in / Admin@12345")
-        print("Government     : gov@healthpass.in / Gov@12345")
-        print("Hospital Admin : city.hospital@healthpass.in / Hospital@123   (approved)")
-        print("Hospital (2)   : sunrise.clinic@healthpass.in / Hospital@123  (PENDING approval)")
-        print("Doctor         : dr.sharma@cityhospital.in / Doctor@123       (approved)")
-        print("Verifier       : airport@healthpass.in / Verify@123           (approved)")
-        print("Verifier (2)   : claims@acmeinsure.in / Verify@123            (PENDING approval)")
+        if settings.is_production:
+            print("Demo staff accounts use DEMO_PASSWORD (not printed). No demo platform admin.")
+            for line in ["Government (read-only): gov@healthpass.in",
+                         "Hospital Admin : city.hospital@healthpass.in  (approved)",
+                         "Hospital (2)   : sunrise.clinic@healthpass.in (PENDING approval)",
+                         "Doctor         : dr.sharma@cityhospital.in    (approved)",
+                         "Verifier       : airport@healthpass.in        (approved)",
+                         "Verifier (2)   : claims@acmeinsure.in         (PENDING approval)"]:
+                print(line)
+        else:
+            print("Platform Admin : admin@healthpass.in / Admin@12345")
+            print("Government     : gov@healthpass.in / Gov@12345")
+            print("Hospital Admin : city.hospital@healthpass.in / Hospital@123   (approved)")
+            print("Hospital (2)   : sunrise.clinic@healthpass.in / Hospital@123  (PENDING approval)")
+            print("Doctor         : dr.sharma@cityhospital.in / Doctor@123       (approved)")
+            print("Verifier       : airport@healthpass.in / Verify@123           (approved)")
+            print("Verifier (2)   : claims@acmeinsure.in / Verify@123            (PENDING approval)")
         print("Citizen login (OTP = 123456):")
         for c in created:
             print("   " + c.first_name + " " + (c.last_name or "") + "  mobile=" +
