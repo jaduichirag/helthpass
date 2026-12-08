@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { Badge } from "../components";
+import { Badge, Logo } from "../components";
 import { usePublicConfig } from "../hooks";
 import { DASHBOARD_PATH } from "./landing";
 
@@ -10,9 +10,10 @@ function AuthShell({ children }) {
   return (
     <div className="auth-wrap">
       <div className="auth-card">
-        <Link to="/" className="auth-brand" style={{ display: "block" }}>HealthPass<small>One Person. One Medical Identity.</small></Link>
+        <div className="auth-brand"><Logo /><small>One person. One medical identity.</small></div>
         {children}
       </div>
+      <Link to="/" className="auth-back">← Back to home</Link>
     </div>
   );
 }
@@ -41,6 +42,7 @@ export function Login() {
   const submit = async (e) => {
     e.preventDefault();
     setErr("");
+    if (mode === "citizen" && !otpSent) { await sendOtp(); return; }
     try {
       const body = mode === "citizen" ? { identifier, otp } : { identifier, password };
       const data = await api.post("/auth/login", body, false);
@@ -53,7 +55,7 @@ export function Login() {
     <AuthShell>
       <div className="tabs">
         <div className={`tab ${mode === "citizen" ? "active" : ""}`} onClick={() => setMode("citizen")}>Citizen</div>
-        <div className={`tab ${mode === "staff" ? "active" : ""}`} onClick={() => setMode("staff")}>Hospital / Admin / Verifier</div>
+        <div className={`tab ${mode === "staff" ? "active" : ""}`} onClick={() => setMode("staff")}>Staff &amp; organizations</div>
       </div>
       {err && <div className="error">{err}</div>}
       {msg && <div className="success">{msg}</div>}
@@ -62,9 +64,7 @@ export function Login() {
         <input value={identifier} onChange={(e) => setId(e.target.value)} placeholder={mode === "citizen" ? "9990000001 or HP-IND-GJ-..." : "you@org.in"} required />
         {mode === "citizen" ? (
           <>
-            {!otpSent ? (
-              <button type="button" className="btn secondary" style={{ marginTop: 12 }} onClick={sendOtp}>Send OTP</button>
-            ) : (
+            {!otpSent ? null : (
               <>
                 <label>OTP</label>
                 <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" required />
@@ -77,12 +77,16 @@ export function Login() {
             <input type="password" value={password} onChange={(e) => setPw(e.target.value)} required />
           </>
         )}
-        <button className="btn" style={{ marginTop: 16, width: "100%" }}
-          disabled={mode === "citizen" && !otpSent}>Log in</button>
+        <button className="btn btn-block" style={{ marginTop: 18 }}>
+          {mode === "citizen" && !otpSent ? "Send OTP" : "Log in"}
+        </button>
+        {mode === "citizen" && otpSent && (
+          <button type="button" className="linkbtn" onClick={sendOtp}>Resend OTP</button>
+        )}
       </form>
-      <p className="muted" style={{ fontSize: 13, marginTop: 16 }}>
-        New here? <Link to="/register">Register as a citizen</Link> · <Link to="/register-hospital">Register a hospital</Link>
-      </p>
+      <div className="auth-foot">
+        New here? <Link to="/register">Create your HealthPass</Link><span>·</span><Link to="/register-hospital">Register a hospital</Link>
+      </div>
     </AuthShell>
   );
 }

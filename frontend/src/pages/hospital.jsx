@@ -26,7 +26,7 @@ export function HospitalDashboard() {
       </div>
       <div className="card section-gap">
         <h3>Quick actions</h3>
-        <div className="row">
+        <div className="row tight">
           <Link className="btn" to="/h/patients">Find a patient</Link>
           <Link className="btn secondary" to="/h/register-patient">Register new patient</Link>
         </div>
@@ -126,7 +126,7 @@ export function PatientProfile() {
           <tr><th>HealthPass ID</th><td>{p.healthpass_id}</td><th>Age</th><td>{d.age ?? "—"}</td></tr>
           <tr><th>Gender</th><td>{p.gender || "—"}</td><th>Blood group</th><td>{p.blood_group || "—"}</td></tr>
         </tbody></table>
-        <div className="row section-gap">
+        <div className="row tight section-gap">
           <button className="btn" onClick={() => setModal("visit")}>+ Visit</button>
           <button className="btn" onClick={() => setModal("prescription")}>+ Prescription</button>
           <button className="btn" onClick={() => setModal("disease")}>+ Diagnosis</button>
