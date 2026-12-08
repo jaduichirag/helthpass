@@ -114,3 +114,24 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--blue-light)
 .modal-overlay { position: fixed; inset: 0; background: rgba(16,30,54,.45); display: flex;
   align-items: center; justify-content: center; z-index: 50; padding: 20px; }
 .modal { background: #fff; border-radius: 14px; padding: 24px; width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
+
+/* ---- Hospital-to-hospital access ---- */
+.small { font-size: 12px; }
+.info-card { background: var(--blue-light); border-color: transparent; font-size: 14px; line-height: 1.55; }
+.access-banner { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  padding: 14px 18px; border-radius: 12px; margin-top: 16px; font-size: 14px; }
+.access-banner.locked { background: #fdf3df; border: 1px solid #f3dca8; }
+.access-banner.ok { background: #e3f6ec; border: 1px solid #b9e6cc; }
+.access-banner .btn { flex: 0 0 auto; }
+.src-tag { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 12px; background: #eef1f5; color: #3d4b5c; white-space: nowrap; }
+.src-tag.own { background: var(--blue-light); color: var(--blue-dark); }
+.method-list { display: grid; gap: 8px; margin-bottom: 8px; }
+.method { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: 10px; cursor: pointer; font-weight: 400; }
+.method input { width: auto; margin-top: 3px; }
+.method.on { border-color: var(--blue); background: var(--blue-light); }
+.method.danger.on { border-color: var(--red); background: #fbe7e7; }
+.check { display: flex; align-items: center; gap: 6px; flex: 0 0 auto !important; min-width: 0 !important; margin: 0; }
+.check input { width: auto; }
+.key-box { background: #0f1b2d; color: #d9f2ff; padding: 14px; border-radius: 10px; word-break: break-all; font-size: 13px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; }

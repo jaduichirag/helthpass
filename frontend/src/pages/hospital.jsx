@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal } from "../components";
+import { AccessPanel, SourceTag } from "./interop";
 
 function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
 
@@ -137,13 +138,15 @@ export function PatientProfile() {
         </div>
       </div>
 
+      {d.access && <AccessPanel citizenId={id} access={d.access} onChange={q.reload} />}
+
       <div className="card section-gap">
         <h3>Visit history</h3>
         {d.visits?.length ? (
-          <table><thead><tr><th>Date &amp; time</th><th>Type</th><th>Reason</th><th>Notes</th></tr></thead>
+          <table><thead><tr><th>Date &amp; time</th><th>Type</th><th>Reason</th><th>Notes</th><th>Recorded by</th></tr></thead>
             <tbody>{d.visits.map((v) => (
               <tr key={v.id}><td>{v.visit_date ? new Date(v.visit_date).toLocaleString() : "—"}</td>
-                <td><span className="badge blue">{v.visit_type}</span></td><td>{v.reason}</td><td>{v.description || "—"}</td></tr>
+                <td><span className="badge blue">{v.visit_type}</span></td><td>{v.reason}</td><td>{v.description || "—"}</td><td><SourceTag row={v} /></td></tr>
             ))}</tbody></table>
         ) : <Empty text="No visits recorded." />}
       </div>
@@ -151,10 +154,10 @@ export function PatientProfile() {
       <div className="card section-gap">
         <h3>Documents</h3>
         {d.documents?.length ? (
-          <table><thead><tr><th>Category</th><th>Title</th><th>File</th><th>Uploaded</th><th></th></tr></thead>
+          <table><thead><tr><th>Category</th><th>Title</th><th>File</th><th>Uploaded</th><th>Recorded by</th><th></th></tr></thead>
             <tbody>{d.documents.map((doc) => (
               <tr key={doc.id}><td>{doc.category}</td><td>{doc.title || "—"}</td><td>{doc.filename}</td>
-                <td>{new Date(doc.created_date).toLocaleDateString()}</td>
+                <td>{new Date(doc.created_date).toLocaleDateString()}</td><td><SourceTag row={doc} /></td>
                 <td><button className="btn secondary" onClick={() => api.download(`/documents/${doc.id}/download`, doc.filename)}>⬇</button></td></tr>
             ))}</tbody></table>
         ) : <Empty text="No documents uploaded." />}
@@ -164,7 +167,9 @@ export function PatientProfile() {
       <Section title="Prescriptions" rows={d.prescriptions} cols={[["prescription_number","Number"],["diagnosis","Diagnosis"]]} />
       <Section title="Surgeries" rows={d.surgeries} cols={[["surgery_name","Surgery"],["outcome","Outcome"]]} />
       <Section title="Reports" rows={d.reports} cols={[["report_number","Number"],["report_type","Type"]]} />
+      <Section title="Vaccinations" rows={d.vaccinations} cols={[["vaccine_name","Vaccine"],["dose_number","Dose"],["vaccination_date","Date"]]} />
       <Section title="Certificates" rows={d.certificates} cols={[["certificate_type","Type"],["certificate_number","Number"],["status","Status"]]} />
+      {d.access?.full_access && <Section title="Allergies" rows={d.allergies} cols={[["allergen","Allergen"],["severity","Severity"],["notes","Notes"]]} />}
 
       {modal && <RecordModal kind={modal} citizenId={id} onClose={() => { setModal(null); q.reload(); }} />}
     </>
@@ -176,8 +181,8 @@ function Section({ title, rows, cols }) {
     <div className="card section-gap">
       <h3>{title}</h3>
       {rows?.length ? (
-        <table><thead><tr>{cols.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
-          <tbody>{rows.map((r, i) => <tr key={r.id || i}>{cols.map(([k]) => <td key={k}>{k === "status" ? <Badge status={r[k]} /> : (r[k] ?? "—")}</td>)}</tr>)}</tbody></table>
+        <table><thead><tr>{cols.map(([k, l]) => <th key={k}>{l}</th>)}<th>Recorded by</th></tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={r.id || i}>{cols.map(([k]) => <td key={k}>{k === "status" ? <Badge status={r[k]} /> : (r[k] ?? "—")}</td>)}<td>{r.hospital_name ? <SourceTag row={r} /> : <span className="muted small">Patient</span>}</td></tr>)}</tbody></table>
       ) : <Empty text={`No ${title.toLowerCase()}.`} />}
     </div>
   );

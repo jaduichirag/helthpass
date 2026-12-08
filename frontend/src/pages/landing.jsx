@@ -27,11 +27,12 @@ const AUDIENCES = [
   {
     key: "hospitals", label: "Hospitals & doctors", Art: HospitalArt, accent: "green",
     title: "Treat patients with their full history in front of you",
-    intro: "Look a patient up by HealthPass ID and see what other hospitals recorded. Everything your staff adds is saved once and available wherever the patient goes next.",
+    intro: "Look a patient up by HealthPass ID and, once they agree by OTP or in their app, see what every other hospital recorded. Everything your staff adds is saved once and goes with the patient to their next hospital.",
     points: [
       "Record visits, diagnoses, prescriptions, surgeries and implants, lab reports and vaccinations",
       "Issue digitally signed medical certificates with a QR code that cannot be forged",
       "Upload scans, discharge summaries and other documents to the patient's record",
+      "Connect your own HIS or EMR through a standard FHIR R4 API, so records flow in automatically",
       "Manage doctors, departments and appointments, with a full activity log",
     ],
     cta: { to: "/register-hospital", label: "Register your hospital" },
@@ -94,14 +95,15 @@ const STEPS = [
 
 const FAQS = [
   { q: "What do I need to register?", a: "Your 12-digit Aadhaar number and a mobile number to receive a one-time password (OTP). Your HealthPass ID is created as soon as you verify the OTP." },
-  { q: "Who can see my medical records?", a: "You, and the hospital staff treating you. Verifiers such as insurers or employers can only see your records after you approve their request, and only until your consent expires. Every access is recorded in your access log." },
+  { q: "Who can see my medical records?", a: "You, and the hospitals you allow. A hospital always sees your name, HealthPass ID and the records it wrote itself. To see what other hospitals recorded, it needs your OK: you read out an OTP at the desk or approve the request in the app, and you can revoke it any time. In an emergency a hospital can open your history for 24 hours; you are told immediately. Verifiers such as insurers only see records after you approve their request. Every access is recorded in your access log." },
+  { q: "What happens when I move to another hospital?", a: "Nothing to carry. The new hospital finds you by HealthPass ID, you approve access, and it sees your visits, diagnoses, prescriptions, reports and documents from every hospital, each marked with the hospital that recorded it. What the new hospital records is added to the same history." },
   { q: "How does a verifier check my certificate?", a: "Every certificate carries a QR code and a certificate number, signed by the issuing hospital. The verifier scans it or types the number and instantly sees whether it is valid, expired or invalid, along with the issuing hospital and doctor, but none of your other medical data." },
   { q: "Can I add my parents or children?", a: "Yes. Add a relative by their Aadhaar number and relationship. If they also have a HealthPass, the accounts are linked and each of you chooses how much the other can see." },
   { q: "How is my Aadhaar number protected?", a: "It is encrypted (AES-256) before it is stored and only ever shown masked, like XXXX-XXXX-1234." },
-  { q: "How does a hospital join?", a: "Register your hospital with its details and registration number. Once a platform administrator approves it, you can add doctors and start recording patient care." },
+  { q: "How does a hospital join?", a: "Register your hospital with its details and registration number. Once a platform administrator approves it, your staff can use the HealthPass portal right away, and your IT team can create an API key to connect your existing hospital software through the FHIR R4 integration API." },
 ];
 
-function Nav() {
+export function Nav() {
   const { session } = useAuth();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
@@ -113,11 +115,12 @@ function Nav() {
           HealthPass
         </Link>
         <nav className={`lp-links ${open ? "open" : ""}`}>
-          <a href="#how" onClick={close}>How it works</a>
-          <a href="#who" onClick={close}>Who it's for</a>
-          <a href="#features" onClick={close}>Features</a>
-          <a href="#security" onClick={close}>Security</a>
-          <a href="#faq" onClick={close}>FAQ</a>
+          <a href="/#how" onClick={close}>How it works</a>
+          <a href="/#who" onClick={close}>Who it's for</a>
+          <a href="/#features" onClick={close}>Features</a>
+          <a href="/#security" onClick={close}>Security</a>
+          <a href="/#faq" onClick={close}>FAQ</a>
+          <Link to="/developers" onClick={close}>Developers</Link>
           <Link to="/verify" onClick={close}>Verify certificate</Link>
           <div className="lp-nav-cta">
             {session ? (
@@ -441,6 +444,7 @@ export function Landing() {
             <a href="#how">How it works</a>
             <a href="#security">Privacy & security</a>
             <a href="#who">Who it's for</a>
+            <Link to="/developers">Hospital integration API</Link>
           </div>
         </div>
         <div className="lp-wrap lp-copy">© {new Date().getFullYear()} HealthPass. All rights reserved.</div>

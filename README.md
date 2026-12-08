@@ -175,6 +175,50 @@ render.yaml        Render Blueprint (backend + frontend)
 
 ---
 
+## 4a. How hospitals are connected
+
+Every hospital writes to the same patient record, keyed by the HealthPass ID. Each record keeps the
+hospital that wrote it, shown as **Recorded by** in the portal and as the `recorded-by` extension in the API.
+
+**Who sees what**
+
+| Viewer | Sees |
+|---|---|
+| Any approved hospital | Patient identity (name, HealthPass ID, age, gender, blood group) and **its own** records |
+| Hospital with patient consent | The full history from every hospital, until the consent expires or the patient revokes it |
+| Patient | Everything, plus who has access (**Hospital Access** page) |
+
+**How a hospital gets consent** (`backend/app/care_access.py`)
+
+- **OTP at the desk:** an OTP goes to the patient's mobile, the patient reads it out, staff type it in.
+- **In-app approval:** the patient gets a notification and approves or declines under *Hospital Access*.
+- **Break-glass:** for emergencies. It needs a reason, lasts 24 hours, and the patient is notified right away.
+
+Consent lasts 1–365 days (30 by default). Every view and change is audited. Hospitals can always *add*
+records, and the patient is notified each time.
+
+**When a patient moves:** hospital B finds the patient by HealthPass ID and asks for access. Hospital B then
+sees hospital A's visits, diagnoses, prescriptions, reports and documents, each labelled with its source.
+Whatever hospital B adds, hospital A sees on the patient's next visit there.
+
+**Integration API (FHIR R4)**, for hospitals with their own HIS or EMR (`backend/app/routers/fhir.py`):
+
+- Base URL: `{API}/fhir/r4`.
+- Auth: `Authorization: Bearer hp_live_…`. A hospital admin creates keys under *Integration → API Keys*. Only a hash of each key is stored, and keys can be revoked at any time.
+- Endpoints:
+  - `GET metadata`
+  - `GET/POST Patient`
+  - `POST Patient/{id}/$request-access`
+  - `POST Consent/{id}/$verify-otp`
+  - `GET Patient/{id}/$everything`
+  - `GET/POST` for Encounter, Condition, MedicationRequest, Procedure, DiagnosticReport, Immunization, AllergyIntolerance and DocumentReference
+  - `GET Binary/{id}`
+  - Transaction `Bundle` (all-or-nothing)
+- Errors come back as `OperationOutcome`. The rate limit is 300 requests per minute per key.
+- Full guide with curl examples: the public **/developers** page of the frontend.
+
+Tests: `pip install -r requirements-dev.txt && pytest` (in `backend/`).
+
 ## 5. Deploying (Render + Supabase)
 
 Production layout: **Supabase** holds the PostgreSQL database and uploaded files

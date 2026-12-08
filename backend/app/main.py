@@ -5,22 +5,29 @@ Run locally:
 Interactive docs:  http://localhost:8000/api/docs  (disabled when ENV=production)
 """
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .config import settings
 from .database import SessionLocal, init_db
 from .features import match_feature
 from .models import FeatureToggle
 from .security import decode_token
+from .fhir import outcome
 from .routers import (
     admin,
+    api_keys,
     auth,
+    care_access,
     certificates,
     citizens,
     consent,
     documents,
     family,
+    fhir,
     hospital,
     medical,
     verification,
@@ -74,6 +81,28 @@ async def feature_toggle_guard(request: Request, call_next):
     return await call_next(request)
 
 
+_FHIR_CODES = {400: "invalid", 401: "login", 403: "forbidden", 404: "not-found", 409: "conflict",
+               410: "deleted", 413: "too-costly", 422: "invalid", 429: "throttled"}
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _http_errors(request: Request, exc: StarletteHTTPException):
+    """FHIR clients get OperationOutcome resources; everything else keeps {"detail": ...}."""
+    if request.url.path.startswith("/fhir/"):
+        code = getattr(exc, "issue_code", None) or _FHIR_CODES.get(exc.status_code, "processing")
+        return JSONResponse(outcome(str(exc.detail), code), status_code=exc.status_code,
+                            media_type="application/fhir+json", headers=getattr(exc, "headers", None))
+    return await http_exception_handler(request, exc)
+
+
+@app.exception_handler(RequestValidationError)
+async def _validation_errors(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith("/fhir/"):
+        msg = "; ".join(f"{'.'.join(str(p) for p in e.get('loc', []))}: {e.get('msg')}" for e in exc.errors())
+        return JSONResponse(outcome(msg or "Invalid request"), status_code=400, media_type="application/fhir+json")
+    return await request_validation_exception_handler(request, exc)
+
+
 @app.on_event("startup")
 def _startup() -> None:
     if settings.is_production:
@@ -100,5 +129,5 @@ def public_config():
 
 
 for r in (auth, citizens, medical, certificates, consent, verification,
-          hospital, admin, documents, visits, family):
+          api_keys, hospital, admin, documents, visits, family, care_access, fhir):
     app.include_router(r.router)

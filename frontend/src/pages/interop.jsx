@@ -1,0 +1,274 @@
+// Hospital-to-hospital sharing: the patient's "Hospital access" page, the access
+// panel on a hospital's patient profile, and the hospital's integration API keys.
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { api } from "../api";
+import { useData } from "../hooks";
+import { Badge, PageTitle, Empty, Modal } from "../components";
+
+const METHOD_LABEL = { otp: "OTP at the desk", app: "Approved in app", break_glass: "Emergency (break-glass)" };
+const fmt = (s) => (s ? new Date(s).toLocaleString() : "—");
+const fmtDate = (s) => (s ? new Date(s).toLocaleDateString() : "—");
+
+function Loading({ q }) {
+  return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null;
+}
+
+// ------------------------------------------------------------------ citizen -- //
+export function HospitalAccess() {
+  const q = useData("/care-access/mine");
+  const [err, setErr] = useState("");
+  const act = async (id, action) => {
+    setErr("");
+    try { await api.post(`/care-access/${id}/${action}`, {}); q.reload(); } catch (e) { setErr(e.message); }
+  };
+  const all = q.data || [];
+  const pending = all.filter((g) => g.status === "pending");
+  const active = all.filter((g) => g.status === "active");
+  const past = all.filter((g) => !["pending", "active"].includes(g.status));
+  return (
+    <>
+      <PageTitle title="Hospital access" />
+      <div className="card info-card">
+        <b>How it works.</b> Every hospital can see your name, HealthPass ID, blood group and the records it
+        wrote itself. To see what <i>other</i> hospitals recorded, it needs your permission: read out the OTP sent
+        to your phone at the desk, or approve the request here. In an emergency a hospital can open your history
+        for 24 hours without asking; you are told straight away and can revoke it.
+      </div>
+      {err && <div className="error">{err}</div>}
+      <Loading q={q} />
+
+      {pending.length > 0 && (
+        <div className="card section-gap">
+          <h3>Waiting for your answer</h3>
+          <table><thead><tr><th>Hospital</th><th>Asked</th><th>Reason</th><th>For</th><th></th></tr></thead>
+            <tbody>{pending.map((g) => (
+              <tr key={g.id}><td><b>{g.hospital_name}</b>{g.hospital_city ? <div className="muted small">{g.hospital_city}</div> : null}</td>
+                <td>{fmt(g.requested_at)}</td><td>{g.reason || "—"}</td><td>{g.duration_days} days</td>
+                <td>{g.method === "app" ? (
+                  <div className="row" style={{ flexWrap: "nowrap" }}>
+                    <button className="btn green" onClick={() => act(g.id, "approve")}>Approve</button>
+                    <button className="btn danger" onClick={() => act(g.id, "reject")}>Decline</button>
+                  </div>
+                ) : <span className="muted small">Waiting for the OTP at the desk · <a href="#" onClick={(e) => { e.preventDefault(); act(g.id, "revoke"); }}>cancel</a></span>}</td></tr>
+            ))}</tbody></table>
+        </div>
+      )}
+
+      <div className="card section-gap">
+        <h3>Hospitals that can see your full history</h3>
+        {active.length ? (
+          <table><thead><tr><th>Hospital</th><th>How</th><th>Since</th><th>Until</th><th></th></tr></thead>
+            <tbody>{active.map((g) => (
+              <tr key={g.id}><td><b>{g.hospital_name}</b>{g.method === "break_glass" && g.reason ? <div className="muted small">Reason: {g.reason}</div> : null}</td>
+                <td>{g.method === "break_glass" ? <span className="badge red">{METHOD_LABEL[g.method]}</span> : METHOD_LABEL[g.method]}</td>
+                <td>{fmt(g.decided_at)}</td><td>{fmt(g.expires_at)}</td>
+                <td><button className="btn danger" onClick={() => act(g.id, "revoke")}>Revoke</button></td></tr>
+            ))}</tbody></table>
+        ) : <Empty text="No hospital has access to records from other hospitals right now." />}
+      </div>
+
+      {past.length > 0 && (
+        <div className="card section-gap">
+          <h3>History</h3>
+          <table><thead><tr><th>Hospital</th><th>How</th><th>Asked</th><th>Status</th></tr></thead>
+            <tbody>{past.map((g) => (
+              <tr key={g.id}><td>{g.hospital_name}</td><td>{METHOD_LABEL[g.method]}</td><td>{fmt(g.requested_at)}</td><td><Badge status={g.status} /></td></tr>
+            ))}</tbody></table>
+        </div>
+      )}
+    </>
+  );
+}
+
+// ------------------------------------------------------- hospital: profile -- //
+export function AccessPanel({ citizenId, access, onChange }) {
+  const [modal, setModal] = useState(false);
+  if (access.full_access) {
+    const g = access.grant;
+    return (
+      <div className="access-banner ok">
+        <div>
+          <b>Full history visible</b> — records from every hospital are shown below.
+          {g && <span className="muted"> {METHOD_LABEL[g.method]} · until {fmt(g.expires_at)}</span>}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <>
+      <div className="access-banner locked">
+        <div>
+          <b>Showing only {access.hospital_name}'s records.</b>{" "}
+          {access.hidden_records > 0
+            ? <>This patient has <b>{access.hidden_records}</b> record(s) from other hospitals.</>
+            : <>Other hospitals' records stay hidden until the patient agrees.</>}
+          {" "}Ask the patient for access to see their full history.
+        </div>
+        <button className="btn" onClick={() => setModal(true)}>Request access</button>
+      </div>
+      {modal && <RequestAccessModal citizenId={citizenId} onClose={(changed) => { setModal(false); if (changed) onChange(); }} />}
+    </>
+  );
+}
+
+function RequestAccessModal({ citizenId, onClose }) {
+  const [method, setMethod] = useState("otp");
+  const [reason, setReason] = useState("");
+  const [days, setDays] = useState(30);
+  const [grant, setGrant] = useState(null);
+  const [otp, setOtp] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const send = async () => {
+    setErr(""); setBusy(true);
+    try {
+      const g = await api.post("/care-access/request", { citizen_id: citizenId, method, reason, days: Number(days) });
+      if (g.status === "active") onClose(true);
+      else setGrant(g);
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const verify = async () => {
+    setErr(""); setBusy(true);
+    try { await api.post(`/care-access/${grant.id}/verify-otp`, { otp }); onClose(true); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const check = async () => {
+    setErr("");
+    try {
+      const s = await api.get(`/care-access/patient/${citizenId}`);
+      if (s.full_access) onClose(true);
+      else setErr(s.latest?.status === "rejected" ? "The patient declined this request." : "Not approved yet.");
+    } catch (e) { setErr(e.message); }
+  };
+
+  return (
+    <Modal title="Request access to full history" onClose={() => onClose(false)}>
+      {err && <div className="error">{err}</div>}
+      {!grant && (<>
+        <div className="method-list">
+          {[["otp", "Patient is here: send an OTP", "We text a code to the patient's mobile. They read it out and you type it in."],
+            ["app", "Ask in the HealthPass app", "The patient gets a notification and approves or declines from their phone."],
+            ["break_glass", "Emergency (break-glass)", "Patient can't respond. Opens the history for 24 hours, logged and reported to the patient."]]
+            .map(([k, t, d]) => (
+              <label key={k} className={`method ${method === k ? "on" : ""} ${k === "break_glass" ? "danger" : ""}`}>
+                <input type="radio" name="method" checked={method === k} onChange={() => setMethod(k)} />
+                <div><b>{t}</b><div className="muted small">{d}</div></div>
+              </label>
+            ))}
+        </div>
+        <label>{method === "break_glass" ? "Reason (required)" : "Reason (shown to the patient)"}</label>
+        <input value={reason} onChange={(e) => setReason(e.target.value)}
+          placeholder={method === "break_glass" ? "e.g. Unconscious after road accident" : "e.g. Cardiology follow-up"} />
+        {method !== "break_glass" && (<>
+          <label>Access for</label>
+          <select value={days} onChange={(e) => setDays(e.target.value)}>
+            {[[1, "1 day"], [7, "7 days"], [30, "30 days"], [90, "90 days"], [365, "1 year"]].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </>)}
+        <button className={`btn section-gap ${method === "break_glass" ? "danger" : ""}`} style={{ width: "100%" }} onClick={send} disabled={busy}>
+          {method === "otp" ? "Send OTP to patient" : method === "app" ? "Send request" : "Open emergency access"}
+        </button>
+      </>)}
+      {grant && grant.method === "otp" && (<>
+        <p>An OTP was sent to the patient's registered mobile. Ask them to read it out.</p>
+        <label>OTP</label>
+        <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" maxLength={6} autoFocus />
+        <button className="btn section-gap" style={{ width: "100%" }} onClick={verify} disabled={busy || otp.length < 4}>Confirm</button>
+      </>)}
+      {grant && grant.method === "app" && (<>
+        <p>Request sent. The patient will see it in their HealthPass app under <b>Hospital access</b>.</p>
+        <button className="btn section-gap" style={{ width: "100%" }} onClick={check}>I've been told it's approved — check now</button>
+      </>)}
+    </Modal>
+  );
+}
+
+export function SourceTag({ row }) {
+  if (!row || !row.hospital_name) return null;
+  return <span className={`src-tag ${row.own_record ? "own" : ""}`}>{row.own_record ? "Your hospital" : row.hospital_name}</span>;
+}
+
+// ------------------------------------------------------- hospital: api keys -- //
+export function ApiKeys() {
+  const q = useData("/hospitals/api-keys");
+  const [name, setName] = useState("");
+  const [scopes, setScopes] = useState({ read: true, write: true });
+  const [created, setCreated] = useState(null);
+  const [err, setErr] = useState("");
+  const create = async () => {
+    setErr("");
+    try {
+      const k = await api.post("/hospitals/api-keys", { name, scopes: Object.keys(scopes).filter((s) => scopes[s]) });
+      setCreated(k); setName(""); q.reload();
+    } catch (e) { setErr(e.message); }
+  };
+  const revoke = async (id) => {
+    if (!window.confirm("Revoke this key? Systems using it will stop working immediately.")) return;
+    try { await api.del(`/hospitals/api-keys/${id}`); q.reload(); } catch (e) { setErr(e.message); }
+  };
+  const base = (import.meta.env.VITE_API_URL || window.location.origin).replace(/\/+$/, "") + "/fhir/r4";
+  return (
+    <>
+      <PageTitle title="Integration API keys"><Link className="btn secondary" to="/developers">Developer docs</Link></PageTitle>
+      <div className="card info-card">
+        Connect your hospital software (HIS, EMR, lab or pharmacy system) to HealthPass. It sends visits,
+        diagnoses, prescriptions and reports as they happen, and reads a patient's history once the patient
+        agrees. FHIR R4 base URL: <code>{base}</code>
+      </div>
+      {err && <div className="error">{err}</div>}
+      <div className="card section-gap">
+        <h3>Create a key</h3>
+        <div className="row" style={{ alignItems: "center" }}>
+          <input placeholder="Name, e.g. Main HIS (production)" value={name} onChange={(e) => setName(e.target.value)} style={{ flex: 3 }} />
+          <label className="check"><input type="checkbox" checked={scopes.read} onChange={(e) => setScopes({ ...scopes, read: e.target.checked })} /> Read</label>
+          <label className="check"><input type="checkbox" checked={scopes.write} onChange={(e) => setScopes({ ...scopes, write: e.target.checked })} /> Write</label>
+          <button className="btn" onClick={create} disabled={!name.trim() || (!scopes.read && !scopes.write)}>Create key</button>
+        </div>
+      </div>
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div className="card section-gap"><table>
+          <thead><tr><th>Name</th><th>Key</th><th>Scopes</th><th>Created</th><th>Last used</th><th>Status</th><th></th></tr></thead>
+          <tbody>{q.data.map((k) => (
+            <tr key={k.id}><td>{k.name}</td><td><code>{k.key_prefix}…</code></td><td>{k.scopes.join(", ")}</td>
+              <td>{fmtDate(k.created_date)}</td><td>{fmt(k.last_used)}</td>
+              <td><Badge status={k.active ? "active" : "revoked"} /></td>
+              <td>{k.active && <button className="btn danger" onClick={() => revoke(k.id)}>Revoke</button>}</td></tr>
+          ))}</tbody>
+        </table></div>
+      ) : <Empty text="No API keys yet." />)}
+      {created && (
+        <Modal title="Copy your new key now" onClose={() => setCreated(null)}>
+          <p>This is the only time the key is shown. Store it in your system's secret settings, never in code.</p>
+          <div className="key-box"><code>{created.key}</code></div>
+          <button className="btn section-gap" style={{ width: "100%" }}
+            onClick={() => navigator.clipboard?.writeText(created.key)}>Copy to clipboard</button>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------- hospital: access list -- //
+export function HospitalGrants() {
+  const q = useData("/care-access/hospital");
+  return (
+    <>
+      <PageTitle title="Patient access" />
+      <p className="muted">Patients who have let this hospital see records from other hospitals, and requests still waiting.</p>
+      <Loading q={q} />
+      {q.data && (q.data.length ? (
+        <div className="card"><table>
+          <thead><tr><th>Patient</th><th>HealthPass ID</th><th>How</th><th>Via</th><th>Asked</th><th>Until</th><th>Status</th></tr></thead>
+          <tbody>{q.data.map((g) => (
+            <tr key={g.id}><td><Link to={`/h/patients/${g.citizen_id}`}>{g.patient_name}</Link></td><td>{g.healthpass_id}</td>
+              <td>{METHOD_LABEL[g.method]}</td><td>{g.requested_via === "api" ? "API" : "Portal"}</td>
+              <td>{fmt(g.requested_at)}</td><td>{fmt(g.expires_at)}</td><td><Badge status={g.status} /></td></tr>
+          ))}</tbody>
+        </table></div>
+      ) : <Empty text="No access requests yet. Open a patient and choose Request access." />)}
+    </>
+  );
+}

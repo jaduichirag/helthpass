@@ -20,17 +20,18 @@ const NAV = {
       ["/documents", "Documents"],
     ]],
     ["Sharing & safety", [
-      ["/family", "Family"], ["/emergency", "Emergency Profile"], ["/consent", "Consent"],
+      ["/family", "Family"], ["/hospital-access", "Hospital Access"], ["/emergency", "Emergency Profile"], ["/consent", "Consent"],
       ["/requests", "Verification Requests"], ["/notifications", "Notifications"], ["/access-logs", "Access Logs"],
     ]],
   ],
   hospital_admin: [
     ["Hospital", [["/h/dashboard", "Dashboard"], ["/h/patients", "Patient Search"], ["/h/register-patient", "Register Patient"], ["/h/activity", "Activity"]]],
     ["Management", [["/h/doctors", "Doctors"], ["/h/departments", "Departments"], ["/h/appointments", "Appointments"]]],
+    ["Integration", [["/h/access", "Patient Access"], ["/h/api-keys", "API Keys"], ["/developers", "Developer Docs"]]],
   ],
   doctor: [
     ["Hospital", [["/h/dashboard", "Dashboard"], ["/h/patients", "Patient Search"], ["/h/register-patient", "Register Patient"], ["/h/activity", "Activity"]]],
-    ["Management", [["/h/departments", "Departments"], ["/h/appointments", "Appointments"]]],
+    ["Management", [["/h/departments", "Departments"], ["/h/appointments", "Appointments"], ["/h/access", "Patient Access"]]],
   ],
   verifier: [
     ["Verification", [["/v/verify", "Verify"], ["/v/requests", "Request Access"], ["/v/history", "History"]]],

@@ -15,12 +15,14 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from .. import schemas, services
+from .. import care_access, schemas, services
 from ..database import get_db
 from ..deps import CurrentUser, get_current_user, write_audit
 from ..models import Citizen, ConsentRecord, Doctor, Document, Hospital
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
+
+HOSPITAL_ROLES = ("hospital_admin", "doctor", "nurse")
 
 
 def content_disposition(filename: str) -> str:
@@ -115,12 +117,23 @@ def list_documents(
         if not citizen_id:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "citizen_id required")
         target = citizen_id
-    return (
+    docs = (
         db.query(Document)
         .filter(Document.citizen_id == target)
         .order_by(Document.created_date.desc())
         .all()
     )
+    if current.role in HOSPITAL_ROLES:
+        hospital, _ = _hospital_and_doctor(db, current)
+        hid = hospital.id if hospital else None
+        full = care_access.has_full_access(db, target, hid)
+        docs = [d for d in docs if care_access.can_see(d.hospital_id, hid, full)]
+    elif current.role == "verifier":
+        if not _has_active_consent(db, target, current.id):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Citizen consent required")
+    elif current.role not in ("citizen", "admin", "government"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Not permitted")
+    return docs
 
 
 @router.get("/{document_id}/download")
@@ -138,7 +151,14 @@ def download_document(
     if current.role == "citizen":
         c = db.query(Citizen).filter(Citizen.user_id == current.id).first()
         allowed = c and c.id == doc.citizen_id
-    elif current.role in ("hospital_admin", "doctor", "nurse", "admin", "government"):
+    elif current.role in HOSPITAL_ROLES:
+        hospital, _ = _hospital_and_doctor(db, current)
+        hid = hospital.id if hospital else None
+        allowed = care_access.can_see(doc.hospital_id, hid, care_access.has_full_access(db, doc.citizen_id, hid))
+        if not allowed:
+            raise HTTPException(status.HTTP_403_FORBIDDEN,
+                                "This document is from another hospital. Ask the patient for access first.")
+    elif current.role in ("admin", "government"):
         allowed = True
     elif current.role == "verifier":
         allowed = _has_active_consent(db, doc.citizen_id, current.id)
