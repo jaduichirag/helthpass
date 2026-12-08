@@ -47,7 +47,11 @@ Open **http://localhost:5173**.
 
 ---
 
-## 2. Demo accounts (created by `seed.py`)
+## 2. Demo accounts (local development only)
+
+Created by `seed.py` when `ENV=development`. **They are never created in
+production**, where startup creates only your own admin account (§5.4).
+
 
 | Role | Login | Password / OTP |
 |------|-------|----------------|
@@ -228,8 +232,12 @@ Dashboard → **New → Blueprint** → pick this repo. `render.yaml` creates
 | `SUPABASE_SERVICE_KEY` | `service_role` key from 5.1 |
 | `SUPABASE_BUCKET` | `documents` |
 | `CORS_ORIGINS` | frontend URL, e.g. `https://healthpass-web.onrender.com` |
-| `JWT_SECRET`, `CERT_SIGNING_SECRET` | long random values (Render: *Generate*) |
-| `ENV` | `development` — see note below |
+| `JWT_SECRET`, `CERT_SIGNING_SECRET` | long random values, 32+ characters (Render: *Generate*) |
+| `AADHAAR_ENCRYPTION_KEY` | long random value (Render: *Generate*). **Set once, never change**: stored Aadhaar numbers can only be read with it |
+| `ENV` | `production` |
+| `DEMO_OTP` | `true` until an SMS gateway is added (see note below) |
+| `ADMIN_EMAIL` | your admin login email |
+| `ADMIN_PASSWORD` | your admin password, 12+ characters |
 
 **Frontend (`healthpass-web`)**
 
@@ -241,13 +249,32 @@ Dashboard → **New → Blueprint** → pick this repo. `render.yaml` creates
 static site. After the backend URL or frontend URL changes, update
 `CORS_ORIGINS` / `VITE_API_URL` to match.
 
-> **About `ENV`:** there is no real SMS gateway yet. With `ENV=development` the
-> citizen OTP is always `123456` (fine for a demo, but anyone who knows a
-> citizen's mobile number can log in). With `ENV=production` the OTP is random
-> and only printed in the Render logs, so citizens cannot log in until an SMS
-> provider is wired into `services.otp`. Either way, use only synthetic data.
+> **About `DEMO_OTP`:** there is no real SMS gateway yet. With `DEMO_OTP=true`
+> the citizen OTP is always `123456`: anyone who knows a citizen's mobile number
+> can log in as them, so use only synthetic data. With `DEMO_OTP=false` the OTP
+> is random and is not sent anywhere, so citizens cannot log in until an SMS
+> provider is wired into `services.otp`.
 
-The first start seeds the demo accounts from §2 (later restarts skip it).
+### 5.4 What production mode does
+
+With `ENV=production` the backend:
+
+- **refuses to start** unless `JWT_SECRET`, `CERT_SIGNING_SECRET` and
+  `AADHAAR_ENCRYPTION_KEY` are strong, `DATABASE_URL` is PostgreSQL and Supabase
+  Storage is configured (the log lists what is missing);
+- **never loads demo data**: on first start it creates only the admin account
+  from `ADMIN_EMAIL` / `ADMIN_PASSWORD`, if no admin exists. Changing
+  `ADMIN_PASSWORD` later does not change an existing admin's password;
+- **hides the API docs** (`/api/docs`); set `ENABLE_API_DOCS=true` to show them;
+- **rate-limits login, OTP and registration** (10 attempts per account per
+  15 minutes, 30 per IP per minute);
+- encrypts Aadhaar numbers with **AES-256-GCM**.
+
+**Wiping all data** (e.g. to clear demo data): set `RESET_ALL_DATA_TOKEN` to any
+new value (such as today's date) and deploy. On start it deletes every table and
+every uploaded file once, records the value so restarts don't wipe again, then
+continues normally. Remove the variable afterwards.
+
 Render's free plan sleeps when idle, so the first request after a pause can take
 30–60 s.
 
@@ -261,8 +288,9 @@ The structure is deliberately production‑shaped. Recommended path:
    `create_all`, which adds new tables but never alters existing ones).
 2. **Real integrations** — replace the three mocks in `services.py` (UIDAI
    Aadhaar, an SMS gateway, SES/SMTP email).
-3. **Hardening** — rotate `JWT_SECRET`/`CERT_SIGNING_SECRET` via a secrets manager,
-   add refresh-token revocation, rate limiting, MFA enforcement.
+3. **Hardening** — rotate secrets via a secrets manager, add refresh-token
+   revocation, MFA for staff, and move the in-memory rate limits and OTP store
+   to Redis before running more than one backend instance.
 4. **Remaining SRS modules** — insurance/employer/university verification workflows,
    analytics & government dashboards, fraud-detection engine, React Native apps.
 5. **Infra** — Docker + Kubernetes, Redis cache, RabbitMQ events, Elasticsearch

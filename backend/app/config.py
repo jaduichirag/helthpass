@@ -41,6 +41,56 @@ class Settings(BaseSettings):
     def use_supabase_storage(self) -> bool:
         return bool(self.SUPABASE_URL and self.SUPABASE_SERVICE_KEY)
 
+    # Production bootstrap. When SEED_DEMO_DATA is off (the production default),
+    # startup creates only this admin account, if no admin exists yet.
+    ADMIN_EMAIL: str = ""
+    ADMIN_PASSWORD: str = ""
+    # None = follow ENV (on in development, off in production).
+    SEED_DEMO_DATA: bool | None = None
+    # Fixed OTP 123456 until a real SMS gateway is wired into services.otp.
+    # None = follow ENV (on in development, off in production).
+    DEMO_OTP: bool | None = None
+    # Swagger/ReDoc at /api/docs. None = follow ENV.
+    ENABLE_API_DOCS: bool | None = None
+    # Key for Aadhaar encryption (AES-256-GCM). Required in production; in
+    # development it falls back to a key derived from JWT_SECRET.
+    AADHAAR_ENCRYPTION_KEY: str = ""
+    # Wipes ALL data and uploaded files once per distinct value, then records
+    # the value so later restarts do not wipe again. Leave empty normally.
+    RESET_ALL_DATA_TOKEN: str = ""
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENV.lower() == "production"
+
+    @property
+    def seed_demo_data(self) -> bool:
+        return (not self.is_production) if self.SEED_DEMO_DATA is None else self.SEED_DEMO_DATA
+
+    @property
+    def demo_otp(self) -> bool:
+        return (not self.is_production) if self.DEMO_OTP is None else self.DEMO_OTP
+
+    @property
+    def api_docs_enabled(self) -> bool:
+        return (not self.is_production) if self.ENABLE_API_DOCS is None else self.ENABLE_API_DOCS
+
+    def production_problems(self) -> list[str]:
+        """Settings that must be fixed before running with ENV=production."""
+        problems = []
+        defaults = {"JWT_SECRET": "dev-insecure", "CERT_SIGNING_SECRET": "dev-cert-signing"}
+        for name, bad_prefix in defaults.items():
+            value = getattr(self, name)
+            if value.startswith(bad_prefix) or len(value) < 32:
+                problems.append(f"{name} must be a random value of at least 32 characters")
+        if len(self.AADHAAR_ENCRYPTION_KEY) < 32:
+            problems.append("AADHAAR_ENCRYPTION_KEY must be a random value of at least 32 characters")
+        if self.DATABASE_URL.startswith("sqlite"):
+            problems.append("DATABASE_URL must point at PostgreSQL, not SQLite")
+        if not self.use_supabase_storage:
+            problems.append("SUPABASE_URL and SUPABASE_SERVICE_KEY must be set (file storage)")
+        return problems
+
     @property
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]

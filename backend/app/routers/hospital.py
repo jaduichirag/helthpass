@@ -119,11 +119,13 @@ def register_patient(
     request: Request = None,
 ):
     """Hospital-initiated patient registration (SRS 37). Links/creates a HealthPass account."""
+    if not services.aadhaar.verify(body.aadhaar_number):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid Aadhaar number")
     last4 = services.aadhaar.last4(body.aadhaar_number)
     enc = services.aadhaar.encrypt(body.aadhaar_number)
     existing = db.query(Citizen).filter(Citizen.aadhaar_last4 == last4).all()
     for c in existing:
-        if c.aadhaar_encrypted == enc:
+        if services.aadhaar.matches(c.aadhaar_encrypted, body.aadhaar_number):
             return schemas.PatientSearchResult(
                 citizen_id=c.id, healthpass_id=c.healthpass_id,
                 name=f"{c.first_name} {c.last_name or ''}".strip(), age=_age(c.dob), gender=c.gender,

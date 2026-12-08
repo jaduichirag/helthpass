@@ -18,7 +18,7 @@ import hmac
 import io
 import json
 import os
-import random
+import secrets
 import re
 import time
 import urllib.error
@@ -27,6 +27,7 @@ import urllib.request
 from datetime import datetime, timezone
 
 import qrcode
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -42,13 +43,14 @@ _DEV_OTP = "123456"  # in development the OTP is always printed and 123456 works
 
 class _OTPService:
     def send(self, identifier: str) -> str:
-        otp = _DEV_OTP if settings.ENV != "production" else f"{random.randint(0, 999999):06d}"
+        otp = _DEV_OTP if settings.demo_otp else f"{secrets.randbelow(1_000_000):06d}"
         _OTP_STORE[identifier] = (otp, time.time() + 300)  # 5 minute expiry
-        print(f"[MOCK SMS] OTP for {identifier}: {otp} (valid 5 min)")
+        # MOCK SMS gateway: never log a real OTP; there is nothing to log in demo mode.
+        print(f"[MOCK SMS] OTP requested for ...{identifier[-4:]} (valid 5 min)")
         return otp
 
     def verify(self, identifier: str, otp: str) -> bool:
-        if settings.ENV != "production" and otp == _DEV_OTP:
+        if settings.demo_otp and otp == _DEV_OTP:
             return True
         entry = _OTP_STORE.get(identifier)
         if not entry:
@@ -57,7 +59,7 @@ class _OTPService:
         if time.time() > expires:
             _OTP_STORE.pop(identifier, None)
             return False
-        if code == otp:
+        if hmac.compare_digest(code, otp):
             _OTP_STORE.pop(identifier, None)
             return True
         return False
@@ -74,15 +76,38 @@ class _AadhaarService:
         """Mock UIDAI check. Accepts any 12-digit numeric Aadhaar."""
         return aadhaar_number.isdigit() and len(aadhaar_number) == 12
 
+    _V2 = "v2:"
+
+    @staticmethod
+    def _key() -> bytes:
+        material = settings.AADHAAR_ENCRYPTION_KEY or ("dev-aadhaar:" + settings.JWT_SECRET)
+        return hashlib.sha256(material.encode()).digest()
+
     def encrypt(self, aadhaar_number: str) -> str:
-        """Symmetric encryption stub using the JWT secret as key material.
-        Aadhaar is NEVER stored in plain text (SRS 155)."""
-        key = hashlib.sha256(settings.JWT_SECRET.encode()).digest()
-        data = aadhaar_number.encode()
-        # XOR stream + base64 (demo-grade; replace with AWS KMS/AES-256-GCM in prod)
-        keystream = (key * (len(data) // len(key) + 1))[: len(data)]
-        cipher = bytes(b ^ k for b, k in zip(data, keystream))
-        return base64.b64encode(cipher).decode()
+        """AES-256-GCM with a random nonce. Aadhaar is NEVER stored in plain
+        text (SRS 155). Output differs on every call, so compare with matches()."""
+        nonce = os.urandom(12)
+        ct = AESGCM(self._key()).encrypt(nonce, aadhaar_number.encode(), b"aadhaar")
+        return self._V2 + base64.b64encode(nonce + ct).decode()
+
+    def decrypt(self, stored: str | None) -> str | None:
+        if not stored:
+            return None
+        try:
+            if stored.startswith(self._V2):
+                raw = base64.b64decode(stored[len(self._V2):])
+                return AESGCM(self._key()).decrypt(raw[:12], raw[12:], b"aadhaar").decode()
+            # Legacy demo format: XOR with a key derived from JWT_SECRET.
+            key = hashlib.sha256(settings.JWT_SECRET.encode()).digest()
+            data = base64.b64decode(stored)
+            keystream = (key * (len(data) // len(key) + 1))[: len(data)]
+            return bytes(b ^ k for b, k in zip(data, keystream)).decode()
+        except Exception:
+            return None
+
+    def matches(self, stored: str | None, aadhaar_number: str) -> bool:
+        plain = self.decrypt(stored)
+        return plain is not None and hmac.compare_digest(plain, aadhaar_number)
 
     def last4(self, aadhaar_number: str) -> str:
         return aadhaar_number[-4:]
@@ -163,6 +188,18 @@ class _StorageService:
         if method == "GET" and code in (400, 404):
             return None  # Supabase answers 400/404 for a missing object
         raise StorageError(f"Supabase Storage {method} failed: {code} {body[:500]!r}")
+
+    def wipe_all(self) -> None:
+        """Delete every uploaded file (used by the one-off data reset)."""
+        if settings.use_supabase_storage:
+            bucket = urllib.parse.quote(settings.SUPABASE_BUCKET)
+            code, body = self._call("POST", f"bucket/{bucket}/empty", b"{}",
+                                    {"Content-Type": "application/json"})
+            if code >= 400 and b"not found" not in body.lower():
+                raise StorageError(f"Could not empty bucket: {code} {body[:500]!r}")
+        elif os.path.isdir(settings.FILE_STORAGE_DIR):
+            import shutil
+            shutil.rmtree(settings.FILE_STORAGE_DIR)
 
     def _create_bucket(self, bucket: str) -> None:
         payload = json.dumps({"id": bucket, "name": bucket, "public": False}).encode()

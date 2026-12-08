@@ -73,6 +73,13 @@ class FeatureToggle(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class AppMeta(Base):
+    """Small key/value store for operational markers (e.g. last data reset)."""
+    __tablename__ = "app_meta"
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[str] = mapped_column(Text)
+
+
 # --------------------------------------------------------------------------- #
 # Citizen master data
 # --------------------------------------------------------------------------- #

@@ -1,9 +1,17 @@
 from datetime import date, datetime, timedelta, timezone
 
-from app.database import SessionLocal, init_db
+"""Startup data script, run before the API starts (see render.yaml).
+
+- Optional one-off wipe: RESET_ALL_DATA_TOKEN (runs once per distinct value).
+- Development (SEED_DEMO_DATA on): loads the demo hospital/doctor/citizens.
+- Production (SEED_DEMO_DATA off): creates only the admin account from
+  ADMIN_EMAIL / ADMIN_PASSWORD when no admin exists yet.
+"""
+from app.config import settings
+from app.database import Base, SessionLocal, engine, init_db
 from app import services
 from app.models import (
-    Address, Allergy, Appointment, AuditLog, Certificate, Citizen, ConsentRecord,
+    Address, AppMeta, Allergy, Appointment, AuditLog, Certificate, Citizen, ConsentRecord,
     Department, Disease, Doctor, Document, EmergencyContact, FamilyHistory,
     FamilyMember, Hospital, Implant, Notification, Nurse, Organization, Prescription,
     PrescriptionItem, Report, Role, Surgery, User, Vaccination, VerificationLog,
@@ -46,15 +54,80 @@ def _report(db, citizen, doctor, hospital, rtype):
     return r
 
 
+ROLE_NAMES = ["citizen", "doctor", "nurse", "hospital_admin", "verifier", "government", "admin"]
+RESET_KEY = "last_reset_token"
+
+
+def reset_if_requested() -> None:
+    """Drop every table and delete every uploaded file, once per token value."""
+    token = settings.RESET_ALL_DATA_TOKEN.strip()
+    if not token:
+        return
+    db = SessionLocal()
+    try:
+        done = db.get(AppMeta, RESET_KEY)
+        if done and done.value == token:
+            print("[reset] token already used; not wiping again. Remove RESET_ALL_DATA_TOKEN.")
+            return
+    finally:
+        db.close()
+    print("[reset] RESET_ALL_DATA_TOKEN is new: deleting ALL data and uploaded files...")
+    services.storage.wipe_all()
+    Base.metadata.drop_all(bind=engine)
+    init_db()
+    db = SessionLocal()
+    try:
+        db.add(AppMeta(key=RESET_KEY, value=token))
+        db.commit()
+    finally:
+        db.close()
+    print("[reset] done. Remove RESET_ALL_DATA_TOKEN from the environment.")
+
+
+def ensure_admin() -> None:
+    db = SessionLocal()
+    try:
+        if not db.query(Role).first():
+            db.add_all(Role(role_name=n) for n in ROLE_NAMES)
+            db.commit()
+        if db.query(User).filter(User.user_type == "admin").first():
+            print("[bootstrap] admin account present.")
+            return
+        email = settings.ADMIN_EMAIL.strip().lower()
+        password = settings.ADMIN_PASSWORD
+        if not email or not password:
+            print("[bootstrap] WARNING: no admin account. Set ADMIN_EMAIL and ADMIN_PASSWORD, then restart.")
+            return
+        if len(password) < 12:
+            print("[bootstrap] WARNING: ADMIN_PASSWORD must be at least 12 characters; admin not created.")
+            return
+        if db.query(User).filter(User.email == email).first():
+            print(f"[bootstrap] WARNING: {email} already belongs to a non-admin account; admin not created.")
+            return
+        db.add(User(user_type="admin", email=email, password_hash=hash_password(password), status="active"))
+        db.commit()
+        print(f"[bootstrap] created admin account {email}.")
+    finally:
+        db.close()
+
+
 def run():
     init_db()
+    reset_if_requested()
+    if settings.seed_demo_data:
+        seed_demo()
+    else:
+        ensure_admin()
+
+
+def seed_demo():
     db = SessionLocal()
     try:
         if db.query(User).filter(User.user_type == "admin").first():
             print("Seed data already present. Skipping. (Use an empty database to reseed.)")
             return
 
-        for name in ["citizen", "doctor", "nurse", "hospital_admin", "verifier", "government", "admin"]:
+        for name in ROLE_NAMES:
             db.add(Role(role_name=name))
 
         admin = User(user_type="admin", email="admin@healthpass.in",
