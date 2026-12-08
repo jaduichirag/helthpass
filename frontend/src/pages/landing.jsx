@@ -117,18 +117,16 @@ export function Nav() {
         <nav className={`lp-links ${open ? "open" : ""}`}>
           <a href="/#how" onClick={close}>How it works</a>
           <a href="/#who" onClick={close}>Who it's for</a>
-          <a href="/#features" onClick={close}>Features</a>
           <a href="/#security" onClick={close}>Security</a>
-          <a href="/#faq" onClick={close}>FAQ</a>
           <Link to="/developers" onClick={close}>Developers</Link>
-          <Link to="/verify" onClick={close}>Verify certificate</Link>
+          <Link to="/verify" onClick={close}>Verify</Link>
           <div className="lp-nav-cta">
             {session ? (
               <Link className="lp-btn lp-btn-primary" to={DASHBOARD_PATH[session.role] || "/login"}>Open dashboard</Link>
             ) : (
               <>
                 <Link className="lp-btn lp-btn-ghost" to="/login">Log in</Link>
-                <Link className="lp-btn lp-btn-primary" to="/register">Get your HealthPass</Link>
+                <Link className="lp-btn lp-btn-primary" to="/register">Get started</Link>
               </>
             )}
           </div>
@@ -277,9 +275,8 @@ export function Landing() {
             <span className="lp-pill"><span className="lp-pulse" /> Digital health identity for India</span>
             <h1>One person.<br /><span>One medical identity.</span></h1>
             <p className="lp-lead">
-              HealthPass keeps your prescriptions, reports, vaccinations, surgeries and certificates
-              together in one secure ID that <b>you</b> control. Hospitals record your care, verifiers
-              check certificates in seconds, and nothing is shared without your consent.
+              Your prescriptions, reports, vaccinations and certificates in one secure ID.
+              Every hospital adds to it, and nothing is shared without your consent.
             </p>
             <div className="lp-hero-cta">
               <Link className="lp-btn lp-btn-primary lp-btn-lg" to="/register">Create your HealthPass <Icons.arrow size={18} /></Link>

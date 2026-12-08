@@ -1,4 +1,5 @@
-import { NavLink, useNavigate, Navigate, useLocation } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, NavLink, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
 import { api } from "./api";
 
@@ -13,74 +14,117 @@ export function Badge({ status }) {
 
 const NAV = {
   citizen: [
-    ["Overview", [["/dashboard", "Dashboard"], ["/profile", "Profile"], ["/history", "Medical History"]]],
-    ["Medical records", [
-      ["/diseases", "Diseases"], ["/prescriptions", "Prescriptions"], ["/surgeries", "Surgeries"],
+    ["Overview", [["/dashboard", "Dashboard"], ["/history", "Medical history"], ["/documents", "Documents"]]],
+    ["My records", [
+      ["/diseases", "Conditions"], ["/prescriptions", "Prescriptions"], ["/surgeries", "Surgeries"],
       ["/reports", "Reports"], ["/vaccinations", "Vaccinations"], ["/certificates", "Certificates"],
-      ["/documents", "Documents"],
     ]],
-    ["Sharing & safety", [
-      ["/family", "Family"], ["/hospital-access", "Hospital Access"], ["/emergency", "Emergency Profile"], ["/consent", "Consent"],
-      ["/requests", "Verification Requests"], ["/notifications", "Notifications"], ["/access-logs", "Access Logs"],
+    ["Privacy & sharing", [
+      ["/hospital-access", "Hospital access"], ["/consent", "Consent"], ["/requests", "Verification requests"],
+      ["/access-logs", "Access log"],
+    ]],
+    ["Account", [
+      ["/profile", "Profile"], ["/family", "Family"], ["/emergency", "Emergency profile"], ["/notifications", "Notifications"],
     ]],
   ],
   hospital_admin: [
-    ["Hospital", [["/h/dashboard", "Dashboard"], ["/h/patients", "Patient Search"], ["/h/register-patient", "Register Patient"], ["/h/activity", "Activity"]]],
-    ["Management", [["/h/doctors", "Doctors"], ["/h/departments", "Departments"], ["/h/appointments", "Appointments"]]],
-    ["Integration", [["/h/access", "Patient Access"], ["/h/api-keys", "API Keys"], ["/developers", "Developer Docs"]]],
+    ["Patients", [["/h/dashboard", "Dashboard"], ["/h/patients", "Find a patient"], ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
+    ["Hospital", [["/h/doctors", "Doctors"], ["/h/departments", "Departments"], ["/h/appointments", "Appointments"], ["/h/activity", "Activity"]]],
+    ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
   ],
   doctor: [
-    ["Hospital", [["/h/dashboard", "Dashboard"], ["/h/patients", "Patient Search"], ["/h/register-patient", "Register Patient"], ["/h/activity", "Activity"]]],
-    ["Management", [["/h/departments", "Departments"], ["/h/appointments", "Appointments"], ["/h/access", "Patient Access"]]],
+    ["Patients", [["/h/dashboard", "Dashboard"], ["/h/patients", "Find a patient"], ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
+    ["Hospital", [["/h/departments", "Departments"], ["/h/appointments", "Appointments"], ["/h/activity", "Activity"]]],
   ],
   verifier: [
-    ["Verification", [["/v/verify", "Verify"], ["/v/requests", "Request Access"], ["/v/history", "History"]]],
+    ["Verification", [["/v/verify", "Verify a certificate"], ["/v/requests", "Request access"], ["/v/history", "History"]]],
   ],
   admin: [
-    ["Regulatory", [["/a/dashboard", "Dashboard"], ["/a/hospitals", "Hospitals"], ["/a/doctors", "Doctors"],
-      ["/a/verifiers", "Verifiers"], ["/a/permissions", "Permissions"], ["/a/users", "Users"], ["/a/audit", "Audit Logs"]]],
+    ["Overview", [["/a/dashboard", "Dashboard"], ["/a/audit", "Audit log"]]],
+    ["Approvals", [["/a/hospitals", "Hospitals"], ["/a/doctors", "Doctors"], ["/a/verifiers", "Verifiers"]]],
+    ["Platform", [["/a/users", "Users"], ["/a/permissions", "Permissions"]]],
   ],
   government: [
-    ["Regulatory", [["/a/dashboard", "Dashboard"], ["/a/hospitals", "Hospitals"], ["/a/audit", "Audit Logs"]]],
+    ["Oversight", [["/a/dashboard", "Dashboard"], ["/a/hospitals", "Hospitals"], ["/a/audit", "Audit log"]]],
   ],
 };
+NAV.nurse = NAV.doctor;
+
+export const ROLE_LABEL = {
+  citizen: "Citizen", hospital_admin: "Hospital admin", doctor: "Doctor", nurse: "Nurse",
+  verifier: "Verifier", admin: "Platform admin", government: "Government · read-only",
+};
+
+const PORTAL = {
+  citizen: "My health", hospital_admin: "Hospital portal", doctor: "Hospital portal", nurse: "Hospital portal",
+  verifier: "Verifier portal", admin: "Admin console", government: "Oversight console",
+};
+
+function initials(name) {
+  return (name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+}
+
+export function Logo({ light }) {
+  return (
+    <Link to="/" className={`logo ${light ? "light" : ""}`}>
+      <span className="logo-mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
+      </span>
+      HealthPass
+    </Link>
+  );
+}
 
 export function Layout({ children }) {
   const { session, logout } = useAuth();
   const nav = useNavigate();
+  const loc = useLocation();
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [loc.pathname]);
   const sections = NAV[session?.role] || [];
   const doLogout = async () => {
     try { await api.post("/auth/logout", {}); } catch {}
     logout();
     nav("/login");
   };
+  const name = session?.name || ROLE_LABEL[session?.role] || "Account";
   return (
-    <div className="app">
+    <div className={`app ${open ? "nav-open" : ""}`}>
       <aside className="sidebar">
-        <div className="brand">HealthPass<small>One Person. One Medical Identity.</small></div>
-        {sections.map(([title, links]) => (
-          <div key={title}>
-            <div className="navsection">{title}</div>
-            {links.map(([to, label]) => (
-              <NavLink key={to} to={to} className={({ isActive }) => "navlink" + (isActive ? " active" : "")}>
-                {label}
-              </NavLink>
-            ))}
-          </div>
-        ))}
-        <div style={{ flex: 1 }} />
-        <NavLink to="/verify" className="navlink">Public QR Verify</NavLink>
+        <div className="sidebar-head">
+          <Logo />
+          <div className="portal-name">{PORTAL[session?.role] || ""}</div>
+        </div>
+        <nav className="sidebar-nav">
+          {sections.map(([title, links]) => (
+            <div key={title} className="navgroup">
+              <div className="navsection">{title}</div>
+              {links.map(([to, label]) => (
+                <NavLink key={to} to={to} className={({ isActive }) => "navlink" + (isActive ? " active" : "")}>
+                  {label}
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
       </aside>
+      <div className="scrim" onClick={() => setOpen(false)} />
       <div className="main">
-        <div className="topbar">
-          <div className="who">
-            Signed in as <b>{session?.name || session?.role}</b>
-            {session?.healthpass_id ? ` · ${session.healthpass_id}` : ""}
-            <span className="badge blue" style={{ marginLeft: 8 }}>{session?.role}</span>
+        <header className="topbar">
+          <button className="burger" aria-label="Open menu" onClick={() => setOpen(true)}><span /><span /><span /></button>
+          <div className="topbar-spacer" />
+          <div className="user-chip">
+            <span className="avatar">{initials(name)}</span>
+            <span className="user-meta">
+              <b>{name}</b>
+              {(name !== ROLE_LABEL[session?.role] || session?.healthpass_id) && (
+                <small>{name !== ROLE_LABEL[session?.role] ? ROLE_LABEL[session?.role] : ""}{session?.healthpass_id ? ` · ${session.healthpass_id}` : ""}</small>
+              )}
+            </span>
           </div>
           <button className="btn ghost" onClick={doLogout}>Log out</button>
-        </div>
-        <div className="content">{children}</div>
+        </header>
+        <main className="content">{children}</main>
       </div>
     </div>
   );
