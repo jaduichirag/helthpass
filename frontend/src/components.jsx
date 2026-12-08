@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
-import { api } from "./api";
+import { api, getRefreshToken } from "./api";
 
 export function Badge({ status }) {
   const map = {
@@ -25,27 +25,33 @@ const NAV = {
     ]],
     ["Account", [
       ["/profile", "Profile"], ["/family", "Family"], ["/emergency", "Emergency profile"], ["/notifications", "Notifications"],
+      ["/security", "Security"],
     ]],
   ],
   hospital_admin: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/patients", "Find a patient"], ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Hospital", [["/h/doctors", "Doctors"], ["/h/departments", "Departments"], ["/h/appointments", "Appointments"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
+    ["Account", [["/security", "Security"]]],
   ],
   doctor: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/patients", "Find a patient"], ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Hospital", [["/h/departments", "Departments"], ["/h/appointments", "Appointments"], ["/h/activity", "Activity"]]],
+    ["Account", [["/security", "Security"]]],
   ],
   verifier: [
     ["Verification", [["/v/verify", "Verify a certificate"], ["/v/requests", "Request access"], ["/v/history", "History"]]],
+    ["Account", [["/security", "Security"]]],
   ],
   admin: [
     ["Overview", [["/a/dashboard", "Dashboard"], ["/a/audit", "Audit log"]]],
     ["Approvals", [["/a/hospitals", "Hospitals"], ["/a/doctors", "Doctors"], ["/a/verifiers", "Verifiers"]]],
     ["Platform", [["/a/users", "Users"], ["/a/permissions", "Permissions"]]],
+    ["Account", [["/security", "Security"]]],
   ],
   government: [
     ["Oversight", [["/a/dashboard", "Dashboard"], ["/a/hospitals", "Hospitals"], ["/a/audit", "Audit log"]]],
+    ["Account", [["/security", "Security"]]],
   ],
 };
 NAV.nurse = NAV.doctor;
@@ -59,6 +65,30 @@ const PORTAL = {
   citizen: "My health", hospital_admin: "Hospital portal", doctor: "Hospital portal", nurse: "Hospital portal",
   verifier: "Verifier portal", admin: "Admin console", government: "Oversight console",
 };
+
+// Sign out after this long without any activity: shorter for staff, who often
+// share a desk computer.
+export const IDLE_MINUTES = { citizen: 30 };
+const STAFF_IDLE_MINUTES = 15;
+
+function useIdleLogout(role, onIdle) {
+  useEffect(() => {
+    if (!role) return undefined;
+    const limit = (IDLE_MINUTES[role] || STAFF_IDLE_MINUTES) * 60 * 1000;
+    const KEY = "hp_last_active";
+    const touch = () => localStorage.setItem(KEY, String(Date.now()));
+    touch();
+    const events = ["mousedown", "keydown", "touchstart", "scroll"];
+    let last = 0;
+    const onAct = () => { const n = Date.now(); if (n - last > 5000) { last = n; touch(); } };
+    events.forEach((e) => window.addEventListener(e, onAct, { passive: true }));
+    // Checked across tabs via localStorage, so activity in one tab keeps all alive.
+    const timer = setInterval(() => {
+      if (Date.now() - Number(localStorage.getItem(KEY) || 0) > limit) onIdle();
+    }, 30000);
+    return () => { events.forEach((e) => window.removeEventListener(e, onAct)); clearInterval(timer); };
+  }, [role]);
+}
 
 function initials(name) {
   return (name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -82,11 +112,12 @@ export function Layout({ children }) {
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [loc.pathname]);
   const sections = NAV[session?.role] || [];
-  const doLogout = async () => {
-    try { await api.post("/auth/logout", {}); } catch {}
+  const doLogout = async (reason) => {
+    try { await api.post("/auth/logout", { refresh_token: getRefreshToken() }); } catch {}
     logout();
-    nav("/login");
+    nav(reason === "idle" ? "/login?idle=1" : "/login");
   };
+  useIdleLogout(session?.role, () => doLogout("idle"));
   const name = session?.name || ROLE_LABEL[session?.role] || "Account";
   return (
     <div className={`app ${open ? "nav-open" : ""}`}>
@@ -122,7 +153,7 @@ export function Layout({ children }) {
               )}
             </span>
           </div>
-          <button className="btn ghost" onClick={doLogout}>Log out</button>
+          <button className="btn ghost" onClick={() => doLogout()}>Log out</button>
         </header>
         <main className="content">{children}</main>
       </div>

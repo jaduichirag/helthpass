@@ -263,6 +263,17 @@ function Faq() {
   );
 }
 
+const SECURITY_LEVELS = [
+  ["Who you are", ["One-time codes by SMS, burned after 5 wrong tries", "Strong passwords, stored with bcrypt",
+    "Rate limits on every sign-in"]],
+  ["What you can open", ["Approved hospitals and verified doctors only", "Patient consent before full history",
+    "Search finds one patient, never a list"]],
+  ["How data is kept", ["Aadhaar encrypted with AES-256", "Signed, tamper-proof certificates",
+    "Uploads checked by content, max 10 MB"]],
+  ["Who looked, and when", ["Every view and download logged", "Your sign-in history on the Security page",
+    "Auto sign-out when idle, sign out of all devices"]],
+];
+
 export function Footer() {
   return (
     <footer className="lp-footer">
@@ -428,6 +439,19 @@ export function Landing() {
                 <p>{d}</p>
               </div>
             ))}
+          </div>
+
+          <div className="lp-levels">
+            <h3>Four levels of protection</h3>
+            <ol>
+              {SECURITY_LEVELS.map(([title, items], i) => (
+                <li key={title}>
+                  <span className="lp-level-n">Level {i + 1}</span>
+                  <b>{title}</b>
+                  <ul>{items.map((x) => <li key={x}>{x}</li>)}</ul>
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       </section>

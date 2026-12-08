@@ -6,8 +6,13 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import AuditLog, Citizen, Doctor, Hospital, Organization, User
+from datetime import datetime, timezone
+
+from .models import AuditLog, Citizen, Doctor, Hospital, Organization, RevokedToken, User
+from .ratelimit import client_ip
 from .security import decode_token
+
+HOSPITAL_ROLES = ("hospital_admin", "doctor", "nurse")
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/login", auto_error=False)
 
@@ -28,12 +33,72 @@ def get_current_user(
     payload = decode_token(token)
     if not payload or payload.get("type") != "access":
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
-    user = db.get(User, payload["sub"])
+    user = session_user(db, payload)
+    return CurrentUser(user, payload.get("role", user.user_type))
+
+
+def session_user(db: Session, payload: dict) -> User:
+    """The user a valid token belongs to, unless that session has been ended."""
+    user = db.get(User, payload.get("sub"))
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
     if user.status == "suspended":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Account suspended")
-    return CurrentUser(user, payload.get("role", user.user_type))
+    if int(payload.get("ver") or 0) != int(user.token_version or 0):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session ended. Please log in again.")
+    jti = payload.get("jti")
+    if jti and db.get(RevokedToken, jti):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session ended. Please log in again.")
+    return user
+
+
+def revoke_token(db: Session, payload: dict | None) -> None:
+    """End one token (logout, refresh rotation). Expired entries are pruned here."""
+    if not payload or not payload.get("jti"):
+        return
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    db.query(RevokedToken).filter(RevokedToken.expires_at < now).delete(synchronize_session=False)
+    if not db.get(RevokedToken, payload["jti"]):
+        exp = datetime.fromtimestamp(int(payload.get("exp", 0)), timezone.utc).replace(tzinfo=None)
+        db.add(RevokedToken(jti=payload["jti"], expires_at=exp))
+    db.commit()
+
+
+def end_all_sessions(db: Session, user: User) -> None:
+    user.token_version = int(user.token_version or 0) + 1
+    db.commit()
+
+
+def staff_hospital(db: Session, user_id: str) -> tuple[Hospital | None, Doctor | None]:
+    hospital = db.query(Hospital).filter(Hospital.admin_user_id == user_id).first()
+    doctor = db.query(Doctor).filter(Doctor.user_id == user_id).first()
+    if doctor and not hospital and doctor.hospital_id:
+        hospital = db.get(Hospital, doctor.hospital_id)
+    return hospital, doctor
+
+
+def require_active_staff(
+    request: Request,
+    token: str | None = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> None:
+    """Router guard: hospital staff may touch patient data only once their hospital
+    is approved (and, for doctors, once the doctor is verified and active).
+    Requests without a staff token pass through to the endpoint's own checks;
+    the dashboard and account pages stay open so staff can see their status."""
+    if request.url.path.rstrip("/").endswith("/hospitals/dashboard"):
+        return
+    payload = decode_token(token) if token else None
+    if not payload or payload.get("type") != "access" or payload.get("role") not in HOSPITAL_ROLES:
+        return
+    role, user_id = payload["role"], payload.get("sub")
+    hospital, doctor = staff_hospital(db, user_id)
+    if not hospital or hospital.status != "approved":
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Your hospital is not approved yet, so patient records are locked.")
+    if role == "doctor" and (not doctor or doctor.status != "approved"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            "Your doctor account is awaiting verification or is inactive.")
 
 
 def require_roles(*roles: str):
@@ -103,7 +168,7 @@ def write_audit(
         actor_role=role,
         action=action,
         target_citizen_id=target_citizen_id,
-        ip_address=(request.client.host if request and request.client else None),
+        ip_address=(client_ip(request) if request else None),
         device_info=(request.headers.get("user-agent") if request else None),
     )
     db.add(log)

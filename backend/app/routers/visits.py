@@ -13,10 +13,10 @@ from sqlalchemy.orm import Session
 
 from .. import care_access, schemas
 from ..database import get_db
-from ..deps import CurrentUser, get_current_citizen, get_current_user, write_audit
+from ..deps import require_active_staff, CurrentUser, get_current_citizen, get_current_user, write_audit
 from ..models import Citizen, Doctor, Hospital, Notification, Visit
 
-router = APIRouter(prefix="/api/v1/visits", tags=["visits"])
+router = APIRouter(prefix="/api/v1/visits", tags=["visits"], dependencies=[Depends(require_active_staff)])
 
 
 def _decorate(db: Session, v: Visit) -> schemas.VisitSchema:

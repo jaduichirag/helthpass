@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from . import ratelimit
 from .config import settings
 from .database import SessionLocal, init_db
 from .features import match_feature
@@ -43,15 +44,46 @@ app = FastAPI(
     openapi_url="/api/openapi.json" if settings.api_docs_enabled else None,
 )
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins_list,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    # Lets the frontend (on another domain in production) read download filenames.
-    expose_headers=["Content-Disposition"],
-)
+
+
+MAX_BODY_BYTES = 16 * 1024 * 1024  # a 10 MB file is ~13.4 MB once base64-encoded in FHIR JSON
+
+_SECURITY_HEADERS = {
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains",
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "cross-origin",
+}
+# The API serves JSON and files only: nothing it returns may run scripts or be framed.
+_API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+
+@app.middleware("http")
+async def security_guard(request: Request, call_next):
+    """Body-size cap, a per-IP ceiling for the whole API, and security headers."""
+    path = request.url.path
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > MAX_BODY_BYTES:
+        return JSONResponse({"detail": "Request is too large"}, status_code=413)
+    if (path.startswith("/api/") or path.startswith("/fhir/")) and request.method != "OPTIONS":
+        if not ratelimit.allow_global(request):
+            return JSONResponse({"detail": "Too many requests. Please slow down."}, status_code=429,
+                                headers={"Retry-After": "60"})
+    response = await call_next(request)
+    for name, value in _SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    if not path.startswith(("/api/docs", "/api/redoc")):
+        response.headers.setdefault("Content-Security-Policy", _API_CSP)
+    if path.startswith(("/api/v1/", "/fhir/")):
+        # Health data must not sit in browser or proxy caches.
+        response.headers.setdefault("Cache-Control", "no-store")
+        response.headers.setdefault("Pragma", "no-cache")
+    if "server" in response.headers:
+        del response.headers["server"]
+    return response
 
 
 @app.middleware("http")
@@ -79,6 +111,20 @@ async def feature_toggle_guard(request: Request, call_next):
                 finally:
                     db.close()
     return await call_next(request)
+
+
+# Added last so it is the outermost layer: even 413/429/403 answers from the
+# guards above carry CORS headers and reach the browser as readable errors.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "Prefer", "If-Match", "If-None-Exist"],
+    max_age=600,
+    # Lets the frontend (on another domain in production) read download filenames.
+    expose_headers=["Content-Disposition"],
+)
 
 
 _FHIR_CODES = {400: "invalid", 401: "login", 403: "forbidden", 404: "not-found", 409: "conflict",
@@ -114,7 +160,7 @@ def _startup() -> None:
 
 @app.get("/", tags=["health"])
 def root():
-    return {"service": "HealthPass API", "version": app.version, "docs": "/api/docs"}
+    return {"service": "HealthPass API", "version": app.version}
 
 
 @app.get("/api/v1/health", tags=["health"])

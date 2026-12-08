@@ -36,17 +36,64 @@ export function clearSession() {
   localStorage.removeItem(SESSION_KEY);
 }
 
-async function request(method, path, body, auth = true) {
-  const headers = { "Content-Type": "application/json" };
-  if (auth) {
-    const t = localStorage.getItem(TOKEN_KEY);
-    if (t) headers["Authorization"] = `Bearer ${t}`;
+export function getRefreshToken() {
+  return localStorage.getItem(REFRESH_KEY);
+}
+
+// One refresh at a time: parallel requests that hit 401 wait for the same one.
+// Refresh tokens work once (the server rotates them), so racing would log out.
+let refreshing = null;
+async function refreshSession() {
+  const rt = localStorage.getItem(REFRESH_KEY);
+  if (!rt) return false;
+  if (!refreshing) {
+    refreshing = fetch(`${API_BASE}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: rt }),
+    })
+      .then(async (res) => {
+        if (!res.ok) return false;
+        const data = await res.json();
+        localStorage.setItem(TOKEN_KEY, data.access_token);
+        localStorage.setItem(REFRESH_KEY, data.refresh_token);
+        return true;
+      })
+      .catch(() => false)
+      .finally(() => setTimeout(() => { refreshing = null; }, 0));
   }
-  const res = await fetch(`${API_BASE}${path}`, {
+  return refreshing;
+}
+
+function sessionEnded() {
+  clearSession();
+  if (!/^\/(login|register)?$/.test(window.location.pathname)) {
+    window.location.assign("/login?expired=1");
+  }
+}
+
+// fetch with the access token; on 401 refresh once and retry, else end the session.
+async function authedFetch(path, init = {}, auth = true) {
+  const go = () => {
+    const headers = { ...(init.headers || {}) };
+    const t = auth && localStorage.getItem(TOKEN_KEY);
+    if (t) headers["Authorization"] = `Bearer ${t}`;
+    return fetch(`${API_BASE}${path}`, { ...init, headers });
+  };
+  let res = await go();
+  if (res.status === 401 && auth && localStorage.getItem(TOKEN_KEY) && !path.startsWith("/auth/")) {
+    if (await refreshSession()) res = await go();
+    else sessionEnded();
+  }
+  return res;
+}
+
+async function request(method, path, body, auth = true) {
+  const res = await authedFetch(path, {
     method,
-    headers,
+    headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
-  });
+  }, auth);
   let data = null;
   const text = await res.text();
   if (text) {
@@ -65,10 +112,7 @@ async function request(method, path, body, auth = true) {
 
 // Download an authenticated file (PDF / document) and trigger a browser save.
 async function downloadFile(path, fallbackName = "download") {
-  const t = localStorage.getItem(TOKEN_KEY);
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: t ? { Authorization: `Bearer ${t}` } : {},
-  });
+  const res = await authedFetch(path);
   if (!res.ok) {
     const text = await res.text();
     let msg = `Download failed (${res.status})`;
@@ -92,12 +136,7 @@ async function downloadFile(path, fallbackName = "download") {
 
 // Upload a file via multipart/form-data (token auto-attached).
 async function uploadFile(path, formData) {
-  const t = localStorage.getItem(TOKEN_KEY);
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: "POST",
-    headers: t ? { Authorization: `Bearer ${t}` } : {},
-    body: formData,
-  });
+  const res = await authedFetch(path, { method: "POST", body: formData });
   const text = await res.text();
   let data = null;
   try { data = JSON.parse(text); } catch { data = { detail: text }; }

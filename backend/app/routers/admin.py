@@ -6,9 +6,10 @@ registries, audit log access, platform analytics and feature permission toggles.
 from __future__ import annotations
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .. import schemas, services
+from .. import ratelimit, schemas, services
 from ..database import get_db
 from ..deps import CurrentUser, require_roles, write_audit
 from ..features import FEATURE_CATALOG, FEATURE_KEYS
@@ -24,7 +25,7 @@ from ..models import (
     User,
     VerificationLog,
 )
-from ..security import hash_password
+from ..security import hash_password, password_problem
 
 router = APIRouter(prefix="/api/v1", tags=["admin"])
 AdminOnly = require_roles("admin", "government")
@@ -32,8 +33,13 @@ AdminOnly = require_roles("admin", "government")
 
 # --------------------------- Public hospital registration --------------------------- #
 @router.post("/hospitals/register", response_model=schemas.HospitalSchema, tags=["hospital-portal"])
-def register_hospital(body: schemas.HospitalRegisterRequest, db: Session = Depends(get_db)):
-    if db.query(User).filter(User.email == body.email).first():
+def register_hospital(body: schemas.HospitalRegisterRequest, db: Session = Depends(get_db),
+                      request: Request = None):
+    ratelimit.check(request, "hospital-register", body.email, per_ip=(5, 60 * 60), per_id=(5, 60 * 60))
+    problem = password_problem(body.admin_password)
+    if problem:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, problem)
+    if db.query(User).filter(func.lower(User.email) == body.email.strip().lower()).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
     user = User(user_type="hospital_admin", email=body.email, mobile_number=body.contact_number,
                 password_hash=hash_password(body.admin_password), status="active")
@@ -183,8 +189,12 @@ def suspend_user(user_id: str, current: CurrentUser = Depends(require_roles("adm
     user = db.get(User, user_id)
     if not user:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    if user.id == current.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot suspend your own account")
     user.status = "suspended"
+    user.token_version = int(user.token_version or 0) + 1  # ends their open sessions now
     db.commit()
+    write_audit(db, user_id=current.id, role=current.role, action=f"admin.user_suspended:{user.id}")
     return schemas.MessageResponse(message="User suspended")
 
 

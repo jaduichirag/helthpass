@@ -45,6 +45,17 @@ class User(Base):
     mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
     last_login: Mapped[datetime | None] = mapped_column(DateTime)
+    # Bumped to end every session of this user (password change, "sign out
+    # everywhere", suspension). Tokens carry the version they were issued with.
+    token_version: Mapped[int | None] = mapped_column(Integer, default=0)
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class RevokedToken(Base):
+    """Single tokens ended by logout or refresh rotation, kept until they expire."""
+    __tablename__ = "revoked_tokens"
+    jti: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
 
 class Role(Base):

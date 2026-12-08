@@ -58,7 +58,7 @@ production**, where startup creates only your own admin account (§5.4).
 | Platform Admin | `admin@healthpass.in` | `Admin@12345` |
 | Government | `gov@healthpass.in` | `Gov@12345` |
 | Hospital Admin | `city.hospital@healthpass.in` | `Hospital@123` |
-| Doctor | `dr.sharma@cityhospital.in` | `Doctor@123` |
+| Doctor | `dr.sharma@cityhospital.in` | `Doctor@123` (doctors added later get a random one-time password) |
 | Verifier (Airport) | `airport@healthpass.in` | `Verify@123` |
 | Citizen — Ravi Patel | HealthPass ID printed by seed, e.g. `HP-IND-GJ-2026-00000001` | OTP **`123456`** |
 | Citizen — Meera Shah | second printed HealthPass ID | OTP **`123456`** |
@@ -314,6 +314,24 @@ With `ENV=production` the backend:
   15 minutes, 30 per IP per minute);
 - encrypts Aadhaar numbers with **AES-256-GCM**.
 
+### 5.5 Security controls (all environments)
+
+| Level | Control |
+|-------|---------|
+| **Who you are** | OTPs expire in 5 min and are burned after 5 wrong tries · passwords: 10+ characters with letters and numbers, bcrypt · rate limits on login, OTP, refresh, registration and patient search, plus a 600 requests/min ceiling per IP · `request-otp` gives the same answer whether or not an account exists |
+| **Sessions** | 30-minute access tokens, refresh tokens that work once (rotated) · logout revokes the device's tokens · **Sign out of all devices**, a password change and a suspension end every session at once · the web app signs out after 15 min idle (staff) or 30 min (citizens) |
+| **What you can open** | Hospital staff see patient data only once the hospital is approved, and doctors only once verified · other hospitals' records need the patient's consent · patient search needs an exact HealthPass ID, mobile or Aadhaar, or a name of 3+ letters, and returns at most 10 · doctors get a random one-time password, shown once |
+| **Data** | Aadhaar AES-256-GCM, also inside the registration token · signed certificates · uploads are checked by their bytes (PDF, images, DICOM, Word, text; no HTML/SVG/scripts), at most 10 MB, filenames cleaned · requests over 16 MB refused |
+| **Transport & browser** | API: HSTS, `nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'`, `Cache-Control: no-store` on all data, strict CORS methods/headers · web app: CSP, HSTS and frame blocking via the static site headers in `render.yaml` |
+| **Audit** | sign-ins, failed sign-ins, password changes, searches, record views and downloads are logged with the client IP and device; each user sees their own on the **Security** page |
+
+**Not yet covered**: with `DEMO_OTP=true` every OTP is `123456`, so anyone who
+knows a patient's mobile number can sign in as them, and any approved hospital
+can grant itself access with the desk OTP. Connect an SMS gateway in
+`services.otp` and set `DEMO_OTP=false` before real patients use the system.
+Also still to do: MFA for staff, and Redis for rate limits and the OTP store
+when running more than one backend instance.
+
 **Demo accounts in production** (optional, for showing the platform): set
 `SEED_DEMO_DATA=true` and `DEMO_PASSWORD` (12+ characters) and deploy. Startup
 loads the same sample hospital, doctor, verifiers and citizens as in §2, but
@@ -342,9 +360,9 @@ The structure is deliberately production‑shaped. Recommended path:
    `create_all`, which adds new tables but never alters existing ones).
 2. **Real integrations** — replace the three mocks in `services.py` (UIDAI
    Aadhaar, an SMS gateway, SES/SMTP email).
-3. **Hardening** — rotate secrets via a secrets manager, add refresh-token
-   revocation, MFA for staff, and move the in-memory rate limits and OTP store
-   to Redis before running more than one backend instance.
+3. **Hardening** — a real SMS gateway (then `DEMO_OTP=false`), MFA for staff,
+   secrets in a secrets manager, and the in-memory rate limits and OTP store in
+   Redis before running more than one backend instance (see §5.5).
 4. **Remaining SRS modules** — insurance/employer/university verification workflows,
    analytics & government dashboards, fraud-detection engine, React Native apps.
 5. **Infra** — Docker + Kubernetes, Redis cache, RabbitMQ events, Elasticsearch

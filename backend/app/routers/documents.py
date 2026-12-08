@@ -17,10 +17,10 @@ from sqlalchemy.orm import Session
 
 from .. import care_access, schemas, services
 from ..database import get_db
-from ..deps import CurrentUser, get_current_user, write_audit
+from ..deps import require_active_staff, CurrentUser, get_current_user, write_audit
 from ..models import Citizen, ConsentRecord, Doctor, Document, Hospital
 
-router = APIRouter(prefix="/api/v1/documents", tags=["documents"])
+router = APIRouter(prefix="/api/v1/documents", tags=["documents"], dependencies=[Depends(require_active_staff)])
 
 HOSPITAL_ROLES = ("hospital_admin", "doctor", "nurse")
 
@@ -75,9 +75,14 @@ async def upload_document(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Patient not found")
     hospital, doctor = _hospital_and_doctor(db, current)
 
-    content = await file.read()
-    safe_name = f"{datetime.now(timezone.utc):%Y%m%d%H%M%S}_{file.filename}"
-    path = services.storage.save("documents", safe_name, content, file.content_type)
+    content = await file.read(services.MAX_UPLOAD_BYTES + 1)
+    filename = services.clean_filename(file.filename)
+    try:
+        content_type = services.check_upload(content, filename)
+    except ValueError as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
+    safe_name = f"{datetime.now(timezone.utc):%Y%m%d%H%M%S}_{filename}"
+    path = services.storage.save("documents", safe_name, content, content_type)
 
     doc = Document(
         citizen_id=citizen_id,
@@ -86,10 +91,10 @@ async def upload_document(
         uploaded_by_user_id=current.id,
         uploader_role=current.role,
         category=category,
-        title=title or file.filename,
+        title=(title or filename)[:255],
         description=description,
-        filename=file.filename,
-        content_type=file.content_type,
+        filename=filename,
+        content_type=content_type,
         file_path=path,
         size_bytes=len(content),
     )
