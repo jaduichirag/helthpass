@@ -1,41 +1,119 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal } from "../components";
 
 function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
 
+const KIND_LABEL = { visit: "Visit", prescription: "Prescription", surgery: "Surgery", report: "Report",
+  diagnosis: "Diagnosis", certificate: "Certificate", vaccination: "Vaccination", document: "Document" };
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
 export function CitizenDashboard() {
   const q = useData("/citizens/dashboard");
   const qr = useData("/citizens/qr");
+  const tl = useData("/citizens/timeline");
+  const access = useData("/care-access/mine");
+  const notes = useData("/citizens/notifications");
   if (q.loading || q.error) return <><PageTitle title="Dashboard" /><Loading q={q} /></>;
   const d = q.data;
+  const first = (d.profile.name || "").split(" ")[0];
+  const pending = (access.data || []).filter((g) => g.status === "pending" && g.method === "app");
+  const withAccess = (access.data || []).filter((g) => g.status === "active");
+  const unread = (notes.data || []).filter((n) => n.status === "unread").length;
+  const recent = (tl.data || []).slice(0, 6);
+
   return (
     <>
-      <PageTitle title={`Welcome, ${d.profile.name}`} />
-      <div className="grid">
-        <div className="card"><div className="stat">{d.profile.blood_group || "—"}</div><div className="stat-label">Blood group</div></div>
-        <div className="card"><div className="stat">{d.profile.age ?? "—"}</div><div className="stat-label">Age</div></div>
-        <div className="card"><div className="stat">{d.active_diseases.length}</div><div className="stat-label">Active conditions</div></div>
-        <div className="card"><div className="stat">{d.recent_prescriptions.length}</div><div className="stat-label">Recent prescriptions</div></div>
-      </div>
-      <div className="grid section-gap" style={{ gridTemplateColumns: "2fr 1fr" }}>
-        <div className="card">
-          <h3>Profile summary</h3>
-          <table><tbody>
-            <tr><th>HealthPass ID</th><td>{d.profile.healthpass_id}</td></tr>
-            <tr><th>Gender</th><td>{d.profile.gender || "—"}</td></tr>
-            <tr><th>Active conditions</th><td>{d.active_diseases.join(", ") || "None"}</td></tr>
-            <tr><th>Emergency profile</th><td>{d.emergency_profile_complete ? <Badge status="active" /> : <Badge status="pending" />}</td></tr>
-          </tbody></table>
+      <div className="dash-head">
+        <div>
+          <h1>{greeting()}, {first}</h1>
+          <p className="muted">{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
-        <div className="card" style={{ textAlign: "center" }}>
-          <h3>My Health Card</h3>
-          {qr.data?.qr_image && <img className="qr" src={qr.data.qr_image} alt="HealthPass QR" />}
-          <div className="muted" style={{ fontSize: 12, margin: "8px 0" }}>{d.profile.healthpass_id}</div>
-          <button className="btn" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>
-            ⬇ Download Health Card (PDF)
-          </button>
+      </div>
+
+      {pending.map((g) => (
+        <div key={g.id} className="alert-strip">
+          <div><b>{g.hospital_name}</b> wants to see your full medical history{g.reason ? ` (${g.reason})` : ""}.</div>
+          <Link className="btn" to="/hospital-access">Review</Link>
+        </div>
+      ))}
+      {!d.emergency_profile_complete && (
+        <div className="alert-strip soft">
+          <div><b>Finish your emergency profile.</b> Add an emergency contact so doctors can reach your family.</div>
+          <Link className="btn secondary" to="/emergency">Complete</Link>
+        </div>
+      )}
+
+      <div className="dash-top">
+        <div className="hcard">
+          <div className="hcard-top"><span className="hcard-brand">+ HealthPass</span><span className="hcard-chip">Health card</span></div>
+          <div className="hcard-body">
+            <div>
+              <div className="hcard-name">{d.profile.name}</div>
+              <div className="hcard-id">{d.profile.healthpass_id}</div>
+              <div className="hcard-meta">
+                <div><small>Blood group</small><b>{d.profile.blood_group || "—"}</b></div>
+                <div><small>Age</small><b>{d.profile.age ?? "—"}</b></div>
+                <div><small>Gender</small><b>{d.profile.gender || "—"}</b></div>
+              </div>
+            </div>
+            {qr.data?.qr_image && <img className="hcard-qr" src={qr.data.qr_image} alt="HealthPass QR code" />}
+          </div>
+          <button className="hcard-dl" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>Download card (PDF)</button>
+        </div>
+
+        <div className="tiles">
+          <Link to="/diseases" className="tile"><b>{d.active_diseases.length}</b><span>Active conditions</span></Link>
+          <Link to="/prescriptions" className="tile"><b>{d.recent_prescriptions.length}</b><span>Prescriptions</span></Link>
+          <Link to="/hospital-access" className="tile"><b>{withAccess.length}</b><span>Hospitals with access</span></Link>
+          <Link to="/notifications" className="tile"><b>{unread}</b><span>Unread notifications</span></Link>
+        </div>
+      </div>
+
+      <div className="overview-grid" style={{ marginTop: 16 }}>
+        <div className="card">
+          <div className="card-head"><h3>Recent activity</h3><Link to="/history" className="small">View all →</Link></div>
+          {recent.length ? (
+            <ul className="timeline">
+              {recent.map((e, i) => (
+                <li key={i}>
+                  <span className={`tl-dot k-${e.kind}`} />
+                  <div className="tl-body">
+                    <div className="tl-top"><span className="tl-kind">{KIND_LABEL[e.kind] || e.kind}</span>
+                      <span className="tl-date">{new Date(e.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span></div>
+                    <div className="tl-title">{e.title}</div>
+                    {e.description && <div className="tl-sub">{e.description}</div>}
+                  </div>
+                  {e.hospital && <span className="src-tag">{e.hospital}</span>}
+                </li>
+              ))}
+            </ul>
+          ) : <Empty text="Nothing recorded yet. When a hospital treats you, it shows up here." />}
+        </div>
+        <div className="side-stack">
+          <div className="card">
+            <h3>Active conditions</h3>
+            {d.active_diseases.length
+              ? <div className="pill-list">{d.active_diseases.map((n) => <span key={n}>{n}</span>)}</div>
+              : <p className="muted small">None recorded.</p>}
+          </div>
+          <div className="card">
+            <h3>Quick links</h3>
+            <div className="quick-links">
+              <Link to="/documents">Documents</Link>
+              <Link to="/certificates">Certificates</Link>
+              <Link to="/family">Family</Link>
+              <Link to="/emergency">Emergency profile</Link>
+              <Link to="/consent">Consent</Link>
+              <Link to="/access-logs">Access log</Link>
+            </div>
+          </div>
         </div>
       </div>
     </>
