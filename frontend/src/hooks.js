@@ -15,3 +15,14 @@ export function useData(path) {
   useEffect(() => { reload(); }, [reload]);
   return { data, loading, error, reload };
 }
+
+// Public, non-secret server flags (e.g. whether the fixed demo OTP is active).
+let configPromise = null;
+export function usePublicConfig() {
+  const [config, setConfig] = useState({ demo_otp: false });
+  useEffect(() => {
+    if (!configPromise) configPromise = api.get("/config").catch(() => ({ demo_otp: false }));
+    configPromise.then(setConfig);
+  }, []);
+  return config;
+}

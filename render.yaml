@@ -7,17 +7,27 @@ services:
     rootDir: backend
     plan: free
     buildCommand: pip install -r requirements.txt
-    # seed.py creates tables + demo data once; it skips if data already exists.
+    # seed.py creates tables, then the admin account (production) or demo data
+    # (development). It never overwrites existing data.
     startCommand: python seed.py && uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /api/v1/health
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
-      # "development" keeps the fixed demo OTP 123456 so citizens can log in.
-      # There is no real SMS gateway yet: with "production" the OTP is random
-      # and only printed to the Render logs. Switch once SMS is wired up.
+      # Production: no demo data, API docs off, startup refuses unsafe settings.
       - key: ENV
-        value: development
+        value: production
+      # Fixed OTP 123456 until a real SMS gateway is wired into services.otp.
+      # Set to false once SMS works.
+      - key: DEMO_OTP
+        value: "true"
+      # The platform admin account, created on first start if no admin exists.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false # at least 12 characters
+      - key: AADHAAR_ENCRYPTION_KEY
+        generateValue: true
       - key: DATABASE_URL
         sync: false # Supabase pooler connection string (port 6543)
       - key: SUPABASE_URL

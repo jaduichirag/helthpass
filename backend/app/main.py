@@ -2,7 +2,7 @@
 
 Run locally:
     uvicorn app.main:app --reload
-Interactive docs:  http://localhost:8000/api/docs
+Interactive docs:  http://localhost:8000/api/docs  (disabled when ENV=production)
 """
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -31,9 +31,9 @@ app = FastAPI(
     title="HealthPass API",
     description="One Person. One Medical Identity. — Phase-1 MVP backend.",
     version="1.0.0-mvp",
-    docs_url="/api/docs",
-    redoc_url="/api/redoc",
-    openapi_url="/api/openapi.json",
+    docs_url="/api/docs" if settings.api_docs_enabled else None,
+    redoc_url="/api/redoc" if settings.api_docs_enabled else None,
+    openapi_url="/api/openapi.json" if settings.api_docs_enabled else None,
 )
 
 app.add_middleware(
@@ -76,6 +76,10 @@ async def feature_toggle_guard(request: Request, call_next):
 
 @app.on_event("startup")
 def _startup() -> None:
+    if settings.is_production:
+        problems = settings.production_problems()
+        if problems:
+            raise RuntimeError("Refusing to start with ENV=production:\n  - " + "\n  - ".join(problems))
     init_db()
 
 
@@ -87,6 +91,12 @@ def root():
 @app.get("/api/v1/health", tags=["health"])
 def health():
     return {"status": "ok"}
+
+
+@app.get("/api/v1/config", tags=["health"])
+def public_config():
+    """Non-secret flags the frontend needs (e.g. whether to show the demo OTP hint)."""
+    return {"demo_otp": settings.demo_otp, "environment": "production" if settings.is_production else "development"}
 
 
 for r in (auth, citizens, medical, certificates, consent, verification,

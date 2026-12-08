@@ -3,6 +3,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Badge } from "../components";
+import { usePublicConfig } from "../hooks";
 
 function AuthShell({ children }) {
   return (
@@ -25,13 +26,14 @@ export function Login() {
   const [otpSent, setOtpSent] = useState(false);
   const [err, setErr] = useState("");
   const [msg, setMsg] = useState("");
+  const { demo_otp } = usePublicConfig();
 
   const sendOtp = async () => {
     setErr(""); setMsg("");
     try {
       await api.post("/auth/request-otp", { identifier }, false);
       setOtpSent(true);
-      setMsg("OTP sent. In this demo build, use 123456.");
+      setMsg(demo_otp ? "OTP sent. Demo mode: use 123456." : "OTP sent to your registered mobile number.");
     } catch (e) { setErr(e.message); }
   };
 
@@ -64,7 +66,7 @@ export function Login() {
             ) : (
               <>
                 <label>OTP</label>
-                <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="123456" required />
+                <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" required />
               </>
             )}
           </>
@@ -92,6 +94,7 @@ export function Register() {
   const [token, setToken] = useState("");
   const [otp, setOtp] = useState("");
   const [err, setErr] = useState("");
+  const { demo_otp } = usePublicConfig();
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
   const start = async (e) => {
@@ -137,9 +140,9 @@ export function Register() {
         </form>
       ) : (
         <form onSubmit={verify}>
-          <div className="success">OTP sent to {form.mobile_number}. Use 123456 in this demo.</div>
+          <div className="success">OTP sent to {form.mobile_number}.{demo_otp && " Demo mode: use 123456."}</div>
           <label>Enter OTP</label>
-          <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="123456" required />
+          <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" required />
           <button className="btn" style={{ marginTop: 16, width: "100%" }}>Verify & create HealthPass ID</button>
         </form>
       )}

@@ -66,11 +66,10 @@ def add_family(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid Aadhaar number")
 
     last4 = services.aadhaar.last4(body.aadhaar_number)
-    enc = services.aadhaar.encrypt(body.aadhaar_number)
     # resolve to a registered citizen (match on encrypted Aadhaar)
     member = None
     for c in db.query(Citizen).filter(Citizen.aadhaar_last4 == last4):
-        if c.aadhaar_encrypted == enc:
+        if services.aadhaar.matches(c.aadhaar_encrypted, body.aadhaar_number):
             member = c
             break
     if member and member.id == citizen.id:

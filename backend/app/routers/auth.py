@@ -9,10 +9,10 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from jose import jwt
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from .. import schemas, services
+from .. import ratelimit, schemas, services
 from ..config import settings
 from ..database import get_db
 from ..deps import CurrentUser, get_current_user, write_audit
@@ -56,7 +56,9 @@ def _tokens_for(user: User, role: str, profile_id: str | None = None,
 
 # --------------------------- Citizen registration --------------------------- #
 @router.post("/register", response_model=schemas.MessageResponse)
-def register_citizen(body: schemas.CitizenRegisterRequest, db: Session = Depends(get_db)):
+def register_citizen(body: schemas.CitizenRegisterRequest, db: Session = Depends(get_db),
+                     request: Request = None):
+    ratelimit.check(request, "register", body.mobile_number)
     if not services.aadhaar.verify(body.aadhaar_number):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid Aadhaar number")
 
@@ -67,7 +69,7 @@ def register_citizen(body: schemas.CitizenRegisterRequest, db: Session = Depends
         .all()
     )
     for c in existing:
-        if services.aadhaar.encrypt(body.aadhaar_number) == c.aadhaar_encrypted:
+        if services.aadhaar.matches(c.aadhaar_encrypted, body.aadhaar_number):
             raise HTTPException(status.HTTP_409_CONFLICT, "Aadhaar already registered")
     if db.query(User).filter(User.mobile_number == body.mobile_number, User.user_type == "citizen").first():
         raise HTTPException(status.HTTP_409_CONFLICT, "Mobile number already registered")
@@ -92,6 +94,7 @@ def register_citizen(body: schemas.CitizenRegisterRequest, db: Session = Depends
 
 @router.post("/verify-otp", response_model=schemas.TokenResponse)
 def verify_otp(body: schemas.OTPVerifyRequest, db: Session = Depends(get_db), request: Request = None):
+    ratelimit.check(request, "verify-otp", body.mobile_number)
     if not body.registration_token:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "registration_token required")
     payload = decode_token(body.registration_token)
@@ -128,12 +131,17 @@ def verify_otp(body: schemas.OTPVerifyRequest, db: Session = Depends(get_db), re
 
 # --------------------------- Login / OTP --------------------------- #
 @router.post("/request-otp", response_model=schemas.MessageResponse)
-def request_login_otp(body: schemas.RequestOTPRequest, db: Session = Depends(get_db)):
+def request_login_otp(body: schemas.RequestOTPRequest, db: Session = Depends(get_db),
+                      request: Request = None):
+    ratelimit.check(request, "request-otp", body.identifier)
     user = _find_user_by_identifier(db, body.identifier)
     if not user or not user.mobile_number:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No account found")
     services.otp.send(user.mobile_number)
-    return schemas.MessageResponse(message="OTP sent", detail="Use 123456 in development")
+    return schemas.MessageResponse(
+        message="OTP sent",
+        detail="Demo mode: use 123456" if settings.demo_otp else None,
+    )
 
 
 def _find_user_by_identifier(db: Session, identifier: str) -> User | None:
@@ -143,13 +151,15 @@ def _find_user_by_identifier(db: Session, identifier: str) -> User | None:
         return db.get(User, citizen.user_id)
     return (
         db.query(User)
-        .filter(or_(User.mobile_number == identifier, User.email == identifier))
+        .filter(or_(User.mobile_number == identifier,
+                    func.lower(User.email) == identifier.strip().lower()))
         .first()
     )
 
 
 @router.post("/login", response_model=schemas.TokenResponse)
 def login(body: schemas.LoginRequest, db: Session = Depends(get_db), request: Request = None):
+    ratelimit.check(request, "login", body.identifier)
     user = _find_user_by_identifier(db, body.identifier)
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
