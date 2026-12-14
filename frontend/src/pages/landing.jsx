@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
+import { BrandMark, Wordmark } from "../components";
 import {
   CitizenArt, HospitalArt, VerifierArt, FamilyArt, RegulatorArt, QRCode, Icons,
 } from "../illustrations";
@@ -15,19 +16,19 @@ const AUDIENCES = [
   {
     key: "citizens", label: "Citizens", Art: CitizenArt, accent: "blue",
     title: "Your whole medical history, in your pocket",
-    intro: "No more carrying files between hospitals or trying to remember which medicine you were given. Everything a hospital records is saved to your HealthPass ID.",
+    intro: "No more carrying files between hospitals or trying to remember which medicine you were given. Everything a hospital records is saved to your CareMyBit ID.",
     points: [
       "See diseases, prescriptions, surgeries, lab reports and vaccinations in one timeline",
       "Download your Health Card and prescriptions as PDFs, with a QR code",
       "Keep an emergency profile ready: blood group, allergies and emergency contacts",
       "Approve or reject every request to see your data, and check who looked at it",
     ],
-    cta: { to: "/register", label: "Create your HealthPass" },
+    cta: { to: "/register", label: "Create your CareMyBit ID" },
   },
   {
     key: "hospitals", label: "Hospitals & doctors", Art: HospitalArt, accent: "green",
     title: "Treat patients with their full history in front of you",
-    intro: "Look a patient up by HealthPass ID and, once they agree by OTP or in their app, see what every other hospital recorded. Everything your staff adds is saved once and goes with the patient to their next hospital.",
+    intro: "Look a patient up by CareMyBit ID and, once they agree by OTP or in their app, see what every other hospital recorded. Everything your staff adds is saved once and goes with the patient to their next hospital.",
     points: [
       "Record visits, diagnoses, prescriptions, surgeries and implants, lab reports and vaccinations",
       "Issue digitally signed medical certificates with a QR code that cannot be forged",
@@ -76,7 +77,7 @@ const AUDIENCES = [
 ];
 
 const FEATURES = [
-  { Icon: Icons.id, title: "One HealthPass ID", text: "A unique ID for every citizen, linked to their Aadhaar and mobile number." },
+  { Icon: Icons.id, title: "One CareMyBit ID", text: "A unique ID for every citizen, linked to their Aadhaar and mobile number." },
   { Icon: Icons.history, title: "Medical history timeline", text: "Every visit with date, reason and notes, from every hospital, in one place." },
   { Icon: Icons.pill, title: "Digital prescriptions", text: "Medicines, dosage and duration, downloadable as a PDF." },
   { Icon: Icons.qr, title: "QR-verified certificates", text: "Fitness, vaccination and other certificates, digitally signed by the hospital." },
@@ -87,20 +88,20 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { n: 1, title: "Register in minutes", text: "Sign up with your Aadhaar number and mobile OTP. You get your HealthPass ID straight away." },
+  { n: 1, title: "Register in minutes", text: "Sign up with your Aadhaar number and mobile OTP. You get your CareMyBit ID straight away." },
   { n: 2, title: "Hospitals add your care", text: "When you visit a registered hospital, doctors record diagnoses, prescriptions, reports and certificates on your ID." },
   { n: 3, title: "You stay in control", text: "View everything, download your Health Card, set your emergency profile and decide what family can see." },
   { n: 4, title: "Share only with consent", text: "Verifiers check certificates by QR. Anything more needs your approval, and every access is logged." },
 ];
 
 const FAQS = [
-  { q: "What do I need to register?", a: "Your 12-digit Aadhaar number and a mobile number to receive a one-time password (OTP). Your HealthPass ID is created as soon as you verify the OTP." },
-  { q: "Who can see my medical records?", a: "You, and the hospitals you allow. A hospital always sees your name, HealthPass ID and the records it wrote itself. To see what other hospitals recorded, it needs your OK: you read out an OTP at the desk or approve the request in the app, and you can revoke it any time. In an emergency a hospital can open your history for 24 hours; you are told immediately. Verifiers such as insurers only see records after you approve their request. Every access is recorded in your access log." },
-  { q: "What happens when I move to another hospital?", a: "Nothing to carry. The new hospital finds you by HealthPass ID, you approve access, and it sees your visits, diagnoses, prescriptions, reports and documents from every hospital, each marked with the hospital that recorded it. What the new hospital records is added to the same history." },
+  { q: "What do I need to register?", a: "Your 12-digit Aadhaar number and a mobile number to receive a one-time password (OTP). Your CareMyBit ID is created as soon as you verify the OTP." },
+  { q: "Who can see my medical records?", a: "You, and the hospitals you allow. A hospital always sees your name, CareMyBit ID and the records it wrote itself. To see what other hospitals recorded, it needs your OK: you read out an OTP at the desk or approve the request in the app, and you can revoke it any time. In an emergency a hospital can open your history for 24 hours; you are told immediately. Verifiers such as insurers only see records after you approve their request. Every access is recorded in your access log." },
+  { q: "What happens when I move to another hospital?", a: "Nothing to carry. The new hospital finds you by CareMyBit ID, you approve access, and it sees your visits, diagnoses, prescriptions, reports and documents from every hospital, each marked with the hospital that recorded it. What the new hospital records is added to the same history." },
   { q: "How does a verifier check my certificate?", a: "Every certificate carries a QR code and a certificate number, signed by the issuing hospital. The verifier scans it or types the number and instantly sees whether it is valid, expired or invalid, along with the issuing hospital and doctor, but none of your other medical data." },
-  { q: "Can I add my parents or children?", a: "Yes. Add a relative by their Aadhaar number and relationship. If they also have a HealthPass, the accounts are linked and each of you chooses how much the other can see." },
+  { q: "Can I add my parents or children?", a: "Yes. Add a relative by their Aadhaar number and relationship. If they also have a CareMyBit, the accounts are linked and each of you chooses how much the other can see." },
   { q: "How is my Aadhaar number protected?", a: "It is encrypted (AES-256) before it is stored and only ever shown masked, like XXXX-XXXX-1234." },
-  { q: "How does a hospital join?", a: "Register your hospital with its details and registration number. Once a platform administrator approves it, your staff can use the HealthPass portal right away, and your IT team can create an API key to connect your existing hospital software through the FHIR R4 integration API." },
+  { q: "How does a hospital join?", a: "Register your hospital with its details and registration number. Once a platform administrator approves it, your staff can use the CareMyBit portal right away, and your IT team can create an API key to connect your existing hospital software through the FHIR R4 integration API." },
 ];
 
 export function Nav() {
@@ -111,8 +112,8 @@ export function Nav() {
     <header className="lp-nav">
       <div className="lp-wrap lp-nav-inner">
         <Link to="/" className="lp-logo" onClick={close}>
-          <span className="lp-logo-mark"><Icons.plus size={18} /></span>
-          HealthPass
+          <span className="lp-logo-mark"><BrandMark size={21} /></span>
+          <span><Wordmark /></span>
         </Link>
         <nav className={`lp-links ${open ? "open" : ""}`}>
           <a href="/#how" onClick={close}>How it works</a>
@@ -146,7 +147,7 @@ function HeroCard() {
       <div className="lp-card3d">
         <div className="lp-hcard">
           <div className="lp-hcard-top">
-            <span className="lp-hcard-brand"><Icons.plus size={14} /> HealthPass</span>
+            <span className="lp-hcard-brand"><BrandMark size={14} /> CareMyBit</span>
             <span className="lp-hcard-chip">Health Card</span>
           </div>
           <div className="lp-hcard-body">
@@ -279,12 +280,12 @@ export function Footer() {
     <footer className="lp-footer">
       <div className="lp-wrap lp-footer-grid">
         <div>
-          <div className="lp-logo light"><span className="lp-logo-mark"><Icons.plus size={18} /></span>HealthPass</div>
-          <p>One Person. One Medical Identity.</p>
+          <div className="lp-logo light"><span className="lp-logo-mark"><BrandMark size={21} /></span><span><Wordmark /></span></div>
+          <p>Every bit of your health, in one place.</p>
         </div>
         <div>
           <h4>For you</h4>
-          <Link to="/register">Create HealthPass</Link>
+          <Link to="/register">Create your ID</Link>
           <Link to="/login">Log in</Link>
           <a href="/#faq">FAQ</a>
         </div>
@@ -302,7 +303,7 @@ export function Footer() {
           <Link to="/developers">Hospital integration API</Link>
         </div>
       </div>
-      <div className="lp-wrap lp-copy">© {new Date().getFullYear()} HealthPass. All rights reserved.</div>
+      <div className="lp-wrap lp-copy">© {new Date().getFullYear()} CareMyBit. All rights reserved.</div>
     </footer>
   );
 }
@@ -323,7 +324,7 @@ export function Landing() {
               Every hospital adds to it, and nothing is shared without your consent.
             </p>
             <div className="lp-hero-cta">
-              <Link className="lp-btn lp-btn-primary lp-btn-lg" to="/register">Create your HealthPass <Icons.arrow size={18} /></Link>
+              <Link className="lp-btn lp-btn-primary lp-btn-lg" to="/register">Get your CareMyBit ID <Icons.arrow size={18} /></Link>
               <Link className="lp-btn lp-btn-ghost lp-btn-lg" to="/register-hospital">Register a hospital</Link>
             </div>
             <ul className="lp-trust">
@@ -364,7 +365,7 @@ export function Landing() {
             </ul>
           </div>
           <div className="lp-solution">
-            <span className="lp-eyebrow">The HealthPass way</span>
+            <span className="lp-eyebrow">The CareMyBit way</span>
             <h2>One trusted record that follows you</h2>
             <ul className="lp-checks">
               <li><span><Icons.check size={14} /></span>Every hospital adds to the same record, so your history is always complete</li>
@@ -422,7 +423,7 @@ export function Landing() {
           <div className="lp-head">
             <span className="lp-eyebrow light">Privacy & security</span>
             <h2>Private by design</h2>
-            <p>Your health data is sensitive. HealthPass is built so that you stay in control of it.</p>
+            <p>Your health data is sensitive. CareMyBit is built so that you stay in control of it.</p>
           </div>
           <div className="lp-sec-grid">
             {[
@@ -465,10 +466,10 @@ export function Landing() {
           <div className="lp-final">
             <div>
               <h2>Your health record, finally in one place</h2>
-              <p>Create your HealthPass ID today. It takes a few minutes.</p>
+              <p>Create your CareMyBit ID today. It takes a few minutes.</p>
             </div>
             <div className="lp-final-cta">
-              <Link className="lp-btn lp-btn-white lp-btn-lg" to="/register">Create your HealthPass</Link>
+              <Link className="lp-btn lp-btn-white lp-btn-lg" to="/register">Create your CareMyBit ID</Link>
               <Link className="lp-btn lp-btn-outline-white lp-btn-lg" to="/login">Log in</Link>
             </div>
           </div>

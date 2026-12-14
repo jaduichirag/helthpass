@@ -30,7 +30,7 @@ export function HospitalAccess() {
     <>
       <PageTitle title="Hospital access" />
       <div className="card info-card">
-        <b>How it works.</b> Every hospital can see your name, HealthPass ID, blood group and the records it
+        <b>How it works.</b> Every hospital can see your name, CareMyBit ID, blood group and the records it
         wrote itself. To see what <i>other</i> hospitals recorded, it needs your permission: read out the OTP sent
         to your phone at the desk, or approve the request here. In an emergency a hospital can open your history
         for 24 hours without asking; you are told straight away and can revoke it.
@@ -149,7 +149,7 @@ function RequestAccessModal({ citizenId, onClose }) {
       {!grant && (<>
         <div className="method-list">
           {[["otp", "Patient is here: send an OTP", "We text a code to the patient's mobile. They read it out and you type it in."],
-            ["app", "Ask in the HealthPass app", "The patient gets a notification and approves or declines from their phone."],
+            ["app", "Ask in the CareMyBit app", "The patient gets a notification and approves or declines from their phone."],
             ["break_glass", "Emergency (break-glass)", "Patient can't respond. Opens the history for 24 hours, logged and reported to the patient."]]
             .map(([k, t, d]) => (
               <label key={k} className={`method ${method === k ? "on" : ""} ${k === "break_glass" ? "danger" : ""}`}>
@@ -178,7 +178,7 @@ function RequestAccessModal({ citizenId, onClose }) {
         <button className="btn section-gap" style={{ width: "100%" }} onClick={verify} disabled={busy || otp.length < 4}>Confirm</button>
       </>)}
       {grant && grant.method === "app" && (<>
-        <p>Request sent. The patient will see it in their HealthPass app under <b>Hospital access</b>.</p>
+        <p>Request sent. The patient will see it in their CareMyBit app under <b>Hospital access</b>.</p>
         <button className="btn section-gap" style={{ width: "100%" }} onClick={check}>I've been told it's approved — check now</button>
       </>)}
     </Modal>
@@ -213,7 +213,7 @@ export function ApiKeys() {
     <>
       <PageTitle title="Integration API keys"><Link className="btn secondary" to="/developers">Developer docs</Link></PageTitle>
       <div className="card info-card">
-        Connect your hospital software (HIS, EMR, lab or pharmacy system) to HealthPass. It sends visits,
+        Connect your hospital software (HIS, EMR, lab or pharmacy system) to CareMyBit. It sends visits,
         diagnoses, prescriptions and reports as they happen, and reads a patient's history once the patient
         agrees. FHIR R4 base URL: <code>{base}</code>
       </div>
@@ -261,7 +261,7 @@ export function HospitalGrants() {
       <Loading q={q} />
       {q.data && (q.data.length ? (
         <div className="card"><table>
-          <thead><tr><th>Patient</th><th>HealthPass ID</th><th>How</th><th>Via</th><th>Asked</th><th>Until</th><th>Status</th></tr></thead>
+          <thead><tr><th>Patient</th><th>CareMyBit ID</th><th>How</th><th>Via</th><th>Asked</th><th>Until</th><th>Status</th></tr></thead>
           <tbody>{q.data.map((g) => (
             <tr key={g.id}><td><Link to={`/h/patients/${g.citizen_id}`}>{g.patient_name}</Link></td><td>{g.healthpass_id}</td>
               <td>{METHOD_LABEL[g.method]}</td><td>{g.requested_via === "api" ? "API" : "Portal"}</td>

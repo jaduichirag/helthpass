@@ -17,7 +17,7 @@ const P = { blue: "#2f6fd6", navy: "#0f2a4a", sky: "#dbe8fb", mint: "#d7f3e6", g
 
 export function CitizenArt() {
   return (
-    <svg viewBox="0 0 360 280" role="img" aria-label="A person holding a phone showing their HealthPass card">
+    <svg viewBox="0 0 360 280" role="img" aria-label="A person holding a phone showing their CareMyBit card">
       <circle cx="180" cy="150" r="118" fill={P.sky} />
       <circle cx="292" cy="62" r="18" fill={P.mint} />
       <circle cx="60" cy="230" r="12" fill={P.peach} />

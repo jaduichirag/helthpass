@@ -1,4 +1,4 @@
-// Public developer documentation: how a hospital's software connects to HealthPass.
+// Public developer documentation: how a hospital's software connects to CareMyBit.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Nav, Footer } from "./landing";
@@ -35,7 +35,7 @@ const TOC = [
 ];
 
 const RESOURCES = [
-  ["Patient", "HealthPass citizen", "read · search · create"],
+  ["Patient", "CareMyBit citizen", "read · search · create"],
   ["Encounter", "Visit (OPD, emergency, admission)", "read · search · create"],
   ["Condition", "Diagnosis", "read · search · create"],
   ["MedicationRequest", "Prescription line (grouped by groupIdentifier)", "read · search · create"],
@@ -110,7 +110,7 @@ export function Developers() {
         <div className="lp-wrap dv-hero-grid">
           <div>
             <span className="lp-eyebrow">For hospital IT teams</span>
-            <h1>Connect your hospital to HealthPass</h1>
+            <h1>Connect your hospital to CareMyBit</h1>
             <p className="lp-lead">
               Read a patient's history from every hospital, with their permission, and send back what your doctors
               record. A standard <b>HL7 FHIR R4</b> API, the format used by India's ABDM.
@@ -144,7 +144,7 @@ export function Developers() {
             <div className="dv-flow-step">
               <span className="dv-flow-n">1</span>
               <b>Hospital A records care</b>
-              <p>Visit, diagnosis, prescription and ECG report are sent to Ravi's HealthPass ID by Hospital A's software or portal.</p>
+              <p>Visit, diagnosis, prescription and ECG report are sent to Ravi's CareMyBit ID by Hospital A's software or portal.</p>
             </div>
             <div className="dv-flow-step">
               <span className="dv-flow-n">2</span>
@@ -193,7 +193,7 @@ curl $HP/metadata        # capability statement, no key needed`}</Code>
 
             <section id="patient">
               <h2>2. Find or register the patient</h2>
-              <p>Search by HealthPass ID or mobile number. Registering an Aadhaar that already exists returns the existing patient.</p>
+              <p>Search by CareMyBit ID or mobile number. Registering an Aadhaar that already exists returns the existing patient.</p>
               <Code>{`curl ${H} "$HP/Patient?identifier=HP-IND-GJ-2026-00000001"
 curl ${H} "$HP/Patient?phone=9990000001"`}</Code>
               <Code label="new patient">{`curl -X POST $HP/Patient ${HJ} \\
@@ -210,7 +210,7 @@ curl ${H} "$HP/Patient?phone=9990000001"`}</Code>
               <h2>3. Ask the patient for access</h2>
               <div className="dv-methods">
                 <div><b>otp</b><span>A code is texted to the patient. They read it out at the desk.</span></div>
-                <div><b>app</b><span>The patient approves in the HealthPass app.</span></div>
+                <div><b>app</b><span>The patient approves in the CareMyBit app.</span></div>
                 <div className="warn"><b>break_glass</b><span>Emergency only. 24 hours, reason required, patient notified.</span></div>
               </div>
               <p>You get back a <code>Consent</code>: <code>proposed</code> until the patient agrees, then <code>active</code>.</p>

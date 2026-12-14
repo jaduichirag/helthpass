@@ -1,11 +1,11 @@
-"""HealthPass FHIR R4 integration API — how hospital software connects.
+"""CareMyBit FHIR R4 integration API — how hospital software connects.
 
 Base URL:  {API}/fhir/r4
 Auth:      Authorization: Bearer hp_live_...   (created by the hospital admin in the portal)
 Format:    application/fhir+json; errors are OperationOutcome resources.
 
 Flow for a hospital system (HIS / EMR / LIS):
-  1. Find the patient:            GET  Patient?identifier=<HealthPass ID>  (or ?phone=)
+  1. Find the patient:            GET  Patient?identifier=<CareMyBit ID>  (or ?phone=)
      or register a new one:       POST Patient
   2. Ask for the full history:    POST Patient/{id}/$request-access  (otp | app | break_glass)
      with OTP, confirm it:        POST Consent/{id}/$verify-otp
@@ -240,8 +240,8 @@ def capability_statement(request: Request):
         "status": "active",
         "date": date.today().isoformat(),
         "kind": "instance",
-        "software": {"name": "HealthPass FHIR API", "version": "1.0"},
-        "implementation": {"description": "HealthPass national health record — hospital integration API",
+        "software": {"name": "CareMyBit FHIR API", "version": "1.0"},
+        "implementation": {"description": "CareMyBit national health record — hospital integration API",
                            "url": base_url(request).rstrip("/")},
         "fhirVersion": "4.0.1",
         "format": ["application/fhir+json"],
@@ -270,7 +270,7 @@ def capability_statement(request: Request):
 def search_patient(identifier: str | None = None, phone: str | None = None, c: Client = Depends(client)):
     c.require("read")
     if not identifier and not phone:
-        raise FhirError(400, "Search by identifier=<HealthPass ID> or phone=<mobile number>")
+        raise FhirError(400, "Search by identifier=<CareMyBit ID> or phone=<mobile number>")
     q = c.db.query(Citizen)
     if identifier:
         value = identifier.split("|", 1)[1] if "|" in identifier else identifier

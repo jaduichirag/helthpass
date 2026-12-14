@@ -1,8 +1,8 @@
-# HealthPass — Digital Health Identity Platform (Phase‑1 MVP)
+# CareMyBit — Digital Health Identity Platform (Phase‑1 MVP)
 
-> *One Person. One Medical Identity.*
+> *Every bit of your health, in one place.*
 
-A production‑structured, runnable implementation of the **HealthPass SRS**, built to
+A production‑structured, runnable implementation of the **HealthPass SRS** (the app's original name), built to
 the document's specified stack (**FastAPI + PostgreSQL + React**, JWT auth, RBAC,
 consent‑driven access, QR/certificate verification).
 
@@ -60,10 +60,10 @@ production**, where startup creates only your own admin account (§5.4).
 | Hospital Admin | `city.hospital@healthpass.in` | `Hospital@123` |
 | Doctor | `dr.sharma@cityhospital.in` | `Doctor@123` (doctors added later get a random one-time password) |
 | Verifier (Airport) | `airport@healthpass.in` | `Verify@123` |
-| Citizen — Ravi Patel | HealthPass ID printed by seed, e.g. `HP-IND-GJ-2026-00000001` | OTP **`123456`** |
-| Citizen — Meera Shah | second printed HealthPass ID | OTP **`123456`** |
+| Citizen — Ravi Patel | CareMyBit ID printed by seed, e.g. `HP-IND-GJ-2026-00000001` | OTP **`123456`** |
+| Citizen — Meera Shah | second printed CareMyBit ID | OTP **`123456`** |
 
-> Citizens log in with **mobile number or HealthPass ID + OTP**. In development the
+> Citizens log in with **mobile number or CareMyBit ID + OTP**. In development the
 > OTP is always **`123456`** (and printed to the backend console).
 
 Sample certificate to try on the **public verification** page: `MF-2026-000001`.
@@ -88,7 +88,7 @@ Sample certificate to try on the **public verification** page: `MF-2026-000001`.
 - **Admin & Regulatory portal** — hospital / doctor / verifier approval workflows,
   user management (suspend/activate), audit logs, platform analytics.
 
-**Cross‑cutting:** HealthPass/Hospital/Doctor ID generation, HMAC certificate
+**Cross‑cutting:** CareMyBit/Hospital/Doctor ID generation, HMAC certificate
 signing + signature verification, QR generation, Aadhaar field encryption + masking
 (`XXXX‑XXXX‑1234`), full audit trail, consent expiry, notifications.
 
@@ -177,14 +177,14 @@ render.yaml        Render Blueprint (backend + frontend)
 
 ## 4a. How hospitals are connected
 
-Every hospital writes to the same patient record, keyed by the HealthPass ID. Each record keeps the
+Every hospital writes to the same patient record, keyed by the CareMyBit ID. Each record keeps the
 hospital that wrote it, shown as **Recorded by** in the portal and as the `recorded-by` extension in the API.
 
 **Who sees what**
 
 | Viewer | Sees |
 |---|---|
-| Any approved hospital | Patient identity (name, HealthPass ID, age, gender, blood group) and **its own** records |
+| Any approved hospital | Patient identity (name, CareMyBit ID, age, gender, blood group) and **its own** records |
 | Hospital with patient consent | The full history from every hospital, until the consent expires or the patient revokes it |
 | Patient | Everything, plus who has access (**Hospital Access** page) |
 
@@ -197,7 +197,7 @@ hospital that wrote it, shown as **Recorded by** in the portal and as the `recor
 Consent lasts 1–365 days (30 by default). Every view and change is audited. Hospitals can always *add*
 records, and the patient is notified each time.
 
-**When a patient moves:** hospital B finds the patient by HealthPass ID and asks for access. Hospital B then
+**When a patient moves:** hospital B finds the patient by CareMyBit ID and asks for access. Hospital B then
 sees hospital A's visits, diagnoses, prescriptions, reports and documents, each labelled with its source.
 Whatever hospital B adds, hospital A sees on the patient's next visit there.
 
@@ -320,7 +320,7 @@ With `ENV=production` the backend:
 |-------|---------|
 | **Who you are** | OTPs expire in 5 min and are burned after 5 wrong tries · passwords: 10+ characters with letters and numbers, bcrypt · rate limits on login, OTP, refresh, registration and patient search, plus a 600 requests/min ceiling per IP · `request-otp` gives the same answer whether or not an account exists |
 | **Sessions** | 30-minute access tokens, refresh tokens that work once (rotated) · logout revokes the device's tokens · **Sign out of all devices**, a password change and a suspension end every session at once · the web app signs out after 15 min idle (staff) or 30 min (citizens) |
-| **What you can open** | Hospital staff see patient data only once the hospital is approved, and doctors only once verified · other hospitals' records need the patient's consent · patient search needs an exact HealthPass ID, mobile or Aadhaar, or a name of 3+ letters, and returns at most 10 · doctors get a random one-time password, shown once |
+| **What you can open** | Hospital staff see patient data only once the hospital is approved, and doctors only once verified · other hospitals' records need the patient's consent · patient search needs an exact CareMyBit ID, mobile or Aadhaar, or a name of 3+ letters, and returns at most 10 · doctors get a random one-time password, shown once |
 | **Data** | Aadhaar AES-256-GCM, also inside the registration token · signed certificates · uploads are checked by their bytes (PDF, images, DICOM, Word, text; no HTML/SVG/scripts), at most 10 MB, filenames cleaned · requests over 16 MB refused |
 | **Transport & browser** | API: HSTS, `nosniff`, `X-Frame-Options: DENY`, `Content-Security-Policy: default-src 'none'`, `Cache-Control: no-store` on all data, strict CORS methods/headers · web app: CSP, HSTS and frame blocking via the static site headers in `render.yaml` |
 | **Audit** | sign-ins, failed sign-ins, password changes, searches, record views and downloads are logged with the client IP and device; each user sees their own on the **Security** page |

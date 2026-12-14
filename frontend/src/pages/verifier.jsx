@@ -65,7 +65,7 @@ export function VerifierVerify() {
           <h3>Verify a patient identity</h3>
           <p className="muted" style={{ fontSize: 13 }}>Returns only name, age, gender & status — no medical data.</p>
           <form onSubmit={verifyPatient}>
-            <label>HealthPass ID</label>
+            <label>CareMyBit ID</label>
             <input value={hp} onChange={(e) => setHp(e.target.value)} placeholder="HP-IND-GJ-2026-00000001" />
             <button className="btn section-gap">Verify identity</button>
           </form>
@@ -92,7 +92,7 @@ export function VerifierVerify() {
         <div className="card section-gap">
           <h3>Full record — {full.profile.name}</h3>
           <table><tbody>
-            <tr><th>HealthPass ID</th><td>{full.profile.healthpass_id}</td><th>Aadhaar</th><td>{full.profile.aadhaar}</td></tr>
+            <tr><th>CareMyBit ID</th><td>{full.profile.healthpass_id}</td><th>Aadhaar</th><td>{full.profile.aadhaar}</td></tr>
             <tr><th>Age / Gender</th><td>{full.profile.age} · {full.profile.gender}</td><th>Blood group</th><td>{full.profile.blood_group}</td></tr>
             <tr><th>Address</th><td colSpan={3}>{full.profile.address || "—"}</td></tr>
             <tr><th>Insurance</th><td colSpan={3}>{full.profile.insurance || "—"}</td></tr>
@@ -154,7 +154,7 @@ export function VerifierRequests() {
       {err && <div className="error">{err}</div>}
       <div className="card" style={{ maxWidth: 560 }}>
         <form onSubmit={submit}>
-          <label>Citizen HealthPass ID</label>
+          <label>Citizen CareMyBit ID</label>
           <input value={form.healthpass_id} onChange={(e) => setForm({ ...form, healthpass_id: e.target.value })} placeholder="HP-IND-GJ-..." required />
           <label>Verification type</label>
           <select value={form.request_type} onChange={(e) => setForm({ ...form, request_type: e.target.value })}>
@@ -170,7 +170,7 @@ export function VerifierRequests() {
         <h3>My requests</h3>
         {reqs.loading ? <div>Loading…</div> : reqs.error ? <div className="error">{reqs.error}</div> : (
           reqs.data && reqs.data.length ? (
-            <table><thead><tr><th>Citizen</th><th>HealthPass ID</th><th>Type</th><th>Purpose</th><th>Status</th><th></th></tr></thead>
+            <table><thead><tr><th>Citizen</th><th>CareMyBit ID</th><th>Type</th><th>Purpose</th><th>Status</th><th></th></tr></thead>
               <tbody>{reqs.data.map((r) => (
                 <tr key={r.id}>
                   <td>{r.citizen_name || "—"}</td><td>{r.healthpass_id || "—"}</td><td>{r.request_type}</td>

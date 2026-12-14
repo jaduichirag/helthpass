@@ -130,7 +130,7 @@ def test_fhir_end_to_end(client, metro, city, ravi, ravi_id):
     _revoke_all(client, ravi)
     h = {"Authorization": f"Bearer {_new_key(client, metro)['key']}"}
 
-    # 1. find the patient by HealthPass ID
+    # 1. find the patient by CareMyBit ID
     hp_id = client.get(f"{FHIR}/Patient/{ravi_id}", headers=h).json()["identifier"][0]["value"]
     found = client.get(f"{FHIR}/Patient", params={"identifier": hp_id}, headers=h).json()
     assert found["total"] == 1 and found["entry"][0]["resource"]["id"] == ravi_id

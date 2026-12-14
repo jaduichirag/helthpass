@@ -153,7 +153,7 @@ def request_login_otp(body: schemas.RequestOTPRequest, db: Session = Depends(get
 
 
 def _find_user_by_identifier(db: Session, identifier: str) -> User | None:
-    # HealthPass ID -> citizen
+    # CareMyBit ID -> citizen
     citizen = db.query(Citizen).filter(Citizen.healthpass_id == identifier).first()
     if citizen:
         return db.get(User, citizen.user_id)
@@ -176,7 +176,7 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db), request: Re
 
     authed = False
     if user.user_type == "citizen":
-        # Citizens authenticate by OTP (mobile/HealthPass ID + OTP)
+        # Citizens authenticate by OTP (mobile/CareMyBit ID + OTP)
         if body.otp and user.mobile_number and services.otp.verify(user.mobile_number, body.otp):
             authed = True
         elif body.password and user.password_hash and verify_password(body.password, user.password_hash):

@@ -1,7 +1,7 @@
 """Family management (SRS 28).
 
 - Add a family member by Aadhaar number + relationship. If the relative is a
-  registered HealthPass citizen, the two accounts are linked.
+  registered CareMyBit citizen, the two accounts are linked.
 - The owner controls how much of THEIR data the relative may view via
   `shared_scope`: none / emergency / summary / full (data restriction).
 - A relative can view the owner's data only when the owner shared it
