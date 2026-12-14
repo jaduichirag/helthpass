@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models for HealthPass (Phase-1 MVP core tables).
+"""SQLAlchemy ORM models for CareMyBit (Phase-1 MVP core tables).
 
 Maps to SRS Part 7 (Database Design). UUID primary keys are stored as strings
 so the schema is portable between SQLite (local) and PostgreSQL (production).
@@ -137,7 +137,7 @@ class EmergencyContact(Base):
 
 class FamilyMember(Base):
     """A family link owned by `citizen_id`. If the relative is a registered
-    HealthPass citizen, `member_citizen_id` is set. `shared_scope` controls how
+    CareMyBit citizen, `member_citizen_id` is set. `shared_scope` controls how
     much of the OWNER's data this relative may view (none/emergency/summary/full)."""
     __tablename__ = "family_members"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
@@ -493,7 +493,7 @@ class CareAccess(Base):
     A hospital always sees the patient's identity and the records it wrote itself.
     The full cross-hospital history needs one of these, granted by the patient:
       - method "otp":         the patient reads out an OTP sent to their mobile at the desk
-      - method "app":         the patient approves the request in the HealthPass app
+      - method "app":         the patient approves the request in the CareMyBit app
       - method "break_glass": emergency access without the patient (short, reason required,
                               patient notified, audited)
     status: pending | active | rejected | revoked | expired

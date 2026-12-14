@@ -88,7 +88,7 @@ def search_patients(
     request: Request = None,
 ):
     # Search is for finding the patient at the desk, not for browsing the
-    # registry: exact HealthPass ID, mobile or Aadhaar, or a name of 3+ letters.
+    # registry: exact CareMyBit ID, mobile or Aadhaar, or a name of 3+ letters.
     q = (q or "").strip()
     if len(q) < 3:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Type at least 3 characters")
@@ -132,7 +132,7 @@ def register_patient(
     db: Session = Depends(get_db),
     request: Request = None,
 ):
-    """Hospital-initiated patient registration (SRS 37). Links/creates a HealthPass account."""
+    """Hospital-initiated patient registration (SRS 37). Links/creates a CareMyBit account."""
     if not services.aadhaar.verify(body.aadhaar_number):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid Aadhaar number")
     last4 = services.aadhaar.last4(body.aadhaar_number)

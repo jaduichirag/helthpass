@@ -51,8 +51,10 @@
 .lp-logo.light { color: #fff; }
 .lp-logo-mark {
   width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, #3b82f6, #1d4fa3); box-shadow: 0 4px 12px rgba(47,111,214,.35);
+  background: linear-gradient(135deg, #14b8a6, #2f6fd6); box-shadow: 0 4px 12px rgba(31,155,196,.35);
 }
+.lp-logo .wm-my { color: #8a9ab0; font-weight: 650; }
+.lp-logo.light .wm-my { color: #8fa6c4; }
 .lp-logo-mark svg { stroke-width: 3; }
 .lp-links { display: flex; align-items: center; gap: 28px; }
 .lp-links > a { color: var(--lp-muted); font-size: 15px; font-weight: 550; white-space: nowrap; transition: color .15s; }

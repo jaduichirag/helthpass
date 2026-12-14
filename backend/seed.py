@@ -357,7 +357,7 @@ def seed_demo():
                          message="Prescription issued by City General Hospital", category="prescription"),
             Notification(user_id=ravi.user_id, title="Certificate issued",
                          message="Your Medical Fitness certificate is ready", category="certificate"),
-            Notification(user_id=meera.user_id, title="Welcome to HealthPass",
+            Notification(user_id=meera.user_id, title="Welcome to CareMyBit",
                          message="Your medical identity is active.", category="info"),
         ])
         db.add(VerificationRequest(citizen_id=ravi.id, organization_id=org.id,
@@ -386,7 +386,7 @@ def seed_demo():
 
         db.commit()
 
-        print("\n=== HealthPass demo data seeded ===")
+        print("\n=== CareMyBit demo data seeded ===")
         if settings.is_production:
             print("Demo staff accounts use DEMO_PASSWORD (not printed). No demo platform admin.")
             for line in ["Government (read-only): gov@healthpass.in",
@@ -407,7 +407,7 @@ def seed_demo():
         print("Citizen login (OTP = 123456):")
         for c in created:
             print("   " + c.first_name + " " + (c.last_name or "") + "  mobile=" +
-                  c.user.mobile_number + "  HealthPass ID=" + c.healthpass_id)
+                  c.user.mobile_number + "  CareMyBit ID=" + c.healthpass_id)
         print("Family demo: Ravi (Aadhaar 1111 2222 3333) shares FULL with Meera;")
         print("             Meera (Aadhaar 2222 3333 4444) shares EMERGENCY-only with Ravi.")
         print("Sample certificate to verify publicly: " + ravi_fit.certificate_number)

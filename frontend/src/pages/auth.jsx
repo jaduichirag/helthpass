@@ -10,7 +10,7 @@ function AuthShell({ children }) {
   return (
     <div className="auth-wrap">
       <div className="auth-card">
-        <div className="auth-brand"><Logo /><small>One person. One medical identity.</small></div>
+        <div className="auth-brand"><Logo /><small>Every bit of your health, in one place.</small></div>
         {children}
       </div>
       <Link to="/" className="auth-back">← Back to home</Link>
@@ -64,7 +64,7 @@ export function Login() {
       {err && <div className="error">{err}</div>}
       {msg && <div className="success">{msg}</div>}
       <form onSubmit={submit}>
-        <label>{mode === "citizen" ? "Mobile number or HealthPass ID" : "Email"}</label>
+        <label>{mode === "citizen" ? "Mobile number or CareMyBit ID" : "Email"}</label>
         <input value={identifier} onChange={(e) => setId(e.target.value)} placeholder={mode === "citizen" ? "9990000001 or HP-IND-GJ-..." : "you@org.in"} required />
         {mode === "citizen" ? (
           <>
@@ -89,7 +89,7 @@ export function Login() {
         )}
       </form>
       <div className="auth-foot">
-        New here? <Link to="/register">Create your HealthPass</Link><span>·</span><Link to="/register-hospital">Register a hospital</Link>
+        New here? <Link to="/register">Create your CareMyBit ID</Link><span>·</span><Link to="/register-hospital">Register a hospital</Link>
       </div>
     </AuthShell>
   );
@@ -152,7 +152,7 @@ export function Register() {
           <div className="success">OTP sent to {form.mobile_number}.{demo_otp && " Demo mode: use 123456."}</div>
           <label>Enter OTP</label>
           <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" required />
-          <button className="btn" style={{ marginTop: 16, width: "100%" }}>Verify & create HealthPass ID</button>
+          <button className="btn" style={{ marginTop: 16, width: "100%" }}>Verify & create CareMyBit ID</button>
         </form>
       )}
       <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">Back to login</Link></p>

@@ -29,7 +29,9 @@ h1, h2, h3 { margin: 0 0 .4em; }
 .app { display: flex; min-height: 100vh; }
 .logo { display: inline-flex; align-items: center; gap: 9px; font-weight: 800; font-size: 18px; color: #0f2a4a; letter-spacing: -0.02em; white-space: nowrap; }
 .logo-mark { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: #fff;
-  background: linear-gradient(135deg, #3b82f6, #1d4fa3); box-shadow: 0 3px 10px rgba(47,111,214,.3); }
+  background: linear-gradient(135deg, #14b8a6, #2f6fd6); box-shadow: 0 3px 10px rgba(31,155,196,.3); }
+.wm-my { color: #8a9ab0; font-weight: 600; }
+.logo.light .wm-my { color: #9fb3cc; }
 .sidebar {
   width: 248px; flex: 0 0 248px; background: #fff; border-right: 1px solid var(--border);
   display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; z-index: 40;
@@ -272,7 +274,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .hcard::after { content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%;
   background: rgba(255,255,255,.08); pointer-events: none; }
 .hcard-top { display: flex; justify-content: space-between; align-items: center; }
-.hcard-brand { font-weight: 800; font-size: 16px; }
+.hcard-brand { font-weight: 800; font-size: 16px; display: inline-flex; align-items: center; gap: 7px; }
 .hcard-chip { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 4px 10px;
   border-radius: 999px; background: rgba(255,255,255,.16); }
 .hcard-body { display: flex; justify-content: space-between; align-items: center; gap: 16px; }

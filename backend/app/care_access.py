@@ -1,7 +1,7 @@
 """Patient-consented access between hospitals.
 
 Rules (used by the portal, the document endpoints and the FHIR API alike):
-  * Any hospital may find a patient and see basic identity (name, HealthPass ID,
+  * Any hospital may find a patient and see basic identity (name, CareMyBit ID,
     age, gender, blood group) and every record it wrote itself.
   * The patient's records written by OTHER hospitals need an active CareAccess
     grant for that hospital. The patient grants it by reading out an OTP at the

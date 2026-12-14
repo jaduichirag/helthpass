@@ -94,13 +94,26 @@ function initials(name) {
   return (name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 }
 
+// The CareMyBit mark: a heart carrying a medical cross.
+export function BrandMark({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M32 54S10 41 10 25a11 11 0 0 1 22-4 11 11 0 0 1 22 4c0 16-22 29-22 29z" fill="#fff" />
+      <rect x="28.5" y="20" width="7" height="22" rx="3.5" fill="#1f9bc4" />
+      <rect x="21" y="27.5" width="22" height="7" rx="3.5" fill="#1f9bc4" />
+    </svg>
+  );
+}
+
+export function Wordmark() {
+  return <>Care<span className="wm-my">My</span>Bit</>;
+}
+
 export function Logo({ light }) {
   return (
-    <Link to="/" className={`logo ${light ? "light" : ""}`}>
-      <span className="logo-mark">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
-      </span>
-      HealthPass
+    <Link to="/" className={`logo ${light ? "light" : ""}`} aria-label="CareMyBit home">
+      <span className="logo-mark"><BrandMark size={19} /></span>
+      <span><Wordmark /></span>
     </Link>
   );
 }

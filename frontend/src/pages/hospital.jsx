@@ -50,7 +50,7 @@ export function PatientSearch() {
       <PageTitle title="Patient Search" />
       <div className="card">
         <form onSubmit={search} className="row" style={{ alignItems: "flex-end" }}>
-          <div style={{ flex: 3 }}><label>HealthPass ID / Name / Mobile / Aadhaar last 4</label>
+          <div style={{ flex: 3 }}><label>CareMyBit ID / Name / Mobile / Aadhaar last 4</label>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ravi or HP-IND-GJ-..." /></div>
           <button className="btn">Search</button>
         </form>
@@ -58,7 +58,7 @@ export function PatientSearch() {
       {err && <div className="error">{err}</div>}
       {results && (results.length ? (
         <div className="card section-gap"><table>
-          <thead><tr><th>Name</th><th>HealthPass ID</th><th>Age</th><th>Gender</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>CareMyBit ID</th><th>Age</th><th>Gender</th><th></th></tr></thead>
           <tbody>{results.map((p) => (
             <tr key={p.citizen_id}><td>{p.name}</td><td>{p.healthpass_id}</td><td>{p.age ?? "—"}</td><td>{p.gender}</td>
               <td><Link className="btn secondary" to={`/h/patients/${p.citizen_id}`}>Open</Link></td></tr>
@@ -96,7 +96,7 @@ export function RegisterPatient() {
             <div><label>Blood group</label><select value={form.blood_group} onChange={set("blood_group")}><option value="">—</option>{["O+","O-","A+","A-","B+","B-","AB+","AB-"].map(b=> <option key={b}>{b}</option>)}</select></div>
           </div>
           <button className="btn section-gap">Register & open profile</button>
-          <p className="muted" style={{ fontSize: 12 }}>If the Aadhaar already exists, the existing HealthPass account is linked instead of duplicated.</p>
+          <p className="muted" style={{ fontSize: 12 }}>If the Aadhaar already exists, the existing CareMyBit account is linked instead of duplicated.</p>
         </form>
       </div>
     </>
@@ -491,7 +491,7 @@ export function HospitalActivity() {
       <Loading q={q} />
       {q.data && (q.data.length ? (
         <div className="card"><table>
-          <thead><tr><th>When</th><th>Action</th><th>Patient</th><th>HealthPass ID</th><th>By</th></tr></thead>
+          <thead><tr><th>When</th><th>Action</th><th>Patient</th><th>CareMyBit ID</th><th>By</th></tr></thead>
           <tbody>{q.data.map((a, i) => (
             <tr key={i}><td>{new Date(a.date).toLocaleString()}</td><td>{a.action}</td>
               <td>{a.patient_name || "—"}</td><td>{a.patient_healthpass_id || "—"}</td><td>{a.actor_role}</td></tr>

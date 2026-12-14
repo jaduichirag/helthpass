@@ -1,4 +1,4 @@
-"""HealthPass API — application entrypoint.
+"""CareMyBit API — application entrypoint.
 
 Run locally:
     uvicorn app.main:app --reload
@@ -36,8 +36,8 @@ from .routers import (
 )
 
 app = FastAPI(
-    title="HealthPass API",
-    description="One Person. One Medical Identity. — Phase-1 MVP backend.",
+    title="CareMyBit API",
+    description="CareMyBit — every bit of your health, in one place.",
     version="1.0.0-mvp",
     docs_url="/api/docs" if settings.api_docs_enabled else None,
     redoc_url="/api/redoc" if settings.api_docs_enabled else None,
@@ -160,7 +160,7 @@ def _startup() -> None:
 
 @app.get("/", tags=["health"])
 def root():
-    return {"service": "HealthPass API", "version": app.version}
+    return {"service": "CareMyBit API", "version": app.version}
 
 
 @app.get("/api/v1/health", tags=["health"])

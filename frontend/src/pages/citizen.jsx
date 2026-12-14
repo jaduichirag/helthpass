@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal } from "../components";
+import { Badge, PageTitle, Empty, Modal, BrandMark } from "../components";
 
 function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
 
@@ -52,7 +52,7 @@ export function CitizenDashboard() {
 
       <div className="dash-top">
         <div className="hcard">
-          <div className="hcard-top"><span className="hcard-brand">+ HealthPass</span><span className="hcard-chip">Health card</span></div>
+          <div className="hcard-top"><span className="hcard-brand"><BrandMark size={15} /> CareMyBit</span><span className="hcard-chip">Health card</span></div>
           <div className="hcard-body">
             <div>
               <div className="hcard-name">{d.profile.name}</div>
@@ -63,7 +63,7 @@ export function CitizenDashboard() {
                 <div><small>Gender</small><b>{d.profile.gender || "—"}</b></div>
               </div>
             </div>
-            {qr.data?.qr_image && <img className="hcard-qr" src={qr.data.qr_image} alt="HealthPass QR code" />}
+            {qr.data?.qr_image && <img className="hcard-qr" src={qr.data.qr_image} alt="CareMyBit QR code" />}
           </div>
           <button className="hcard-dl" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>Download card (PDF)</button>
         </div>
@@ -174,7 +174,7 @@ export function Profile() {
       </div>
 
       <div className="save-bar">
-        <span className="muted small">{dirty ? "You have unsaved changes." : "Your HealthPass ID and Aadhaar can't be changed here."}</span>
+        <span className="muted small">{dirty ? "You have unsaved changes." : "Your CareMyBit ID and Aadhaar can't be changed here."}</span>
         <div className="row tight">
           {dirty && <button className="btn ghost" onClick={() => setForm(null)}>Discard</button>}
           <button className="btn" onClick={save} disabled={!dirty}>Save changes</button>

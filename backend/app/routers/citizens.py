@@ -287,7 +287,7 @@ def timeline(citizen: Citizen = Depends(get_current_citizen), db: Session = Depe
 @router.get("/health-card")
 def health_card(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db),
                 request: Request = None):
-    """Download a wallet-style HealthPass card (PDF) with QR + key details."""
+    """Download a wallet-style CareMyBit card (PDF) with QR + key details."""
     address = db.query(Address).filter(Address.citizen_id == citizen.id).first()
     emergency = db.query(EmergencyContact).filter(EmergencyContact.citizen_id == citizen.id).first()
     pdf = services.health_card_pdf(citizen, address, emergency)

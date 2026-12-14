@@ -1,6 +1,6 @@
-"""FHIR R4 mapping between HealthPass tables and FHIR resources.
+"""FHIR R4 mapping between CareMyBit tables and FHIR resources.
 
-HealthPass table      FHIR resource
+CareMyBit table      FHIR resource
 -------------------   -----------------------------------------------
 Citizen               Patient
 Hospital              Organization
@@ -292,7 +292,7 @@ def consent(g: CareAccess, names: Names) -> dict:
         "dateTime": _iso(g.requested_at),
         "organization": [{"reference": f"Organization/{g.hospital_id}",
                           "display": h.hospital_name if h else None}],
-        "policyRule": {"text": "HealthPass care access: full cross-hospital history for the treating hospital"},
+        "policyRule": {"text": "CareMyBit care access: full cross-hospital history for the treating hospital"},
         "provision": {"type": "permit", "period": {"start": _iso(g.decided_at), "end": _iso(g.expires_at)}},
         "extension": [
             {"url": EXT + "care-access-method", "valueCode": g.method},

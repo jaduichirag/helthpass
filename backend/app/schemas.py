@@ -526,7 +526,7 @@ class FamilyMemberOut(BaseModel):
     name: str
     relationship: str
     member_healthpass_id: str | None = None
-    linked: bool = False           # true if relative has a HealthPass account
+    linked: bool = False           # true if relative has a CareMyBit account
     shared_scope: str = "none"     # what I share with them
 
 
