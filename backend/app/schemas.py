@@ -433,8 +433,10 @@ class AuditLogSchema(ORMModel):
     id: str
     user_id: str | None = None
     actor_role: str | None = None
+    actor_name: str | None = None
     action: str
     target_citizen_id: str | None = None
+    target_name: str | None = None
     ip_address: str | None = None
     created_date: datetime
 
@@ -496,6 +498,7 @@ class TimelineEntry(BaseModel):
 
 class ActivityEntry(BaseModel):
     action: str
+    actor_name: str | None = None
     patient_name: str | None = None
     patient_healthpass_id: str | None = None
     actor_role: str | None = None

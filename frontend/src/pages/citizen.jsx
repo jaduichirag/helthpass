@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal, BrandMark } from "../components";
+import { Badge, PageTitle, Empty, Modal, BrandMark, ActivityFeed, GettingStarted } from "../components";
 
 function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
 
@@ -40,7 +40,7 @@ export function CitizenDashboard() {
       {pending.map((g) => (
         <div key={g.id} className="alert-strip">
           <div><b>{g.hospital_name}</b> wants to see your full medical history{g.reason ? ` (${g.reason})` : ""}.</div>
-          <Link className="btn" to="/hospital-access">Review</Link>
+          <Link className="btn" to="/sharing">Review</Link>
         </div>
       ))}
       {!d.emergency_profile_complete && (
@@ -49,6 +49,8 @@ export function CitizenDashboard() {
           <Link className="btn secondary" to="/emergency">Complete</Link>
         </div>
       )}
+
+      <GettingStarted role="citizen" />
 
       <div className="dash-top">
         <div className="hcard">
@@ -71,7 +73,7 @@ export function CitizenDashboard() {
         <div className="tiles">
           <Link to="/diseases" className="tile"><b>{d.active_diseases.length}</b><span>Active conditions</span></Link>
           <Link to="/prescriptions" className="tile"><b>{d.recent_prescriptions.length}</b><span>Prescriptions</span></Link>
-          <Link to="/hospital-access" className="tile"><b>{withAccess.length}</b><span>Hospitals with access</span></Link>
+          <Link to="/sharing" className="tile"><b>{withAccess.length}</b><span>Hospitals with access</span></Link>
           <Link to="/notifications" className="tile"><b>{unread}</b><span>Unread notifications</span></Link>
         </div>
       </div>
@@ -110,7 +112,7 @@ export function CitizenDashboard() {
               <Link to="/certificates">Certificates</Link>
               <Link to="/family">Family</Link>
               <Link to="/emergency">Emergency profile</Link>
-              <Link to="/consent">Consent</Link>
+              <Link to="/sharing">Sharing</Link>
               <Link to="/access-logs">Access log</Link>
             </div>
           </div>
@@ -197,7 +199,7 @@ export function Diseases() {
             <tr key={d.id}><td>{d.disease_name}</td><td>{d.diagnosis_date || "—"}</td><td><Badge status={d.status} /></td><td>{d.notes || "—"}</td></tr>
           ))}</tbody>
         </table></div>
-      ) : <Empty text="No diagnoses recorded." />)}
+      ) : <Empty text="No diagnoses yet. When a doctor records a condition, it appears here." />)}
     </>
   );
 }
@@ -223,7 +225,7 @@ export function Prescriptions() {
             ))}</tbody>
           </table>
         </div>
-      )) : <Empty text="No prescriptions yet." />)}
+      )) : <Empty text="No prescriptions yet. Medicines your doctors prescribe will be listed here, ready to show at any pharmacy." />)}
     </>
   );
 }
@@ -250,7 +252,7 @@ export function Surgeries() {
             </div>
           )}
         </div>
-      )) : <Empty text="No surgeries recorded." />)}
+      )) : <Empty text="No surgeries recorded. Operations and implants added by a hospital show up here." />)}
     </>
   );
 }
@@ -266,7 +268,7 @@ export function Reports() {
           <thead><tr><th>Number</th><th>Type</th><th>Date</th><th>Status</th></tr></thead>
           <tbody>{q.data.map((r) => <tr key={r.id}><td>{r.report_number}</td><td>{r.report_type}</td><td>{new Date(r.report_date).toLocaleDateString()}</td><td><Badge status={r.status} /></td></tr>)}</tbody>
         </table></div>
-      ) : <Empty text="No reports uploaded." />)}
+      ) : <Empty text="No lab reports yet. Blood tests and scans from your hospitals will appear here." />)}
     </>
   );
 }
@@ -282,7 +284,7 @@ export function Vaccinations() {
           <thead><tr><th>Vaccine</th><th>Dose</th><th>Date</th><th>Next due</th></tr></thead>
           <tbody>{q.data.map((v) => <tr key={v.id}><td>{v.vaccine_name}</td><td>{v.dose_number}</td><td>{v.vaccination_date}</td><td>{v.next_due_date || "—"}</td></tr>)}</tbody>
         </table></div>
-      ) : <Empty text="No vaccinations recorded." />)}
+      ) : <Empty text="No vaccinations yet. Ask your hospital to record vaccines when you get them." />)}
     </>
   );
 }
@@ -307,7 +309,7 @@ export function Certificates() {
               <td><button className="btn secondary" onClick={() => showQr(c.id)}>QR</button></td></tr>
           ))}</tbody>
         </table></div>
-      ) : <Empty text="No certificates issued." />)}
+      ) : <Empty text="No certificates yet. Fitness, vaccination or implant certificates from a hospital appear here, each with a QR code anyone can verify." />)}
       {qr && (
         <Modal title={qr.certificate_number} onClose={() => setQr(null)}>
           <div style={{ textAlign: "center" }}>
@@ -344,7 +346,7 @@ export function Emergency() {
         {d.emergency_contacts.length ? (
           <table><thead><tr><th>Name</th><th>Relationship</th><th>Mobile</th></tr></thead>
             <tbody>{d.emergency_contacts.map((e) => <tr key={e.id}><td>{e.name}</td><td>{e.relationship_type}</td><td>{e.mobile_number}</td></tr>)}</tbody></table>
-        ) : <Empty text="No contacts added." />}
+        ) : <Empty text="No emergency contacts. Add someone doctors can call if you cannot speak." />}
         <div className="row section-gap">
           <input placeholder="Name" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} />
           <input placeholder="Relationship" value={c.relationship_type} onChange={(e) => setC({ ...c, relationship_type: e.target.value })} />
@@ -356,47 +358,51 @@ export function Emergency() {
   );
 }
 
-export function Consent() {
+const CONSENT_LABEL = { one_time: "One time", "24h": "24 hours", "7d": "7 days", "30d": "30 days", permanent: "Until revoked" };
+
+export function Consent({ embedded }) {
   const q = useData("/consents");
   const [form, setForm] = useState({ grantee_label: "", consent_type: "7d", purpose: "", scope: "" });
   const grant = async () => { await api.post("/consents", form); setForm({ grantee_label: "", consent_type: "7d", purpose: "", scope: "" }); q.reload(); };
   const revoke = async (id) => { await api.del(`/consents/${id}`); q.reload(); };
   return (
     <>
-      <PageTitle title="Consent Management" />
+      {!embedded && <PageTitle title="Consent" />}
       <div className="card">
-        <h3>Grant access</h3>
+        <h3>Share with an organization</h3>
+        <p className="muted" style={{ marginTop: 2 }}>For an insurer, employer or school that is not on CareMyBit as a hospital. They can see your shared records until the time runs out or you revoke it.</p>
         <div className="row">
-          <input placeholder="Organization / grantee" value={form.grantee_label} onChange={(e) => setForm({ ...form, grantee_label: e.target.value })} />
+          <input placeholder="Organization name" value={form.grantee_label} onChange={(e) => setForm({ ...form, grantee_label: e.target.value })} />
           <select value={form.consent_type} onChange={(e) => setForm({ ...form, consent_type: e.target.value })}>
             <option value="one_time">One time</option><option value="24h">24 hours</option>
-            <option value="7d">7 days</option><option value="30d">30 days</option><option value="permanent">Permanent</option>
+            <option value="7d">7 days</option><option value="30d">30 days</option><option value="permanent">Until I revoke it</option>
           </select>
           <input placeholder="Purpose" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} />
-          <button className="btn" onClick={grant} disabled={!form.grantee_label}>Grant</button>
+          <button className="btn" onClick={grant} disabled={!form.grantee_label}>Share</button>
         </div>
       </div>
       <Loading q={q} />
       {q.data && (q.data.length ? (
         <div className="card section-gap"><table>
-          <thead><tr><th>Grantee</th><th>Type</th><th>Purpose</th><th>Expires</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Organization</th><th>For</th><th>Purpose</th><th>Expires</th><th>Status</th><th></th></tr></thead>
           <tbody>{q.data.map((c) => (
-            <tr key={c.id}><td>{c.grantee_label}</td><td>{c.consent_type}</td><td>{c.purpose || "—"}</td>
+            <tr key={c.id}><td>{c.grantee_label}</td><td>{CONSENT_LABEL[c.consent_type] || c.consent_type}</td><td>{c.purpose || "—"}</td>
               <td>{c.end_date ? new Date(c.end_date).toLocaleDateString() : "—"}</td><td><Badge status={c.status} /></td>
               <td>{c.status === "active" && <button className="btn danger" onClick={() => revoke(c.id)}>Revoke</button>}</td></tr>
           ))}</tbody>
         </table></div>
-      ) : <Empty text="No consents granted." />)}
+      ) : <Empty text="You haven't shared your records with any organization." />)}
     </>
   );
 }
 
-export function VerificationRequests() {
+export function VerificationRequests({ embedded }) {
   const q = useData("/consents/verification-requests");
   const respond = async (id, action) => { await api.post(`/consents/verification-requests/${id}/respond`, { action }); q.reload(); };
   return (
     <>
-      <PageTitle title="Verification Requests" />
+      {!embedded && <PageTitle title="Verification requests" />}
+      <p className="muted" style={{ marginTop: 0 }}>Airports, employers and insurers can ask you to confirm a certificate. They see the result only if you approve.</p>
       <Loading q={q} />
       {q.data && (q.data.length ? (
         <div className="card"><table>
@@ -408,7 +414,7 @@ export function VerificationRequests() {
                 <button className="btn danger" onClick={() => respond(r.id, "reject")}>Reject</button></div>)}</td></tr>
           ))}</tbody>
         </table></div>
-      ) : <Empty text="No verification requests." />)}
+      ) : <Empty text="No requests. When an organization asks to verify a certificate, it will appear here for you to approve or decline." />)}
     </>
   );
 }
@@ -426,7 +432,7 @@ export function Notifications() {
             <div className="muted" style={{ fontSize: 12 }}>{new Date(n.created_date).toLocaleString()}</div></div>
           {n.status === "unread" && <button className="btn ghost" onClick={() => read(n.id)}>Mark read</button>}
         </div>
-      )) : <Empty text="No notifications." />)}
+      )) : <Empty text="You're all caught up. You'll be told here when a hospital adds a record or asks for access." />)}
     </>
   );
 }
@@ -435,15 +441,15 @@ export function AccessLogs() {
   const q = useData("/citizens/access-logs");
   return (
     <>
-      <PageTitle title="Access Logs" />
-      <p className="muted">Every access to your medical data is logged for transparency.</p>
+      <PageTitle title="Access log" />
+      <p className="muted">Every time someone opens, adds to or shares your records, it shows here. If something looks wrong, revoke the hospital's access under Sharing.</p>
       <Loading q={q} />
-      {q.data && (q.data.length ? (
-        <div className="card"><table>
-          <thead><tr><th>Action</th><th>By role</th><th>IP</th><th>When</th></tr></thead>
-          <tbody>{q.data.map((l) => <tr key={l.id}><td>{l.action}</td><td>{l.actor_role}</td><td>{l.ip_address || "—"}</td><td>{new Date(l.created_date).toLocaleString()}</td></tr>)}</tbody>
-        </table></div>
-      ) : <Empty text="No access recorded yet." />)}
+      {q.data && (
+        <ActivityFeed
+          empty="Nobody has opened your records yet. When a hospital or verifier does, you'll see it here."
+          rows={q.data.map((l) => ({ action: l.action, actor: l.actor_name, role: l.actor_name === "You" ? null : l.actor_role, at: l.created_date }))}
+        />
+      )}
     </>
   );
 }
@@ -478,7 +484,7 @@ export function History() {
             </div>
           ))}
         </div>
-      ) : <Empty text="No history yet." />)}
+      ) : <Empty text="No history yet. Show your CareMyBit ID at your next hospital visit and your records will start building here." />)}
     </>
   );
 }
@@ -554,7 +560,7 @@ export function Family() {
                 <td><button className="btn danger" onClick={() => removeMember(m.id)}>Remove</button></td>
               </tr>
             ))}</tbody></table>
-        ) : <Empty text="No family members added." />)}
+        ) : <Empty text="No family members yet. Add a parent, child or partner above." />)}
       </div>
 
       <div className="card section-gap">
@@ -638,7 +644,7 @@ export function Documents() {
             </tr>
           ))}</tbody>
         </table></div>
-      ) : <Empty text="No documents uploaded yet." />)}
+      ) : <Empty text="No documents yet. Discharge summaries, scans and reports your hospitals upload will be here to download." />)}
     </>
   );
 }

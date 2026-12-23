@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
 import { api, getRefreshToken } from "./api";
+import { describeAction, roleLabel, when } from "./activity";
+import { FIRST_STEPS } from "./guides";
 
 export function Badge({ status }) {
   const map = {
@@ -20,38 +22,37 @@ const NAV = {
       ["/reports", "Reports"], ["/vaccinations", "Vaccinations"], ["/certificates", "Certificates"],
     ]],
     ["Privacy & sharing", [
-      ["/hospital-access", "Hospital access"], ["/consent", "Consent"], ["/requests", "Verification requests"],
-      ["/access-logs", "Access log"],
+      ["/sharing", "Sharing"], ["/access-logs", "Access log"],
     ]],
     ["Account", [
       ["/profile", "Profile"], ["/family", "Family"], ["/emergency", "Emergency profile"], ["/notifications", "Notifications"],
-      ["/security", "Security"],
+      ["/security", "Security"], ["/help", "Help"],
     ]],
   ],
   hospital_admin: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/patients", "Find a patient"], ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Hospital", [["/h/doctors", "Doctors"], ["/h/departments", "Departments"], ["/h/appointments", "Appointments"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
-    ["Account", [["/security", "Security"]]],
+    ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
   doctor: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/patients", "Find a patient"], ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Hospital", [["/h/departments", "Departments"], ["/h/appointments", "Appointments"], ["/h/activity", "Activity"]]],
-    ["Account", [["/security", "Security"]]],
+    ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
   verifier: [
     ["Verification", [["/v/verify", "Verify a certificate"], ["/v/requests", "Request access"], ["/v/history", "History"]]],
-    ["Account", [["/security", "Security"]]],
+    ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
   admin: [
     ["Overview", [["/a/dashboard", "Dashboard"], ["/a/audit", "Audit log"]]],
     ["Approvals", [["/a/hospitals", "Hospitals"], ["/a/doctors", "Doctors"], ["/a/verifiers", "Verifiers"]]],
     ["Platform", [["/a/users", "Users"], ["/a/permissions", "Permissions"]]],
-    ["Account", [["/security", "Security"]]],
+    ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
   government: [
     ["Oversight", [["/a/dashboard", "Dashboard"], ["/a/hospitals", "Hospitals"], ["/a/audit", "Audit log"]]],
-    ["Account", [["/security", "Security"]]],
+    ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
 };
 NAV.nurse = NAV.doctor;
@@ -204,6 +205,97 @@ export function Modal({ title, onClose, children }) {
           <button className="btn ghost" onClick={onClose}>✕</button></div>
         {children}
       </div>
+    </div>
+  );
+}
+
+
+// A readable activity feed: who did what, to whom, and when.
+// rows: [{ action, actor, role, patient, sub, at }]
+export function ActivityFeed({ rows, empty, hideAccount = false }) {
+  const [filter, setFilter] = useState(hideAccount ? "work" : "all");
+  // Fold runs of the same person doing the same thing to the same patient within 10 minutes.
+  const items = [];
+  for (const r of rows) {
+    const last = items[items.length - 1];
+    if (last && last.action === r.action && last.actor === r.actor && last.patient === r.patient
+        && Math.abs(new Date(last.at) - new Date(r.at)) < 10 * 60 * 1000) { last.times += 1; continue; }
+    items.push({ ...r, times: 1, d: describeAction(r.action) });
+  }
+  const match = (i, k) => k === "all" || (k === "work" ? i.d.tone !== "account" : i.d.tone === k);
+  const tabs = [...(hideAccount ? [["work", "Patient data"]] : []), ["all", "All"], ["view", "Viewed"], ["add", "Added"],
+    ["share", "Sharing"], ["warn", "Alerts"], ["account", "Sign-ins & account"]]
+    .filter(([k]) => k === "all" || k === "work" || items.some((i) => i.d.tone === k));
+  const shown = items.filter((i) => match(i, filter));
+  if (!rows.length) return <Empty text={empty} />;
+  return (
+    <div className="card feed">
+      {tabs.length > 2 && (
+        <div className="feed-tabs">
+          {tabs.map(([k, label]) => (
+            <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>
+              {label} <span>{items.filter((i) => match(i, k)).reduce((n, i) => n + i.times, 0)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {!shown.length && <div className="list-empty">Nothing here.</div>}
+      <ul className="feed-list">
+        {shown.map((r, i) => (
+          <li key={i} className={`t-${r.d.tone}`}>
+            <span className="feed-dot" />
+            <div className="feed-main">
+              <div>
+                {r.actor && <b>{r.actor}</b>}
+                {r.actor ? " · " : ""}{r.d.text}
+                {r.patient && <> · <span className="feed-patient">{r.patient}</span></>}
+                {r.times > 1 && <span className="feed-times">×{r.times}</span>}
+              </div>
+              <small>
+                {[r.role && roleLabel(r.role), r.d.api && "via API", r.sub].filter(Boolean).join(" · ")}
+              </small>
+            </div>
+            <time>{when(r.at)}</time>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// First-steps checklist on each dashboard. A step counts as done once it has
+// been opened; the whole card can be hidden. Kept per user in this browser.
+export function GettingStarted({ role, done: auto = {} }) {
+  const { session } = useAuth();
+  const steps = FIRST_STEPS[role] || [];
+  const key = `hp_steps_${session?.user_id}`;
+  const [state, setState] = useState(() => {
+    try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; }
+  });
+  const save = (next) => { setState(next); localStorage.setItem(key, JSON.stringify(next)); };
+  const isDone = (id) => state[id] || auto[id];
+  const done = steps.filter(([id]) => isDone(id)).length;
+  if (!steps.length || state.hidden || done === steps.length) return null;
+  return (
+    <div className="card steps">
+      <div className="card-head">
+        <div>
+          <h3>Get started</h3>
+          <p className="muted">{done} of {steps.length} done · <Link to="/help">All guides</Link></p>
+        </div>
+        <button className="linkbtn" onClick={() => save({ ...state, hidden: true })}>Hide</button>
+      </div>
+      <div className="steps-bar"><span style={{ width: `${(done / steps.length) * 100}%` }} /></div>
+      <ol className="steps-list">
+        {steps.map(([id, title, hint, to], i) => (
+          <li key={id} className={isDone(id) ? "done" : ""}>
+            <span className="step-n">{isDone(id) ? "✓" : i + 1}</span>
+            <Link to={to} onClick={() => save({ ...state, [id]: true })}>
+              <b>{title}</b><small>{hint}</small>
+            </Link>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

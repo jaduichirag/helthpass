@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal } from "../components";
+import { Badge, PageTitle, Empty, Modal, GettingStarted } from "../components";
 
 export function VerifierVerify() {
   const dash = useData("/verifications/dashboard");
@@ -32,6 +32,7 @@ export function VerifierVerify() {
   return (
     <>
       <PageTitle title="Verification" />
+      <GettingStarted role="verifier" />
       {dash.data && (
         <div className="grid">
           <div className="card"><div className="stat">{dash.data.total}</div><div className="stat-label">Total checks</div></div>
@@ -178,7 +179,7 @@ export function VerifierRequests() {
                   <td><button className="btn secondary" onClick={() => viewResult(r.id)}>View</button></td>
                 </tr>
               ))}</tbody></table>
-          ) : <Empty text="No requests sent yet." />
+          ) : <Empty text="No requests yet. Send one above; the person approves it on their phone." />
         )}
       </div>
 
@@ -226,7 +227,7 @@ export function VerifierHistory() {
             <thead><tr><th>Type</th><th>Result</th><th>Organization</th><th>IP</th><th>When</th></tr></thead>
             <tbody>{q.data.map((l) => <tr key={l.id}><td>{l.certificate_type || "—"}</td><td><Badge status={l.result} /></td><td>{l.organization || "—"}</td><td>{l.ip_address || "—"}</td><td>{new Date(l.verified_at).toLocaleString()}</td></tr>)}</tbody>
           </table></div>
-        ) : <Empty text="No verifications yet." />
+        ) : <Empty text="No checks yet. Verify a certificate to get started." />
       )}
     </>
   );

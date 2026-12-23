@@ -1,0 +1,96 @@
+// Plain-English labels for audit-log action codes (e.g. "patient.profile.viewed:full").
+// tone: "view" | "add" | "share" | "warn" | "account" — used for the dot colour.
+
+const EXACT = {
+  "auth.login": ["Signed in", "account"],
+  "auth.login_failed": ["Failed sign-in attempt", "warn"],
+  "auth.logout": ["Signed out", "account"],
+  "auth.logout_all": ["Signed out of all devices", "account"],
+  "auth.password_changed": ["Changed password", "account"],
+  "auth.password_change_failed": ["Entered a wrong current password", "warn"],
+  "citizen.registered": ["Created the account", "account"],
+  "patient.registered": ["Registered the patient", "add"],
+  "patient.search": ["Searched for a patient", "view"],
+  "patient.profile.viewed": ["Opened the profile", "view"],
+  "patient.profile.viewed:full": ["Opened the full medical history", "view"],
+  "patient.profile.viewed:own-records": ["Opened the profile (only records it wrote itself)", "view"],
+  "visit.recorded": ["Recorded a visit", "add"],
+  "record.disease.created": ["Added a diagnosis", "add"],
+  "record.prescription.created": ["Added a prescription", "add"],
+  "record.report.created": ["Added a lab report", "add"],
+  "record.surgery.created": ["Added a surgery", "add"],
+  "record.vaccination.created": ["Added a vaccination", "add"],
+  "certificate.generated": ["Issued a certificate", "add"],
+  "document.downloaded": ["Downloaded a document", "view"],
+  "health_card.downloaded": ["Downloaded the health card", "view"],
+  "consent.granted": ["Gave consent to an organization", "share"],
+  "consent.revoked": ["Withdrew consent", "share"],
+  "care_access.granted:otp": ["Got full access with the patient's OTP", "share"],
+  "care_access.approve": ["Approved a hospital's access request", "share"],
+  "care_access.reject": ["Declined a hospital's access request", "share"],
+  "care_access.revoke": ["Revoked a hospital's access", "share"],
+  "verify.patient": ["Checked the patient's identity", "view"],
+  "verify.patient.full_record": ["Viewed records shared by consent", "view"],
+  "verification_request.created": ["Asked for a verification", "share"],
+  "verification_request.viewed": ["Viewed a verification result", "view"],
+  "verification_request.approved": ["Verification approved", "share"],
+  "verification_request.rejected": ["Verification declined", "share"],
+  "family.added": ["Added a family member", "add"],
+  "api_key.created": ["Created an API key", "account"],
+  "api_key.revoked": ["Revoked an API key", "account"],
+};
+
+const PREFIX = [
+  ["care_access.requested:break_glass", "Used emergency access (break-glass)", "warn"],
+  ["care_access.requested:otp", "Asked for access (OTP at the desk)", "share"],
+  ["care_access.requested:app", "Asked for access (approval in the app)", "share"],
+  ["document.uploaded:", "Uploaded a document", "add"],
+  ["family.access.", "Changed what a family member can see", "share"],
+  ["family.viewed.", "Viewed a family member's records", "view"],
+  ["hospital.", "Hospital", "account"],
+  ["doctor.", "Doctor", "account"],
+  ["admin.user_suspended", "Suspended a user", "warn"],
+  ["permission.", "Changed a feature permission", "account"],
+];
+
+const FHIR = {
+  "patient.search": "searched for a patient", "patient.read": "read the patient profile",
+  "patient.created": "registered the patient", "patient.matched": "matched an existing patient",
+  "patient.everything": "read the full history", "binary.read": "downloaded a document",
+};
+
+export function describeAction(code) {
+  if (!code) return { text: "Activity", tone: "view" };
+  if (code.startsWith("fhir.")) {
+    const inner = code.slice(5).replace(/\s*\[key.*$/, "");
+    const known = FHIR[inner] || EXACT[inner]?.[0]?.toLowerCase();
+    const m = inner.match(/^(\w+)\.(created|read|search)/);
+    const text = known || (m ? `${m[2] === "created" ? "added" : m[2] === "read" ? "read" : "searched"} ${m[1]} records` : inner);
+    return { text: `Hospital software ${text}`, tone: /created|added|registered/.test(text) ? "add" : "view", api: true };
+  }
+  if (EXACT[code]) return { text: EXACT[code][0], tone: EXACT[code][1] };
+  for (const [p, text, tone] of PREFIX) {
+    if (code.startsWith(p)) {
+      if (p === "hospital." || p === "doctor.") {
+        const verb = code.slice(p.length);
+        const past = { approve: "approved", reject: "rejected", suspend: "suspended", blacklist: "blacklisted" }[verb] || verb;
+        return { text: `${text} ${past}`, tone: verb === "approve" ? "add" : "warn" };
+      }
+      if (p === "document.uploaded:") return { text: `Uploaded a document (${code.slice(p.length)})`, tone };
+      return { text, tone };
+    }
+  }
+  return { text: code.replace(/[._:]/g, " "), tone: "view" };
+}
+
+const ROLE = {
+  hospital_admin: "Hospital", doctor: "Doctor", nurse: "Nurse", citizen: "Patient",
+  verifier: "Verifier", admin: "Admin", government: "Government",
+};
+export const roleLabel = (r) => ROLE[r] || r || "";
+
+export function when(v) {
+  if (!v) return "—";
+  const d = new Date(String(v).endsWith("Z") ? v : `${v}Z`);
+  return d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+}

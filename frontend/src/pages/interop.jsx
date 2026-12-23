@@ -15,7 +15,7 @@ function Loading({ q }) {
 }
 
 // ------------------------------------------------------------------ citizen -- //
-export function HospitalAccess() {
+export function HospitalAccess({ embedded }) {
   const q = useData("/care-access/mine");
   const [err, setErr] = useState("");
   const act = async (id, action) => {
@@ -28,7 +28,7 @@ export function HospitalAccess() {
   const past = all.filter((g) => !["pending", "active"].includes(g.status));
   return (
     <>
-      <PageTitle title="Hospital access" />
+      {!embedded && <PageTitle title="Hospital access" />}
       <div className="card info-card">
         <b>How it works.</b> Every hospital can see your name, CareMyBit ID, blood group and the records it
         wrote itself. To see what <i>other</i> hospitals recorded, it needs your permission: read out the OTP sent
@@ -238,7 +238,7 @@ export function ApiKeys() {
               <td>{k.active && <button className="btn danger" onClick={() => revoke(k.id)}>Revoke</button>}</td></tr>
           ))}</tbody>
         </table></div>
-      ) : <Empty text="No API keys yet." />)}
+      ) : <Empty text="No API keys yet. Create one to let your hospital software send and read records. See Developer docs." />)}
       {created && (
         <Modal title="Copy your new key now" onClose={() => setCreated(null)}>
           <p>This is the only time the key is shown. Store it in your system's secret settings, never in code.</p>

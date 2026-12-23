@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from .. import schemas, services
 from ..database import get_db
-from ..deps import CurrentUser, get_current_citizen, get_current_user, write_audit
+from ..deps import actor_names, CurrentUser, get_current_citizen, get_current_user, write_audit
 from ..models import (
     Address,
     Allergy,
@@ -220,13 +220,20 @@ def mark_read(notification_id: str, current: CurrentUser = Depends(get_current_u
 @router.get("/access-logs", response_model=list[schemas.AuditLogSchema])
 def access_logs(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
     """Who accessed this citizen's data (transparency, SRS 33)."""
-    return (
+    logs = (
         db.query(AuditLog)
         .filter(AuditLog.target_citizen_id == citizen.id)
         .order_by(AuditLog.created_date.desc())
         .limit(200)
         .all()
     )
+    names = actor_names(db, logs)
+    out = []
+    for l in logs:
+        row = schemas.AuditLogSchema.model_validate(l)
+        row.actor_name = "You" if l.user_id == citizen.user_id else names.get(l.user_id)
+        out.append(row)
+    return out
 
 
 def _hosp_name(db, hid):

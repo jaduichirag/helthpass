@@ -6,7 +6,7 @@ lab reports, vaccinations and certificates for patients.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, or_
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from .. import care_access, ratelimit, schemas, services
 from ..database import get_db
-from ..deps import require_active_staff, CurrentUser, get_current_hospital, get_current_user, require_roles, write_audit
+from ..deps import actor_names, require_active_staff, CurrentUser, get_current_hospital, get_current_user, require_roles, write_audit
 from ..models import (
     Allergy,
     Appointment,
@@ -68,14 +68,55 @@ def dashboard(
 ):
     today = datetime.now(timezone.utc).date()
     appts = db.query(Appointment).filter(Appointment.hospital_id == hospital.id).all()
+    doctor = db.query(Doctor).filter(Doctor.user_id == current.id).first() if current.role != "hospital_admin" else None
+
+    def _name(cid):
+        c = db.get(Citizen, cid) if cid else None
+        return (f"{c.first_name} {c.last_name or ''}".strip(), c.healthpass_id, c.id) if c else (None, None, None)
+
+    # Today's appointments: a doctor sees their own, the admin sees the hospital's.
+    todays = sorted((a for a in appts if a.scheduled_at and a.scheduled_at.date() == today
+                     and (doctor is None or a.doctor_id == doctor.id)), key=lambda a: a.scheduled_at)
+    today_list = []
+    for a in todays[:10]:
+        n, hp, cid = _name(a.citizen_id)
+        today_list.append({"time": a.scheduled_at, "patient_name": n, "healthpass_id": hp, "citizen_id": cid,
+                           "department": a.department, "status": a.status})
+
+    # Patients this person worked with most recently (from their own audit trail).
+    recent, seen = [], set()
+    rows = (db.query(AuditLog)
+            .filter(AuditLog.user_id == current.id, AuditLog.target_citizen_id.isnot(None))
+            .order_by(AuditLog.created_date.desc()).limit(80).all())
+    for r in rows:
+        if r.target_citizen_id in seen:
+            continue
+        seen.add(r.target_citizen_id)
+        n, hp, cid = _name(r.target_citizen_id)
+        if n:
+            recent.append({"citizen_id": cid, "name": n, "healthpass_id": hp, "last_seen": r.created_date})
+        if len(recent) == 6:
+            break
+    since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=30)
+    my_records = (db.query(AuditLog)
+                  .filter(AuditLog.user_id == current.id, AuditLog.created_date >= since,
+                          or_(AuditLog.action.like("record.%"), AuditLog.action == "visit.recorded",
+                              AuditLog.action.like("document.uploaded%"), AuditLog.action == "certificate.generated"))
+                  .count())
     return {
+        "role": current.role,
+        "me": ({"name": f"Dr. {doctor.first_name} {doctor.last_name or ''}".strip(), "status": doctor.status,
+                "specialization": doctor.specialization, "code": doctor.doctor_code} if doctor else None),
         "hospital": {"id": hospital.id, "name": hospital.hospital_name, "code": hospital.hospital_code, "status": hospital.status},
         "active_doctors": db.query(Doctor).filter(Doctor.hospital_id == hospital.id, Doctor.status == "approved").count(),
         "pending_doctors": db.query(Doctor).filter(Doctor.hospital_id == hospital.id, Doctor.status == "pending").count(),
         "departments": db.query(Department).filter(Department.hospital_id == hospital.id).count(),
-        "todays_appointments": sum(1 for a in appts if a.scheduled_at and a.scheduled_at.date() == today),
+        "todays_appointments": len(todays),
         "surgeries": db.query(Surgery).filter(Surgery.hospital_id == hospital.id).count(),
         "certificates_issued": db.query(Certificate).filter(Certificate.hospital_id == hospital.id).count(),
+        "records_added_30d": my_records,
+        "today": today_list,
+        "recent_patients": recent,
     }
 
 
@@ -259,13 +300,15 @@ def hospital_activity(
         if d.user_id:
             staff_ids.add(d.user_id)
     staff_ids.discard(None)
+    # Work done, not sign-ins: those are on each person's Security page.
     logs = (
         db.query(AuditLog)
-        .filter(AuditLog.user_id.in_(staff_ids))
+        .filter(AuditLog.user_id.in_(staff_ids), ~AuditLog.action.like("auth.%"))
         .order_by(AuditLog.created_date.desc())
         .limit(200)
         .all()
     )
+    names = actor_names(db, logs)
     out = []
     for l in logs:
         name = hp = None
@@ -274,7 +317,7 @@ def hospital_activity(
             if c:
                 name = f"{c.first_name} {c.last_name or ''}".strip()
                 hp = c.healthpass_id
-        out.append(schemas.ActivityEntry(action=l.action, patient_name=name,
+        out.append(schemas.ActivityEntry(action=l.action, actor_name=names.get(l.user_id), patient_name=name,
                    patient_healthpass_id=hp, actor_role=l.actor_role, date=l.created_date))
     return out
 
