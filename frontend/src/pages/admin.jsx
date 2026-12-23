@@ -1,17 +1,20 @@
 import { useState } from "react";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty } from "../components";
+import { Badge, PageTitle, Empty, ActivityFeed, GettingStarted } from "../components";
 
 function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
 
 export function AdminDashboard() {
+  const { session } = useAuth();
   const q = useData("/admin/dashboard");
   if (q.loading || q.error) return <><PageTitle title="Regulatory Dashboard" /><Loading q={q} /></>;
   const d = q.data;
   return (
     <>
-      <PageTitle title="Regulatory Dashboard" />
+      <PageTitle title={session?.role === "admin" ? "Admin dashboard" : "Regulatory dashboard"} />
+      <GettingStarted role={session?.role} />
       <div className="grid">
         <div className="card"><div className="stat">{d.citizens}</div><div className="stat-label">Citizens</div></div>
         <div className="card"><div className="stat">{d.hospitals.approved}</div><div className="stat-label">Approved hospitals</div></div>
@@ -27,33 +30,42 @@ export function AdminDashboard() {
 }
 
 function ApprovalTable({ q, endpoint, columns, actions }) {
-  const act = async (id, action) => { await api.post(`${endpoint}/${id}/action`, { action }); q.reload(); };
+  const { session } = useAuth();
+  const readOnly = session?.role !== "admin";
+  const [err, setErr] = useState("");
+  const act = async (id, action) => {
+    setErr("");
+    try { await api.post(`${endpoint}/${id}/action`, { action }); q.reload(); } catch (e) { setErr(e.message); }
+  };
   return (
     <>
+      {readOnly && <div className="alert-strip soft"><div>You have <b>read-only</b> access. Approvals are made by the platform admin.</div></div>}
+      {err && <div className="error">{err}</div>}
       <Loading q={q} />
       {q.data && (q.data.length ? (
         <div className="card"><table>
-          <thead><tr>{columns.map((c) => <th key={c[0]}>{c[1]}</th>)}<th>Actions</th></tr></thead>
+          <thead><tr>{columns.map((c) => <th key={c[0]}>{c[1]}</th>)}{!readOnly && <th>Actions</th>}</tr></thead>
           <tbody>{q.data.map((row) => (
             <tr key={row.id}>
               {columns.map(([k]) => <td key={k}>{k === "status" ? <Badge status={row[k]} /> : (row[k] ?? "—")}</td>)}
-              <td><div className="row" style={{ flexWrap: "nowrap" }}>
-                {actions.map((a) => (
-                  <button key={a} className={`btn ${a === "approve" ? "green" : a === "reject" || a === "suspend" ? "danger" : "ghost"}`}
-                    style={{ padding: "5px 10px", fontSize: 12 }} onClick={() => act(row.id, a)}>{a}</button>
+              {!readOnly && <td><div className="row tight" style={{ flexWrap: "nowrap" }}>
+                {actions.filter((a) => !(a === "approve" && row.status === "approved")
+                  && !(a === "suspend" && row.status === "suspended") && !(a === "reject" && row.status === "rejected")).map((a) => (
+                  <button key={a} className={`btn ${a === "approve" ? "green" : "ghost"}`}
+                    style={{ padding: "5px 12px", fontSize: 12.5, textTransform: "capitalize" }} onClick={() => act(row.id, a)}>{a}</button>
                 ))}
-              </div></td>
+              </div></td>}
             </tr>
           ))}</tbody>
         </table></div>
-      ) : <Empty />)}
+      ) : <Empty text="Nothing waiting for review." />)}
     </>
   );
 }
 
 export function AdminHospitals() {
   const q = useData("/admin/hospitals");
-  return (<><PageTitle title="Hospital Approvals" />
+  return (<><PageTitle title="Hospitals" />
     <ApprovalTable q={q} endpoint="/admin/hospitals"
       columns={[["hospital_name","Hospital"],["registration_number","Reg."],["city","City"],["status","Status"]]}
       actions={["approve","reject","suspend"]} /></>);
@@ -61,7 +73,7 @@ export function AdminHospitals() {
 
 export function AdminDoctors() {
   const q = useData("/admin/doctors");
-  return (<><PageTitle title="Doctor Approvals" />
+  return (<><PageTitle title="Doctors" />
     <ApprovalTable q={q} endpoint="/admin/doctors"
       columns={[["first_name","First"],["last_name","Last"],["specialization","Specialization"],["registration_number","Reg."],["status","Status"]]}
       actions={["approve","reject","suspend"]} /></>);
@@ -69,7 +81,7 @@ export function AdminDoctors() {
 
 export function AdminVerifiers() {
   const q = useData("/admin/verifiers");
-  return (<><PageTitle title="Verifier Approvals" />
+  return (<><PageTitle title="Verifiers" />
     <ApprovalTable q={q} endpoint="/admin/verifiers"
       columns={[["name","Organization"],["org_type","Type"],["email","Email"],["status","Status"]]}
       actions={["approve","reject","suspend"]} /></>);
@@ -151,14 +163,16 @@ export function AdminAudit() {
   const q = useData("/admin/audit");
   return (
     <>
-      <PageTitle title="Audit Logs" />
+      <PageTitle title="Audit log" />
+      <p className="muted">The latest 300 actions across the platform: who did what, to which patient, and from where.</p>
       <Loading q={q} />
-      {q.data && (q.data.length ? (
-        <div className="card"><table>
-          <thead><tr><th>Action</th><th>Role</th><th>IP</th><th>When</th></tr></thead>
-          <tbody>{q.data.map((l) => <tr key={l.id}><td>{l.action}</td><td>{l.actor_role || "—"}</td><td>{l.ip_address || "—"}</td><td>{new Date(l.created_date).toLocaleString()}</td></tr>)}</tbody>
-        </table></div>
-      ) : <Empty text="No audit entries." />)}
+      {q.data && (
+        <ActivityFeed
+          hideAccount
+          empty="No audit entries yet."
+          rows={q.data.map((l) => ({ action: l.action, actor: l.actor_name, role: l.actor_role, patient: l.target_name, sub: l.ip_address, at: l.created_date }))}
+        />
+      )}
     </>
   );
 }

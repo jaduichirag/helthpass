@@ -85,14 +85,20 @@ def require_active_staff(
     """Router guard: hospital staff may touch patient data only once their hospital
     is approved (and, for doctors, once the doctor is verified and active).
     Requests without a staff token pass through to the endpoint's own checks;
-    the dashboard and account pages stay open so staff can see their status."""
-    if request.url.path.rstrip("/").endswith("/hospitals/dashboard"):
+    the dashboard stays open so staff can see their status, and a hospital admin
+    can set up departments and doctors (no patient data) while under review."""
+    path = request.url.path.rstrip("/")
+    if path.endswith("/hospitals/dashboard"):
         return
+    setup = path.endswith("/hospitals/departments") or path.endswith("/hospitals/doctors") \
+        or "/hospitals/doctors/" in path and path.endswith("/deactivate")
     payload = decode_token(token) if token else None
     if not payload or payload.get("type") != "access" or payload.get("role") not in HOSPITAL_ROLES:
         return
     role, user_id = payload["role"], payload.get("sub")
     hospital, doctor = staff_hospital(db, user_id)
+    if setup and role == "hospital_admin" and hospital and hospital.status == "pending":
+        return
     if not hospital or hospital.status != "approved":
         raise HTTPException(status.HTTP_403_FORBIDDEN,
                             "Your hospital is not approved yet, so patient records are locked.")
@@ -173,3 +179,34 @@ def write_audit(
     )
     db.add(log)
     db.commit()
+
+
+def actor_names(db: Session, logs) -> dict[str, str]:
+    """Readable names for the people behind audit entries: a hospital, a doctor
+    (with their hospital), a verifying organization, a citizen or an admin."""
+    names: dict[str, str] = {}
+    for uid in {l.user_id for l in logs if l.user_id}:
+        user = db.get(User, uid)
+        if not user:
+            continue
+        name = None
+        if user.user_type == "hospital_admin":
+            h = db.query(Hospital).filter(Hospital.admin_user_id == uid).first()
+            name = h.hospital_name if h else None
+        elif user.user_type in ("doctor", "nurse"):
+            d = db.query(Doctor).filter(Doctor.user_id == uid).first()
+            if d:
+                h = db.get(Hospital, d.hospital_id) if d.hospital_id else None
+                name = f"Dr. {d.first_name} {d.last_name or ''}".strip() + (f", {h.hospital_name}" if h else "")
+        elif user.user_type == "verifier":
+            o = db.query(Organization).filter(Organization.admin_user_id == uid).first()
+            name = o.name if o else None
+        elif user.user_type == "citizen":
+            c = db.query(Citizen).filter(Citizen.user_id == uid).first()
+            name = f"{c.first_name} {c.last_name or ''}".strip() if c else None
+        elif user.user_type == "admin":
+            name = "Platform admin"
+        elif user.user_type == "government":
+            name = "Government (read-only)"
+        names[uid] = name or user.email or "Unknown user"
+    return names

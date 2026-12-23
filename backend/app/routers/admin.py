@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from .. import ratelimit, schemas, services
 from ..database import get_db
-from ..deps import CurrentUser, require_roles, write_audit
+from ..deps import CurrentUser, actor_names, require_roles, write_audit
 from ..features import FEATURE_CATALOG, FEATURE_KEYS
 from ..models import (
     AuditLog,
@@ -211,7 +211,20 @@ def activate_user(user_id: str, current: CurrentUser = Depends(require_roles("ad
 # --------------------------- Audit & analytics --------------------------- #
 @router.get("/admin/audit", response_model=list[schemas.AuditLogSchema])
 def audit_logs(current: CurrentUser = Depends(AdminOnly), db: Session = Depends(get_db)):
-    return db.query(AuditLog).order_by(AuditLog.created_date.desc()).limit(300).all()
+    logs = db.query(AuditLog).order_by(AuditLog.created_date.desc()).limit(300).all()
+    names = actor_names(db, logs)
+    patients = {}
+    for cid in {l.target_citizen_id for l in logs if l.target_citizen_id}:
+        c = db.get(Citizen, cid)
+        if c:
+            patients[cid] = f"{c.first_name} {c.last_name or ''}".strip()
+    out = []
+    for l in logs:
+        row = schemas.AuditLogSchema.model_validate(l)
+        row.actor_name = names.get(l.user_id)
+        row.target_name = patients.get(l.target_citizen_id)
+        out.append(row)
+    return out
 
 
 # --------------------------- Feature permissions (role toggles) --------------------------- #

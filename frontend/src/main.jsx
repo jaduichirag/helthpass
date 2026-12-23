@@ -8,6 +8,8 @@ import { Protected } from "./components";
 import { Login, Register, HospitalRegister, PublicVerify } from "./pages/auth";
 import { Landing } from "./pages/landing";
 import { Security } from "./pages/security";
+import { Sharing } from "./pages/sharing";
+import { Help } from "./pages/help";
 import { Developers } from "./pages/developers";
 import { HospitalAccess, ApiKeys, HospitalGrants } from "./pages/interop";
 import {
@@ -52,11 +54,12 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/vaccinations" element={<Protected roles={C}><Vaccinations /></Protected>} />
           <Route path="/certificates" element={<Protected roles={C}><Certificates /></Protected>} />
           <Route path="/emergency" element={<Protected roles={C}><Emergency /></Protected>} />
-          <Route path="/consent" element={<Protected roles={C}><Consent /></Protected>} />
-          <Route path="/requests" element={<Protected roles={C}><VerificationRequests /></Protected>} />
+          <Route path="/sharing" element={<Protected roles={C}><Sharing /></Protected>} />
+          <Route path="/consent" element={<Navigate to="/sharing?tab=organizations" replace />} />
+          <Route path="/requests" element={<Navigate to="/sharing?tab=requests" replace />} />
           <Route path="/notifications" element={<Protected roles={C}><Notifications /></Protected>} />
           <Route path="/access-logs" element={<Protected roles={C}><AccessLogs /></Protected>} />
-          <Route path="/hospital-access" element={<Protected roles={C}><HospitalAccess /></Protected>} />
+          <Route path="/hospital-access" element={<Navigate to="/sharing" replace />} />
 
           {/* Hospital */}
           <Route path="/h/dashboard" element={<Protected roles={H}><HospitalDashboard /></Protected>} />
@@ -85,6 +88,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/a/audit" element={<Protected roles={A}><AdminAudit /></Protected>} />
 
           <Route path="/security" element={<Protected><Security /></Protected>} />
+          <Route path="/help" element={<Protected><Help /></Protected>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

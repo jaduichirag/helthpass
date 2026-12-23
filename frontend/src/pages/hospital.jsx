@@ -1,36 +1,125 @@
 import { useState } from "react";
 import { useNavigate, useParams, Link } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal } from "../components";
+import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted } from "../components";
 import { AccessPanel, SourceTag } from "./interop";
 
 function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
 
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+function timeOf(v) {
+  const d = new Date(String(v).endsWith("Z") ? v : `${v}Z`);
+  return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
 export function HospitalDashboard() {
   const q = useData("/hospitals/dashboard");
-  if (q.loading || q.error) return <><PageTitle title="Hospital Dashboard" /><Loading q={q} /></>;
+  if (q.loading || q.error) return <><PageTitle title="Dashboard" /><Loading q={q} /></>;
   const d = q.data;
+  const isDoctor = !!d.me;
+  const hospitalPending = d.hospital.status !== "approved";
+  const doctorPending = isDoctor && d.me.status !== "approved";
+  const locked = hospitalPending || doctorPending;
   return (
     <>
-      <PageTitle title={d.hospital.name}>
-        <Badge status={d.hospital.status} />
-      </PageTitle>
-      <div className="grid">
-        <div className="card"><div className="stat">{d.active_doctors}</div><div className="stat-label">Active doctors</div></div>
-        <div className="card"><div className="stat">{d.pending_doctors}</div><div className="stat-label">Pending doctors</div></div>
-        <div className="card"><div className="stat">{d.departments}</div><div className="stat-label">Departments</div></div>
-        <div className="card"><div className="stat">{d.todays_appointments}</div><div className="stat-label">Today's appointments</div></div>
-        <div className="card"><div className="stat">{d.surgeries}</div><div className="stat-label">Surgeries</div></div>
-        <div className="card"><div className="stat">{d.certificates_issued}</div><div className="stat-label">Certificates issued</div></div>
-      </div>
-      <div className="card section-gap">
-        <h3>Quick actions</h3>
-        <div className="row tight">
-          <Link className="btn" to="/h/patients">Find a patient</Link>
-          <Link className="btn secondary" to="/h/register-patient">Register new patient</Link>
+      <div className="dash-head">
+        <div>
+          <h1>{isDoctor ? `${greeting()}, ${d.me.name}` : d.hospital.name}</h1>
+          <p className="muted">
+            {isDoctor ? `${d.me.specialization || "Doctor"} · ${d.hospital.name}` : `Hospital code ${d.hospital.code || "—"}`}
+          </p>
         </div>
-        <p className="muted" style={{ fontSize: 13 }}>Hospital code: {d.hospital.code || "—"}</p>
+        <Badge status={isDoctor ? d.me.status : d.hospital.status} />
+      </div>
+
+      {hospitalPending && (
+        <div className="alert-strip">
+          <div><b>Your hospital is {d.hospital.status === "pending" ? "under review" : d.hospital.status}.</b>{" "}
+            {d.hospital.status === "pending"
+              ? "The CareMyBit team checks every hospital before it can open patient records. This usually takes 1–2 working days. Meanwhile you can add your departments and doctors."
+              : "Patient records are locked. Contact the CareMyBit team to resolve this."}</div>
+        </div>
+      )}
+      {!hospitalPending && doctorPending && (
+        <div className="alert-strip">
+          <div><b>Your doctor account is {d.me.status === "pending" ? "awaiting verification" : d.me.status}.</b>{" "}
+            Patient records unlock once the platform verifies your medical registration. Ask your hospital admin if this takes long.</div>
+        </div>
+      )}
+
+      <GettingStarted role={d.role} done={{
+        departments: d.departments > 0,
+        doctors: d.active_doctors + d.pending_doctors > 0,
+        patient: d.recent_patients.length > 0,
+        records: isDoctor && d.records_added_30d > 0,
+      }} />
+
+      <div className="tiles tiles-4">
+        {isDoctor ? (
+          <>
+            <Link to="/h/appointments" className="tile"><b>{d.todays_appointments}</b><span>My appointments today</span></Link>
+            <div className="tile"><b>{d.records_added_30d}</b><span>Records I added · 30 days</span></div>
+            <div className="tile"><b>{d.recent_patients.length}</b><span>Recent patients</span></div>
+            <Link to="/h/access" className="tile"><b>→</b><span>Patient access</span></Link>
+          </>
+        ) : (
+          <>
+            <Link to="/h/appointments" className="tile"><b>{d.todays_appointments}</b><span>Appointments today</span></Link>
+            <Link to="/h/doctors" className="tile"><b>{d.active_doctors}</b><span>Active doctors{d.pending_doctors ? ` · ${d.pending_doctors} pending` : ""}</span></Link>
+            <Link to="/h/departments" className="tile"><b>{d.departments}</b><span>Departments</span></Link>
+            <div className="tile"><b>{d.certificates_issued}</b><span>Certificates issued</span></div>
+          </>
+        )}
+      </div>
+
+      <div className="dash-cols section-gap">
+        <div className="card">
+          <div className="card-head"><h3>{isDoctor ? "My appointments today" : "Appointments today"}</h3><Link to="/h/appointments">All</Link></div>
+          {d.today.length ? (
+            <ul className="appt-list">
+              {d.today.map((a, i) => (
+                <li key={i}>
+                  <time>{timeOf(a.time)}</time>
+                  <div>
+                    {a.citizen_id && !locked ? <Link to={`/h/patients/${a.citizen_id}`}><b>{a.patient_name}</b></Link> : <b>{a.patient_name || "Patient"}</b>}
+                    <small>{[a.department, a.healthpass_id].filter(Boolean).join(" · ")}</small>
+                  </div>
+                  <Badge status={a.status} />
+                </li>
+              ))}
+            </ul>
+          ) : <div className="list-empty">No appointments today.</div>}
+        </div>
+        <div className="side-stack">
+          <div className="card">
+            <h3>Quick actions</h3>
+            <div className="quick-links">
+              <Link to="/h/patients">Find a patient</Link>
+              <Link to="/h/register-patient">Register a patient</Link>
+              <Link to="/h/access">Patient access</Link>
+              <Link to="/help">How-to guides</Link>
+            </div>
+          </div>
+          <div className="card">
+            <h3>Recently opened</h3>
+            {d.recent_patients.length ? (
+              <ul className="mini-list">
+                {d.recent_patients.map((p) => (
+                  <li key={p.citizen_id}>
+                    {locked ? <b>{p.name}</b> : <Link to={`/h/patients/${p.citizen_id}`}><b>{p.name}</b></Link>}
+                    <small>{p.healthpass_id}</small>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Patients you open will be listed here for quick access.</p>}
+          </div>
+        </div>
       </div>
     </>
   );
@@ -50,8 +139,8 @@ export function PatientSearch() {
       <PageTitle title="Patient Search" />
       <div className="card">
         <form onSubmit={search} className="row" style={{ alignItems: "flex-end" }}>
-          <div style={{ flex: 3 }}><label>CareMyBit ID / Name / Mobile / Aadhaar last 4</label>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ravi or HP-IND-GJ-..." /></div>
+          <div style={{ flex: 3 }}><label>CareMyBit ID, mobile number, full Aadhaar, or name (3+ letters)</label>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="HP-IND-GJ-…, 98765 43210 or Ravi" minLength={3} /></div>
           <button className="btn">Search</button>
         </form>
       </div>
@@ -64,7 +153,13 @@ export function PatientSearch() {
               <td><Link className="btn secondary" to={`/h/patients/${p.citizen_id}`}>Open</Link></td></tr>
           ))}</tbody>
         </table></div>
-      ) : <Empty text="No matching patients." />)}
+      ) : <Empty text="No patient found. Check the ID or number, or register them as a new patient." />)}
+      {!results && (
+        <p className="muted" style={{ fontSize: 13.5 }}>
+          Ask the patient for their CareMyBit ID (on their health card) or mobile number. Without their consent you will see
+          their identity and your own hospital's records; you can then request access to their full history.
+        </p>
+      )}
     </>
   );
 }
@@ -449,7 +544,7 @@ export function Doctors() {
           <thead><tr><th>Name</th><th>Code</th><th>Specialization</th><th>Reg.</th><th>Status</th></tr></thead>
           <tbody>{q.data.map((d) => <tr key={d.id}><td>Dr. {d.first_name} {d.last_name}</td><td>{d.doctor_code}</td><td>{d.specialization}</td><td>{d.registration_number}</td><td><Badge status={d.status} /></td></tr>)}</tbody>
         </table></div>
-      ) : <Empty text="No doctors yet." />)}
+      ) : <Empty text="No doctors yet. Add your first doctor above; they get a one-time password to log in." />)}
     </>
   );
 }
@@ -475,29 +570,27 @@ export function Departments() {
           <thead><tr><th>Name</th><th>Head</th><th>Location</th><th>Status</th></tr></thead>
           <tbody>{q.data.map((d) => <tr key={d.id}><td>{d.department_name}</td><td>{d.head_doctor || "—"}</td><td>{d.location || "—"}</td><td><Badge status={d.status} /></td></tr>)}</tbody>
         </table></div>
-      ) : <Empty text="No departments." />)}
+      ) : <Empty text="No departments yet. Add the departments patients visit, like OPD or Cardiology." />)}
     </>
   );
 }
 
 export function HospitalActivity() {
+  const { session } = useAuth();
   const q = useData("/hospitals/activity");
   return (
     <>
-      <PageTitle title="Hospital &amp; Doctor Activity">
-        <button className="btn secondary" onClick={() => api.download("/hospitals/doctors/me/card", "DoctorCard.pdf").catch((e) => alert(e.message))}>⬇ My Doctor ID Card</button>
+      <PageTitle title="Activity">
+        {session?.role === "doctor" && <button className="btn secondary" onClick={() => api.download("/hospitals/doctors/me/card", "DoctorCard.pdf").catch((e) => alert(e.message))}>⬇ My doctor ID card</button>}
       </PageTitle>
-      <p className="muted">Combined work history — everything this hospital's staff has recorded, with timestamps.</p>
+      <p className="muted">What your hospital's staff and connected software have done with patient records. Sign-ins are on each person's Security page.</p>
       <Loading q={q} />
-      {q.data && (q.data.length ? (
-        <div className="card"><table>
-          <thead><tr><th>When</th><th>Action</th><th>Patient</th><th>CareMyBit ID</th><th>By</th></tr></thead>
-          <tbody>{q.data.map((a, i) => (
-            <tr key={i}><td>{new Date(a.date).toLocaleString()}</td><td>{a.action}</td>
-              <td>{a.patient_name || "—"}</td><td>{a.patient_healthpass_id || "—"}</td><td>{a.actor_role}</td></tr>
-          ))}</tbody>
-        </table></div>
-      ) : <Empty text="No activity yet." />)}
+      {q.data && (
+        <ActivityFeed
+          empty="No activity yet. Searches, record views and new records will appear here."
+          rows={q.data.map((a) => ({ action: a.action, actor: a.actor_name, patient: a.patient_name, sub: a.patient_healthpass_id, at: a.date }))}
+        />
+      )}
     </>
   );
 }
