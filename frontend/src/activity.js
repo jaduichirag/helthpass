@@ -46,6 +46,8 @@ const EXACT = {
   "referral.seen": ["Saw a referral", "view"],
   "referral.closed": ["Closed a referral", "view"],
   "visit.printed": ["Printed a visit note", "view"],
+  "display.link_created": ["Made a new waiting-room screen link", "account"],
+  "display.link_disabled": ["Turned off the waiting-room screen", "account"],
   "appointment.booked": ["Booked an appointment", "add"],
   "appointment.walk_in": ["Checked in a walk-in patient", "add"],
   "appointment.check_in": ["Checked the patient in", "add"],

@@ -550,3 +550,45 @@ label.check input { width: auto; margin: 0; }
 .modal:has(.format-editor) { max-width: 760px; }
 td.row > * { flex: 0 0 auto; min-width: 0; }
 .format-card .row > * { flex: 0 0 auto; min-width: 0; }
+
+/* ---------- Waiting-room token screen (TV) ---------- */
+.tv { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 1.6vh; padding: 2.6vh 2.4vw;
+  background: radial-gradient(1200px 700px at 20% 0%, #173f74 0%, #0d2547 55%, #081a33 100%); color: #fff;
+  font-family: Inter, system-ui, sans-serif; overflow: hidden; cursor: none; user-select: none; }
+.tv.tv-cursor { cursor: pointer; }
+.tv-msg { align-items: center; justify-content: center; text-align: center; cursor: default; }
+.tv-msg h1 { font-size: 4vh; margin: 2vh 0 1vh; } .tv-msg p { font-size: 2.4vh; color: #9fb3cc; }
+.tv-head { display: flex; justify-content: space-between; align-items: center; }
+.tv-brand { display: flex; align-items: center; gap: 1vw; }
+.tv-brand b { display: block; font-size: clamp(20px, 3.4vh, 44px); letter-spacing: -.01em; }
+.tv-brand span { color: #9fb3cc; font-size: clamp(13px, 2vh, 24px); }
+.tv-clock { text-align: right; } .tv-clock b { display: block; font-size: clamp(22px, 4.2vh, 56px); font-variant-numeric: tabular-nums; }
+.tv-clock span { color: #9fb3cc; font-size: clamp(13px, 2vh, 24px); }
+.tv-call { display: flex; align-items: center; gap: 3vw; padding: 2.2vh 2.4vw; border-radius: 2.4vh;
+  background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); min-height: 14vh; transition: background .4s; }
+.tv-call.on { background: linear-gradient(135deg, #14b8a6, #2f6fd6); border-color: transparent; animation: tvpulse 1.6s ease-in-out 3; }
+@keyframes tvpulse { 50% { transform: scale(1.015); box-shadow: 0 0 6vh rgba(20,184,166,.55); } }
+.tv-call-label { font-size: clamp(16px, 2.8vh, 36px); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #cfe0f5; }
+.tv-call.on .tv-call-label { color: #fff; }
+.tv-call-token { font-size: clamp(48px, 11vh, 160px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tv-call-doc b { display: block; font-size: clamp(22px, 4.4vh, 60px); }
+.tv-call-doc span { font-size: clamp(14px, 2.4vh, 32px); color: #cfe0f5; }
+.tv-call.on .tv-call-doc span { color: #e9f7ff; }
+.tv-grid { flex: 1; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1.6vh 1.4vw; align-content: start; min-height: 0; }
+.tv-doc { background: #fff; color: #0f2a4a; border-radius: 2vh; padding: 2vh 1.6vw; display: flex; flex-direction: column; gap: 1.4vh; }
+.tv-doc-name b { display: block; font-size: clamp(18px, 3vh, 40px); letter-spacing: -.01em; }
+.tv-doc-name span { color: #5b6b80; font-size: clamp(13px, 2vh, 26px); }
+.tv-now { display: flex; align-items: baseline; gap: 1vw; background: #e7effc; border-radius: 1.4vh; padding: 1.2vh 1.2vw; }
+.tv-now small, .tv-next small { font-size: clamp(12px, 1.8vh, 22px); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #5b6b80; }
+.tv-now b { font-size: clamp(40px, 8vh, 120px); line-height: 1; color: #1d4fa3; font-variant-numeric: tabular-nums; }
+.tv-next div { display: flex; flex-wrap: wrap; gap: .8vh .6vw; margin-top: .8vh; }
+.tv-next span { min-width: 2.4em; text-align: center; font-size: clamp(18px, 3.4vh, 46px); font-weight: 700; padding: .3vh .6vw;
+  border-radius: 1vh; background: #fdf3df; color: #8a5a00; font-variant-numeric: tabular-nums; }
+.tv-next em { font-style: normal; font-size: clamp(16px, 2.8vh, 36px); color: #5b6b80; align-self: center; }
+.tv-empty { grid-column: 1 / -1; text-align: center; color: #9fb3cc; font-size: 4vh; padding-top: 10vh; }
+.tv-foot { display: flex; justify-content: space-between; align-items: center; gap: 2vw; color: #cfe0f5; font-size: clamp(13px, 2.2vh, 28px); }
+.tv-pill { background: rgba(255,255,255,.1); border-radius: 999px; padding: .6vh 1.2vw; white-space: nowrap; }
+.tv-start { position: absolute; left: 50%; bottom: 9vh; transform: translateX(-50%); background: rgba(0,0,0,.55); padding: 1.2vh 1.6vw;
+  border-radius: 999px; font-size: clamp(13px, 2vh, 24px); animation: tvhint 2s ease-in-out infinite; }
+@keyframes tvhint { 50% { opacity: .6; } }
+@media (max-width: 900px) { .tv-grid { grid-template-columns: 1fr 1fr; } .tv { overflow: auto; position: static; min-height: 100vh; } }
