@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { API_BASE, api } from "../api";
+import { useData } from "../hooks";
+import { PageTitle, Empty } from "../components";
+import { useDoctors } from "./operations";
 import { BrandMark } from "../components";
 
 // Waiting-room TV. Opened from a private link, without signing in. It shows only
@@ -38,10 +41,17 @@ function useClock() {
   return now;
 }
 
+// The link-based screen (one secret link per hospital).
 export function TokenScreen() {
   const { key } = useParams();
   const [params] = useSearchParams();
-  const lang = params.get("lang") === "hi" ? "hi" : "en";
+  const fetcher = useCallback(() => fetch(`${API_BASE}/display/${encodeURIComponent(key)}`, { cache: "no-store", credentials: "omit" }), [key]);
+  return <Board fetcher={fetcher} langOverride={params.get("lang") === "hi" ? "hi" : null}
+    goneView={<div className="tv tv-msg"><BrandMark size={44} /><h1>This screen link is turned off</h1><p>Ask the hospital admin for the new waiting-room link.</p></div>} />;
+}
+
+// The token board itself. fetcher() returns the board's Response; 401/404 means this screen is gone.
+function Board({ fetcher, langOverride, onGone, goneView }) {
   const [data, setData] = useState(null);
   const [state, setState] = useState("loading"); // loading | ok | off | offline
   const [sound, setSound] = useState(false);
@@ -49,13 +59,16 @@ export function TokenScreen() {
   const seen = useRef(null);
   const audio = useRef(null);
   const now = useClock();
+  const lang = langOverride || (data?.screen?.lang === "hi" ? "hi" : "en");
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   useEffect(() => {
     let stop = false;
     const load = async () => {
       try {
-        const r = await fetch(`${API_BASE}/display/${encodeURIComponent(key)}`, { cache: "no-store", credentials: "omit" });
-        if (r.status === 404) { if (!stop) setState("off"); return; }
+        const r = await fetcher();
+        if (r.status === 404 || r.status === 401) { if (!stop) { setState("off"); onGone?.(); } return; }
         if (!r.ok) throw new Error(String(r.status));
         const d = await r.json();
         if (stop) return;
@@ -78,12 +91,13 @@ export function TokenScreen() {
     const t = setInterval(load, POLL_MS);
     return () => { stop = true; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [fetcher]);
 
   const announce = (c) => {
     if (!audio.current) return;
     try { chime(audio.current); } catch { /* sound unavailable */ }
-    setTimeout(() => speak(SAY[lang](c.token, c.doctor), lang), 1300);
+    const l = langRef.current;
+    setTimeout(() => speak(SAY[l](c.token, c.doctor), l), 1300);
   };
 
   // Keep the TV awake, where the browser allows it.
@@ -107,9 +121,7 @@ export function TokenScreen() {
     document.documentElement.requestFullscreen?.().catch(() => {});
   };
 
-  if (state === "off") {
-    return <div className="tv tv-msg"><BrandMark size={44} /><h1>This screen link is turned off</h1><p>Ask the hospital admin for the new waiting-room link.</p></div>;
-  }
+  if (state === "off") return goneView || null;
   if (!data) {
     return <div className="tv tv-msg"><BrandMark size={44} /><h1>{state === "offline" ? "Connecting…" : "Loading…"}</h1></div>;
   }
@@ -118,7 +130,7 @@ export function TokenScreen() {
   return (
     <div className={`tv ${sound ? "" : "tv-cursor"}`} onClick={sound ? undefined : start}>
       <header className="tv-head">
-        <div className="tv-brand"><BrandMark size={34} /><div><b>{data.hospital}</b><span>{data.city || "Waiting room"}</span></div></div>
+        <div className="tv-brand"><BrandMark size={34} /><div><b>{data.hospital}</b><span>{data.screen?.name || data.city || "Waiting room"}</span></div></div>
         <div className="tv-clock">
           <b>{now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</b>
           <span>{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</span>
@@ -205,4 +217,179 @@ export function ScreenLinkModal({ onClose }) {
       </div>
     </div>
   );
+}
+
+
+// ------------------------------------------------------------------ paired TVs
+// A TV opens /tv once. It shows a code; the admin adds it with that code; from then on
+// the TV keeps its own key (on the TV only) and opens straight to the token board.
+const TV_KEY = "cmb_tv_key";
+
+export function PairedTV() {
+  const [key, setKey] = useState(() => localStorage.getItem(TV_KEY));
+  const fetcher = useCallback(() => fetch(`${API_BASE}/tv/board`,
+    { cache: "no-store", credentials: "omit", headers: { "X-Screen-Key": key || "" } }), [key]);
+  if (!key) return <Pairing onPaired={(k) => { localStorage.setItem(TV_KEY, k); setKey(k); }} />;
+  return <Board key={key} fetcher={fetcher} onGone={() => { localStorage.removeItem(TV_KEY); setKey(null); }} />;
+}
+
+function Pairing({ onPaired }) {
+  const [p, setP] = useState(null);
+  const [err, setErr] = useState(false);
+  const now = useClock();
+  useEffect(() => {
+    let stop = false, timer;
+    const poll = async (token) => {
+      if (stop) return;
+      try {
+        const r = await fetch(`${API_BASE}/tv/pair/status`, { method: "POST", credentials: "omit",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ poll_token: token }) });
+        if (r.status === 410) { fresh(); return; }            // the code expired: show a new one
+        if (r.ok) { const d = await r.json(); if (d.status === "paired") { if (!stop) onPaired(d.key); return; } }
+      } catch { /* no connection: keep trying */ }
+      timer = setTimeout(() => poll(token), 3000);
+    };
+    const fresh = async () => {
+      if (stop) return;
+      try {
+        const r = await fetch(`${API_BASE}/tv/pair`, { method: "POST", credentials: "omit" });
+        if (!r.ok) throw new Error(String(r.status));
+        const d = await r.json();
+        if (stop) return;
+        setP({ code: d.code, until: Date.now() + d.expires_in * 1000 }); setErr(false);
+        poll(d.poll_token);
+      } catch { if (!stop) { setErr(true); timer = setTimeout(fresh, 10000); } }
+    };
+    fresh();
+    return () => { stop = true; clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const left = p ? Math.max(0, Math.round((p.until - now.getTime()) / 1000)) : 0;
+  return (
+    <div className="tv tv-msg tv-pair">
+      <BrandMark size={48} />
+      <h1>Set up this TV</h1>
+      {p ? (<>
+        <p>On a computer, sign in to CareMyBit as the hospital admin, go to <b>Hospital → TV screens</b>, and type this code:</p>
+        <div className="tv-code" aria-label={`Code ${p.code.split("").join(" ")}`}>{p.code.slice(0, 3)}<span /> {p.code.slice(3)}</div>
+        <p className="tv-sub">This TV will then show the waiting-room tokens by itself. New code in {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}.</p>
+      </>) : <p>{err ? "Can't reach CareMyBit. Check the TV's internet; trying again…" : "Getting a code…"}</p>}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ admin: TV screens
+const ago = (iso) => {
+  if (!iso) return null;
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+};
+
+function ShowPicker({ value, onChange, doctors, depts }) {
+  const v = value.doctor_id ? `d:${value.doctor_id}` : value.department ? `p:${value.department}` : "";
+  return (
+    <select value={v} onChange={(e) => {
+      const x = e.target.value;
+      onChange(x.startsWith("d:") ? { doctor_id: x.slice(2), department: null } : x.startsWith("p:") ? { doctor_id: null, department: x.slice(2) } : { doctor_id: null, department: null });
+    }}>
+      <option value="">All doctors</option>
+      {depts.length > 0 && <optgroup label="One department">{depts.map((d) => <option key={d.id} value={`p:${d.department_name}`}>{d.department_name}</option>)}</optgroup>}
+      {doctors.length > 0 && <optgroup label="One doctor">{doctors.map((d) => <option key={d.id} value={`d:${d.id}`}>Dr. {d.first_name} {d.last_name || ""}</option>)}</optgroup>}
+    </select>
+  );
+}
+
+export function TvScreens() {
+  const q = useData("/hospitals/screens");
+  const doctors = useDoctors();
+  const deptQ = useData("/hospitals/departments");
+  const depts = deptQ.data || [];
+  const [f, setF] = useState({ code: "", name: "", doctor_id: null, department: null, lang: "en" });
+  const [err, setErr] = useState("");
+  const [ok, setOk] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState(null);
+  const [link, setLink] = useState(false);
+  useEffect(() => { const t = setInterval(q.reload, 15000); return () => clearInterval(t); }, [q.reload]);
+  const tvUrl = `${window.location.host}/tv`;
+
+  const add = async (e) => {
+    e.preventDefault(); setErr(""); setOk(""); setBusy(true);
+    try {
+      const r = await api.post("/hospitals/screens/pair", { ...f, code: f.code.replace(/\D/g, "") });
+      setOk(`"${r.name}" is added. The TV switches to the token screen within a few seconds.`);
+      setF({ code: "", name: "", doctor_id: null, department: null, lang: "en" });
+      setTimeout(q.reload, 4000); q.reload();
+    } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  };
+  const save = async () => {
+    setErr("");
+    try { await api.put(`/hospitals/screens/${edit.id}`, { name: edit.name, doctor_id: edit.doctor_id, department: edit.department, lang: edit.lang }); setEdit(null); q.reload(); }
+    catch (x) { setErr(x.message); }
+  };
+  const remove = async (s) => {
+    if (!window.confirm(`Remove "${s.name}"? That TV stops showing tokens and goes back to showing a code.`)) return;
+    try { await api.del(`/hospitals/screens/${s.id}`); q.reload(); } catch (x) { setErr(x.message); }
+  };
+  const shows = (s) => (s.doctor_name ? s.doctor_name : s.department ? `${s.department} department` : "All doctors");
+  const d = q.data;
+
+  return (<>
+    <PageTitle title="TV screens">
+      {d && <span className="muted">{d.total} TV{d.total === 1 ? "" : "s"} · <b className={d.online ? "ok-text" : ""}>{d.online} online now</b></span>}
+    </PageTitle>
+    <div className="tv-admin">
+      <form className="card tv-add" onSubmit={add}>
+        <h3>Add a TV</h3>
+        <ol className="tv-steps">
+          <li>On the TV's web browser, open <b>{tvUrl}</b>. It shows a 6-digit code.</li>
+          <li>Type the code here, name the TV and choose what it shows.</li>
+        </ol>
+        {err && <div className="error">{err}</div>}
+        {ok && <div className="success">{ok}</div>}
+        <label>Code on the TV</label>
+        <input className="code-input" inputMode="numeric" autoComplete="off" maxLength={7} placeholder="123 456" required
+          value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/[^\d ]/g, "") })} />
+        <label>Name</label>
+        <input required maxLength={100} placeholder="e.g. OPD waiting hall, Cardiology floor 2" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        <div className="row">
+          <div><label>Shows</label><ShowPicker value={f} onChange={(v) => setF({ ...f, ...v })} doctors={doctors} depts={depts} /></div>
+          <div><label>Announcements</label>
+            <select value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })}><option value="en">English</option><option value="hi">Hindi</option></select></div>
+        </div>
+        <button className="btn section-gap-sm" disabled={busy || f.code.replace(/\D/g, "").length !== 6 || !f.name.trim()}>Add TV</button>
+      </form>
+
+      <div className="tv-list">
+        {q.data && !d.screens.length && <div className="card"><Empty text="No TVs yet. Add your first one with the code it shows." /></div>}
+        {(d?.screens || []).map((s) => (
+          <div key={s.id} className="card tv-item">
+            {edit?.id === s.id ? (<>
+              <label>Name</label><input value={edit.name} maxLength={100} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+              <div className="row">
+                <div><label>Shows</label><ShowPicker value={edit} onChange={(v) => setEdit({ ...edit, ...v })} doctors={doctors} depts={depts} /></div>
+                <div><label>Announcements</label>
+                  <select value={edit.lang} onChange={(e) => setEdit({ ...edit, lang: e.target.value })}><option value="en">English</option><option value="hi">Hindi</option></select></div>
+              </div>
+              <div className="row tv-item-actions"><button className="btn sm" onClick={save}>Save</button><button className="btn sm ghost" onClick={() => setEdit(null)}>Cancel</button></div>
+            </>) : (<>
+              <div className="tv-item-head">
+                <span className={`tv-dot ${s.online ? "on" : ""}`} />
+                <div><b>{s.name}</b>
+                  <div className="muted small">{s.online ? "Online now" : !s.paired ? "Waiting for the TV to connect…" : `Offline · last seen ${ago(s.last_seen_at)}`}</div></div>
+              </div>
+              <div className="tv-item-meta small"><span>{shows(s)}</span><span>{s.lang === "hi" ? "Hindi" : "English"}</span></div>
+              <div className="row tv-item-actions">
+                <button className="btn sm ghost" onClick={() => setEdit({ ...s })}>Edit</button>
+                <button className="btn sm ghost danger-text" onClick={() => remove(s)}>Remove</button>
+              </div>
+            </>)}
+          </div>
+        ))}
+        <p className="muted small">TVs show token numbers and doctors only, never patient names. A TV is "online" if it checked in during the last 90 seconds.
+          {" "}<button type="button" className="linkish" onClick={() => setLink(true)}>Use a single link instead</button></p>
+      </div>
+    </div>
+    {link && <ScreenLinkModal onClose={() => setLink(false)} />}
+  </>);
 }

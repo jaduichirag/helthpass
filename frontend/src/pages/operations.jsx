@@ -7,7 +7,6 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal } from "../components";
-import { ScreenLinkModal } from "./display";
 
 export const CLINICAL = ["hospital_admin", "doctor", "nurse"];
 const utc = (v) => (v ? new Date(String(v).match(/Z|[+-]\d\d:\d\d$/) ? v : `${v}Z`) : null);
@@ -23,7 +22,7 @@ const STATUS_LABEL = { scheduled: "Booked", waiting: "Waiting", in_consultation:
 
 function Loading({ q }) { return q.loading && !q.data ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
 
-function useDoctors() {
+export function useDoctors() {
   const q = useData("/hospitals/doctors");
   return (q.data || []).filter((d) => d.status === "approved" && (d.kind === "own" || d.affiliation_status === "active"));
 }
@@ -188,7 +187,7 @@ export function Queue() {
   return (
     <>
       <PageTitle title={isDoctor ? "My queue" : "Queue & appointments"}>
-        {role === "hospital_admin" && <button className="btn ghost" onClick={() => setModal({ kind: "screen" })}>TV screen</button>}
+        {role === "hospital_admin" && <Link className="btn ghost" to="/h/tv-screens">TV screens</Link>}
         <button className="btn ghost" onClick={() => setModal({ kind: "book" })}>+ Book</button>
         {today && <button className="btn" onClick={() => setModal({ kind: "walkin" })}>+ Walk-in</button>}
       </PageTitle>
@@ -249,7 +248,6 @@ export function Queue() {
           </ul>
         </div>
       ))}
-      {modal?.kind === "screen" && <ScreenLinkModal onClose={() => setModal(null)} />}
       {modal?.kind === "book" && <BookModal onClose={(r) => { setModal(null); if (r) q.reload(); }} />}
       {modal?.kind === "walkin" && <BookModal walkIn onClose={(r) => { setModal(null); if (r) q.reload(); }} />}
       {modal?.kind === "change" && <ChangeModal appt={modal.appt} onClose={(ok) => { setModal(null); if (ok) q.reload(); }} />}

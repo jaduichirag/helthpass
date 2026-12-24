@@ -37,7 +37,7 @@ const NAV = {
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
-    ["Hospital", [["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/activity", "Activity"]]],
+    ["Hospital", [["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],

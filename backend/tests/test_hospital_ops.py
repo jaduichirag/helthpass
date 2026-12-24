@@ -319,3 +319,57 @@ def test_offline_changes_are_replay_safe_and_keep_their_time(client, city, ravi_
                                                        "X-Offline-At": when.isoformat()},
                         json={"citizen_id": ravi_id, "walk_in": True, "reason": "Fever"}).json()
     assert w["id"] == again["id"] and w["token_number"] == again["token_number"]
+
+
+def test_tv_pairing_with_codes(client, city, metro, ravi_id):
+    T, S = "/api/v1/tv", f"{H}/screens"
+    docs = client.get(f"{H}/doctors", headers=city).json()
+    sharma = next(d for d in docs if d["email"] == "dr.sharma@cityhospital.in")
+    _, desk = _add_staff(client, city, "receptionist", "desk14@cityhospital.in")
+    # the TV asks for a code and waits
+    p = client.post(f"{T}/pair").json()
+    assert len(p["code"]) == 6 and p["code"].isdigit() and p["expires_in"] == 600
+    poll = {"poll_token": p["poll_token"]}
+    assert client.post(f"{T}/pair/status", json=poll).json() == {"status": "waiting"}
+    assert client.get(f"{T}/board").status_code == 401
+    # only the hospital admin adds TVs; a wrong code is refused
+    assert client.post(f"{S}/pair", headers=desk, json={"code": p["code"], "name": "x"}).status_code == 403
+    wrong = "000000" if p["code"] != "000000" else "111111"
+    assert client.post(f"{S}/pair", headers=city, json={"code": wrong, "name": "x"}).status_code == 404
+    tv = client.post(f"{S}/pair", headers=city, json={"code": p["code"][:3] + " " + p["code"][3:],
+                                                     "name": "OPD waiting hall", "doctor_id": sharma["id"], "lang": "hi"}).json()
+    assert tv["name"] == "OPD waiting hall" and tv["doctor_name"] == "Dr. Anil Sharma" and tv["lang"] == "hi"
+    # the code is used up: nobody else can take it
+    assert client.post(f"{S}/pair", headers=metro, json={"code": p["code"], "name": "y"}).status_code == 404
+    # the TV gets its key once
+    got = client.post(f"{T}/pair/status", json=poll).json()
+    assert got["status"] == "paired" and got["name"] == "OPD waiting hall" and len(got["key"]) >= 40
+    assert client.post(f"{T}/pair/status", json=poll).status_code == 410
+    K = {"X-Screen-Key": got["key"]}
+    a = client.post(f"{H}/appointments", headers=desk, json={"citizen_id": ravi_id, "walk_in": True,
+                                                             "doctor_id": sharma["id"], "reason": "Cough"}).json()
+    client.post(f"{H}/appointments", headers=desk, json={"citizen_id": ravi_id, "walk_in": True, "reason": "Other"})
+    b = client.get(f"{T}/board", headers=K)
+    assert b.status_code == 200 and b.headers["cache-control"] == "no-store"
+    assert "Ravi" not in b.text and "Cough" not in b.text
+    j = b.json()
+    assert j["screen"] == {"name": "OPD waiting hall", "lang": "hi"}
+    assert [d["doctor_id"] for d in j["doctors"]] == [sharma["id"]] and a["token_number"] in j["doctors"][0]["waiting"]
+    # listed as online; other hospitals don't see it
+    lst = client.get(S, headers=city).json()
+    row = next(s for s in lst["screens"] if s["id"] == tv["id"])
+    assert row["online"] and row["paired"] and lst["total"] >= 1
+    assert all(s["id"] != tv["id"] for s in client.get(S, headers=metro).json()["screens"])
+    assert client.put(f"{S}/{tv['id']}", headers=metro, json={"name": "z"}).status_code == 404
+    # change what it shows: all doctors, English
+    upd = client.put(f"{S}/{tv['id']}", headers=city, json={"doctor_id": None, "lang": "en", "name": "Hall A"}).json()
+    assert upd["doctor_id"] is None and upd["lang"] == "en" and upd["name"] == "Hall A"
+    j = client.get(f"{T}/board", headers=K).json()
+    assert j["screen"]["lang"] == "en" and len(j["doctors"]) >= 2
+    assert client.put(f"{S}/{tv['id']}", headers=city, json={"lang": "fr"}).status_code == 400
+    # removing it stops that TV at once
+    assert client.delete(f"{S}/{tv['id']}", headers=city).status_code == 200
+    assert client.get(f"{T}/board", headers=K).status_code == 401
+    assert all(s["id"] != tv["id"] for s in client.get(S, headers=city).json()["screens"])
+    acts = client.get(f"{H}/activity", headers=city).json()
+    assert any(x["action"] == "display.tv_paired" for x in acts) and any(x["action"] == "display.tv_removed" for x in acts)

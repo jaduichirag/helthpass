@@ -144,6 +144,18 @@ signing + signature verification, QR generation, Aadhaar field encryption + mask
 - Demo: Ravi shares **full** access with Meera; Meera shares **emergency‑only**
   with Ravi — log in as each to see the difference under *Family → Shared with me*.
 
+**Waiting-room TVs (pairing with a code):**
+
+- On the TV's browser open `<site>/tv`. It shows a 6-digit code (valid 10 minutes).
+- The hospital admin goes to *Hospital → TV screens → Add TV*, types the code, names the TV
+  and chooses what it shows (all doctors, one department or one doctor) and the
+  announcement language (English or Hindi). The TV switches to the token board by itself.
+- Each TV gets its own secret key (only a hash is stored). The list shows which TVs are
+  online (checked in within 90 s); a TV can be edited or removed on its own, and a removed
+  TV goes straight back to showing a new code. TVs show token numbers only, never names.
+- Browsers can't search the local network for TVs, so pairing by code is how TVs are added.
+  The older single secret link still works (*TV screens → Use a single link instead*).
+
 **Admin feature permissions (v1.3):**
 
 - New **Admin → Permissions** page lists every feature grouped by role (Citizen,

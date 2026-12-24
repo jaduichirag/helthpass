@@ -144,7 +144,7 @@ export const GUIDES = {
       "Queue & appointments → + Walk-in for patients at the desk: they get the next token number. + Book for a later date and time.",
       "Check in booked patients when they arrive. They join the doctor's waiting list by token.",
       "Change moves an appointment to another doctor or time; the patient is told. Cancel, No-show and Reopen fix mistakes.",
-      "Waiting-room TV: Queue & appointments → TV screen → Turn on the screen. Open the link on the TV and click once for sound. It shows token numbers only, never names, and announces each call. Add ?lang=hi for Hindi.",
+      "Waiting-room TVs: on the TV's web browser open this site's address with /tv at the end; it shows a 6-digit code. Then Hospital → TV screens → Add TV, type the code, name the TV and pick what it shows (all doctors, one department or one doctor) and the announcement language. The list shows which TVs are online. Remove a TV to stop it at once. TVs show token numbers only, never names.",
     ]],
     ["care", "Admissions, discharge and referrals", [
       "Admit from the patient's profile: Add record → Admission (ward and bed). In-patients lists everyone admitted.",

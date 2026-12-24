@@ -68,17 +68,26 @@ def screen(key: str, request: Request, response: Response, db: Session = Depends
         hospital = db.query(Hospital).filter(Hospital.display_key_hash == _hash(key)).first()
     if not hospital or hospital.status != "approved":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This screen link is not active")
+    return build_board(db, hospital)
 
+
+def build_board(db: Session, hospital: Hospital, doctor_id: str | None = None, department: str | None = None) -> dict:
+    """Today's tokens for a waiting-room screen: all doctors, one doctor, or one department."""
     start, end = _local_day_bounds(_today_local())
-    rows = (db.query(Appointment)
-            .filter(Appointment.hospital_id == hospital.id, Appointment.token_number.isnot(None),
-                    Appointment.checked_in_at >= start, Appointment.checked_in_at < end,
-                    Appointment.status.in_(("waiting", "in_consultation", "completed")))
-            .all())
+    q = (db.query(Appointment)
+         .filter(Appointment.hospital_id == hospital.id, Appointment.token_number.isnot(None),
+                 Appointment.checked_in_at >= start, Appointment.checked_in_at < end,
+                 Appointment.status.in_(("waiting", "in_consultation", "completed"))))
+    if doctor_id:
+        q = q.filter(Appointment.doctor_id == doctor_id)
+    rows = q.all()
+    dept = (department or "").strip().lower()
     doctors: dict[str | None, dict] = {}
     calls = []
     for a in rows:
         d = db.get(Doctor, a.doctor_id) if a.doctor_id else None
+        if dept and dept not in ((a.department or "").strip().lower(), ((d.specialization if d else "") or "").strip().lower()):
+            continue
         g = doctors.setdefault(a.doctor_id, {
             "doctor_id": a.doctor_id, "name": _doc_name(d) or "Next available doctor",
             "specialization": (d.specialization if d else None) or a.department,
