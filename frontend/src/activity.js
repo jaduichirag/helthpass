@@ -37,6 +37,7 @@ const EXACT = {
   "verification_request.rejected": ["Verification declined", "share"],
   "family.added": ["Added a family member", "add"],
   "api_key.created": ["Created an API key", "account"],
+  "doctor.password_reset": ["Reset a doctor's password", "account"],
   "api_key.revoked": ["Revoked an API key", "account"],
 };
 

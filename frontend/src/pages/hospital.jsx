@@ -500,6 +500,12 @@ export function Doctors() {
   const [form, setForm] = useState({ first_name: "", last_name: "", specialization: "", registration_number: "", email: "" });
   const [err, setErr] = useState("");
   const [created, setCreated] = useState(null);
+  const reset = async (d) => {
+    if (!window.confirm(`Give Dr. ${d.first_name} a new one-time password? They will be signed out everywhere.`)) return;
+    setErr("");
+    try { setCreated({ ...(await api.post(`/hospitals/doctors/${d.id}/reset-password`, {})), reset: true }); }
+    catch (e) { setErr(e.message); }
+  };
   const add = async () => {
     setErr("");
     try {
@@ -526,7 +532,7 @@ export function Doctors() {
         <p className="muted" style={{ fontSize: 12 }}>New doctors stay <b>pending</b> until the platform admin verifies them, and cannot open patient records until then. Each gets their own one-time password.</p>
       </div>
       {created && (
-        <Modal title="Doctor added" onClose={() => setCreated(null)}>
+        <Modal title={created.reset ? "New one-time password" : "Doctor added"} onClose={() => setCreated(null)}>
           <p>Give this one-time password to <b>Dr. {created.first_name} {created.last_name || ""}</b> privately. It is shown only now. They should change it under <b>Security</b> after logging in.</p>
           <div className="secret-box">
             <div><small>Login</small><code>{created.email}</code></div>
@@ -541,8 +547,9 @@ export function Doctors() {
       <Loading q={q} />
       {q.data && (q.data.length ? (
         <div className="card section-gap"><table>
-          <thead><tr><th>Name</th><th>Code</th><th>Specialization</th><th>Reg.</th><th>Status</th></tr></thead>
-          <tbody>{q.data.map((d) => <tr key={d.id}><td>Dr. {d.first_name} {d.last_name}</td><td>{d.doctor_code}</td><td>{d.specialization}</td><td>{d.registration_number}</td><td><Badge status={d.status} /></td></tr>)}</tbody>
+          <thead><tr><th>Name</th><th>Code</th><th>Specialization</th><th>Reg.</th><th>Status</th><th></th></tr></thead>
+          <tbody>{q.data.map((d) => <tr key={d.id}><td>Dr. {d.first_name} {d.last_name}</td><td>{d.doctor_code}</td><td>{d.specialization}</td><td>{d.registration_number}</td><td><Badge status={d.status} /></td>
+            <td>{d.email && <button className="btn ghost" style={{ padding: "5px 10px", fontSize: 12.5 }} onClick={() => reset(d)}>Reset password</button>}</td></tr>)}</tbody>
         </table></div>
       ) : <Empty text="No doctors yet. Add your first doctor above; they get a one-time password to log in." />)}
     </>

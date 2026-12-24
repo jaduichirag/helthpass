@@ -50,7 +50,7 @@ export const GUIDES = {
       "The hospital adds your visit, prescriptions and reports to your record. You get a notification each time.",
     ], "Download the card as a PDF from the Dashboard to keep it offline."],
     ["access", "Let a new hospital see your full history", [
-      "A new hospital can see your name, ID, blood group and allergies, and the records it wrote itself.",
+      "A new hospital can see your name, ID, age and blood group, and the records it wrote itself. Everything else, including allergies, needs your permission.",
       "To see records from other hospitals, it asks for access. Either read out the 6-digit OTP sent to your phone at the desk, or open Sharing → Hospitals and tap Approve.",
       "Choose how long: the hospital asks for a number of days, and access ends automatically.",
       "Change your mind any time: Sharing → Hospitals → Revoke.",
