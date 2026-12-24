@@ -753,3 +753,18 @@ td.row > * { flex: 0 0 auto; min-width: 0; }
 .rk-opt.on { border-color: var(--primary, #1f9bc4); background: #f0f8fc; }
 @media (max-width: 600px) { .md-card { flex-direction: column; } .lp-legal { display: flex; margin: 8px 0 0; } }
 .md-actions { margin-top: 12px; }
+
+/* ---- install as an app ---- */
+.install-btn { display: inline-flex !important; align-items: center; gap: 6px; flex: 0 0 auto !important; white-space: nowrap; }
+.install-steps { padding-left: 20px; line-height: 1.7; margin: 6px 0 10px; }
+.ios-share { display: inline-grid; place-items: center; width: 22px; height: 22px; border: 1px solid #9fb1c3; border-radius: 5px; font-size: 12px; margin: 0 2px; }
+@media (max-width: 720px) { .topbar .install-btn span { display: none; } .topbar .install-btn { padding-left: 10px; padding-right: 10px; } }
+/* Opened as an installed app: respect the phone's notch and home bar. */
+@media (display-mode: standalone) {
+  body { padding-bottom: env(safe-area-inset-bottom); }
+  .slow-toast { bottom: calc(18px + env(safe-area-inset-bottom)); }
+}
+.update-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 1001;
+  display: flex; gap: 10px; align-items: center; background: #13324f; color: #fff; padding: 10px 12px 10px 16px; border-radius: 12px;
+  font-size: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.22); max-width: 94vw; }
+.update-toast .btn.ghost { color: #cfe0ef; border-color: rgba(255,255,255,.3); background: transparent; }

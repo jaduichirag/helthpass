@@ -1,7 +1,9 @@
 // Offline mode.
 //
-// 1. Every page this device opens is remembered (IndexedDB, per user, for 24 hours),
-//    so if the internet drops the page still shows what it last saw.
+// 1. Every page this device opens is remembered (IndexedDB, per user: 24 hours for
+//    hospital staff, 30 days for patients), so if the internet drops the page still
+//    shows what it last saw. Patients' own records are also saved ahead of time
+//    (keepPatientReady), so the installed app shows them with no internet at all.
 // 2. Day-to-day work (queue, walk-ins, vitals, visit notes, admissions, referrals)
 //    can be saved while offline. Changes wait here, in order, and are sent as soon
 //    as the server answers again. Each one carries a request ID (Idempotency-Key),
@@ -10,7 +12,12 @@
 // chooses to discard them.
 
 const DB_NAME = "caremybit-offline";
-const MAX_AGE = 24 * 3600 * 1000;
+const MAX_AGE = 24 * 3600 * 1000;          // hospital staff: a day (shared computers)
+const PATIENT_MAX_AGE = 30 * 24 * 3600 * 1000; // patients: their own records, on their own phone
+const role = () => {
+  try { return JSON.parse(localStorage.getItem("hp_session") || "null")?.role || null; } catch { return null; }
+};
+const maxAge = () => (role() === "citizen" ? PATIENT_MAX_AGE : MAX_AGE);
 const RETRY_EVERY = 15000;
 
 // Writes that may be saved offline: [method, path pattern, what it is].
@@ -99,7 +106,7 @@ export async function recall(path) {
   if (!u) return null;
   try {
     const v = await run("cache", "readonly", (s) => s.get(`${u}|${path}`));
-    return v && Date.now() - v.at < MAX_AGE ? v : null;
+    return v && Date.now() - v.at < maxAge() ? v : null;
   } catch { return null; }
 }
 
@@ -260,6 +267,7 @@ export async function forgetUser(userId, { changes = false } = {}) {
   if (!userId) return;
   try {
     await walk("cache", `${userId}|`, () => null);
+    localStorage.removeItem(`cmb_ready_${userId}`);
     if (changes) await walk("outbox", null, (v) => (v.uid === userId ? null : undefined));
   } catch { /* nothing stored */ }
   state.pending = 0; state.failed = 0; state.cachedAt = null; emit();
@@ -277,6 +285,33 @@ export function configure(fetcher) {
   window.addEventListener("offline", () => setOnline(false));
   setInterval(() => { if (state.pending && !syncing) sync(); }, RETRY_EVERY);
   // Old remembered pages are removed when the app starts.
-  walk("cache", null, (v) => (Date.now() - (v?.at || 0) > MAX_AGE ? null : undefined)).catch(() => {});
+  walk("cache", null, (v) => (Date.now() - (v?.at || 0) > PATIENT_MAX_AGE ? null : undefined)).catch(() => {});
   counts().then(() => { if (state.pending) sync(); });
+}
+
+
+// ------------------------------------------------------------------ patients: ready offline
+// A patient's own records, saved on their phone in the background while online, so the
+// health card, history, prescriptions and the rest open even with no internet.
+const PATIENT_PAGES = [
+  "/citizens/dashboard", "/citizens/qr", "/citizens/profile", "/citizens/timeline", "/citizens/emergency-profile",
+  "/citizens/notifications", "/citizens/access-logs", "/appointments/mine", "/care-access/mine",
+  "/diseases", "/prescriptions", "/surgeries", "/reports", "/vaccinations", "/certificates", "/documents",
+  "/family", "/family/history", "/family/shared-with-me", "/consents", "/consents/verification-requests",
+  "/citizens/me/deletion",
+];
+const READY_EVERY = 20 * 60 * 1000;
+
+export async function keepPatientReady(force = false) {
+  const u = uid();
+  if (!u || role() !== "citizen" || !sender || !navigator.onLine) return;
+  const mark = `cmb_ready_${u}`;
+  if (!force && Date.now() - Number(localStorage.getItem(mark) || 0) < READY_EVERY) return;
+  localStorage.setItem(mark, String(Date.now()));
+  for (const path of PATIENT_PAGES) {
+    try {
+      const res = await sender(path, { method: "GET" });
+      if (res.ok) await remember(path, await res.json());
+    } catch { return; } // connection dropped: try again next time
+  }
 }

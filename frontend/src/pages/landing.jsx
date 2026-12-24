@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { InstallButton } from "../install";
 import { useAuth } from "../auth";
 import { BrandMark, Wordmark } from "../components";
 import {
@@ -122,6 +123,7 @@ export function Nav() {
           <Link to="/developers" onClick={close}>Developers</Link>
           <Link to="/verify" onClick={close}>Verify</Link>
           <div className="lp-nav-cta">
+            <InstallButton variant="landing" />
             {session ? (
               <Link className="lp-btn lp-btn-primary" to={DASHBOARD_PATH[session.role] || "/login"}>Open dashboard</Link>
             ) : (

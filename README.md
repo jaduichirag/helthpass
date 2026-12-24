@@ -156,6 +156,17 @@ signing + signature verification, QR generation, Aadhaar field encryption + mask
 - Browsers can't search the local network for TVs, so pairing by code is how TVs are added.
   The older single secret link still works (*TV screens → Use a single link instead*).
 
+**Install as an app (PWA):**
+
+- `manifest.json`, app icons (normal, maskable, Apple) and home-screen shortcuts (health card, history, queue).
+  The installed app opens at `/app`, which goes to the user's dashboard or the login page.
+- *Install app* button in the top bar and on the website (Chrome, Edge, Android); iPhone/iPad users get the
+  Safari *Add to Home Screen* steps. The button hides once installed.
+- Works with no internet: the service worker keeps the app's files, icons and the Inter font. A patient's own
+  records (health card, history, prescriptions, reports, certificates, documents list, family, sharing) are saved
+  on their phone in the background and kept up to 30 days; hospital staff pages are kept 24 hours. Everything is
+  cleared at log-out. A *new version is ready → Refresh* note appears when an update arrives.
+
 **Patient data rights, privacy pages and loading screens:**
 
 - Public **Privacy policy** (`/privacy`) and **Terms of use** (`/terms`), written for India's DPDP Act 2023 and
