@@ -41,3 +41,18 @@ def test_pending_hospital_can_set_up_but_not_see_patients(client, ravi_id):
     assert client.get("/api/v1/hospitals/doctors", headers=sun).status_code == 200
     assert client.get(f"/api/v1/hospitals/patients/{ravi_id}", headers=sun).status_code == 403
     assert client.get("/api/v1/hospitals/patients/search?q=Ravi", headers=sun).status_code == 403
+
+
+def test_hospital_admin_can_reset_doctor_password(client, city):
+    docs = client.get("/api/v1/hospitals/doctors", headers=city).json()
+    sharma = next(d for d in docs if d["email"] == "dr.sharma@cityhospital.in")
+    old = _login(client, "dr.sharma@cityhospital.in", "Doctor@123")
+    r = client.post(f"/api/v1/hospitals/doctors/{sharma['id']}/reset-password", headers=city)
+    assert r.status_code == 200
+    temp = r.json()["temporary_password"]
+    # old session is signed out, new one-time password works
+    assert client.get("/api/v1/hospitals/dashboard", headers=old).status_code == 401
+    assert _login(client, "dr.sharma@cityhospital.in", temp)
+    # another hospital cannot reset it
+    sun = _login(client, "sunrise.clinic@healthpass.in", "Hospital@123")
+    assert client.post(f"/api/v1/hospitals/doctors/{sharma['id']}/reset-password", headers=sun).status_code in (403, 404)

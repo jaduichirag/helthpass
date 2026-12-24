@@ -7,8 +7,8 @@ import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal } from "../components";
 
 const METHOD_LABEL = { otp: "OTP at the desk", app: "Approved in app", break_glass: "Emergency (break-glass)" };
-const fmt = (s) => (s ? new Date(s).toLocaleString() : "—");
-const fmtDate = (s) => (s ? new Date(s).toLocaleDateString() : "—");
+const fmtDate = (s) => (s ? new Date(s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
+const fmt = (s) => (s ? `${fmtDate(s)}, ${new Date(s).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "—");
 
 function Loading({ q }) {
   return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null;
@@ -62,7 +62,7 @@ export function HospitalAccess({ embedded }) {
             <tbody>{active.map((g) => (
               <tr key={g.id}><td><b>{g.hospital_name}</b>{g.method === "break_glass" && g.reason ? <div className="muted small">Reason: {g.reason}</div> : null}</td>
                 <td>{g.method === "break_glass" ? <span className="badge red">{METHOD_LABEL[g.method]}</span> : METHOD_LABEL[g.method]}</td>
-                <td>{fmt(g.decided_at)}</td><td>{fmt(g.expires_at)}</td>
+                <td>{fmtDate(g.decided_at)}</td><td>{fmtDate(g.expires_at)}</td>
                 <td><button className="btn danger" onClick={() => act(g.id, "revoke")}>Revoke</button></td></tr>
             ))}</tbody></table>
         ) : <Empty text="No hospital has access to records from other hospitals right now." />}
@@ -178,7 +178,7 @@ function RequestAccessModal({ citizenId, onClose }) {
         <button className="btn section-gap" style={{ width: "100%" }} onClick={verify} disabled={busy || otp.length < 4}>Confirm</button>
       </>)}
       {grant && grant.method === "app" && (<>
-        <p>Request sent. The patient will see it in their CareMyBit app under <b>Hospital access</b>.</p>
+        <p>Request sent. The patient will see it in their CareMyBit app under <b>Sharing</b>.</p>
         <button className="btn section-gap" style={{ width: "100%" }} onClick={check}>I've been told it's approved — check now</button>
       </>)}
     </Modal>

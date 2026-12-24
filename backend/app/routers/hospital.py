@@ -396,6 +396,31 @@ def deactivate_doctor(
     return schemas.MessageResponse(message="Doctor deactivated")
 
 
+@router.post("/doctors/{doctor_id}/reset-password", response_model=dict)
+def reset_doctor_password(
+    doctor_id: str,
+    request: Request,
+    current: CurrentUser = Depends(require_roles("hospital_admin")),
+    hospital: Hospital = Depends(get_current_hospital),
+    db: Session = Depends(get_db),
+):
+    """Issue a new one-time password for one of this hospital's doctors and sign
+    them out everywhere. The password is returned once and never stored."""
+    doc = db.get(Doctor, doctor_id)
+    if not doc or doc.hospital_id != hospital.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Doctor not found")
+    user = db.get(User, doc.user_id) if doc.user_id else None
+    if not user:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "This doctor has no login. Add an email to give them one.")
+    ratelimit.check(request, "doctor-reset", current.id)
+    temp = temporary_password()
+    user.password_hash = hash_password(temp)
+    user.token_version = (user.token_version or 0) + 1
+    write_audit(db, user_id=current.id, role=current.role, action="doctor.password_reset", request=request)
+    db.commit()
+    return {"email": user.email, "first_name": doc.first_name, "last_name": doc.last_name, "temporary_password": temp}
+
+
 # --------------------------- Departments & nurses --------------------------- #
 @router.get("/departments", response_model=list[schemas.DepartmentSchema])
 def list_departments(hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):

@@ -459,11 +459,18 @@ const KIND_BADGE = {
   diagnosis: "red", certificate: "green", document: "blue", vaccination: "green",
 };
 
+function histDate(v) {
+  if (!v) return "";
+  const d = new Date(v);
+  const day = d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  return d.getHours() || d.getMinutes() ? `${day}, ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : day;
+}
+
 export function History() {
   const q = useData("/citizens/timeline");
   return (
     <>
-      <PageTitle title="Medical History" />
+      <PageTitle title="Medical history" />
       <p className="muted">Your complete health timeline — every visit and record with date, time and what it was for.</p>
       <Loading q={q} />
       {q.data && (q.data.length ? (
@@ -475,12 +482,12 @@ export function History() {
                   <span className={`badge ${KIND_BADGE[e.kind] || "blue"}`} style={{ marginRight: 8 }}>{e.kind}</span>
                   {e.title}
                 </h3>
-                <span className="muted" style={{ fontSize: 13 }}>{new Date(e.date).toLocaleString()}</span>
+                <span className="muted" style={{ fontSize: 13 }}>{histDate(e.date)}</span>
               </div>
               {e.description && <div style={{ fontSize: 14 }}>{e.description}</div>}
-              <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>
-                {[e.hospital, e.doctor].filter(Boolean).join(" · ") || ""}
-              </div>
+              {(e.hospital || e.doctor) && (
+                <div className="hist-src">Recorded by {[e.doctor, e.hospital].filter(Boolean).join(", ")}</div>
+              )}
             </div>
           ))}
         </div>

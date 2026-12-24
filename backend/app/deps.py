@@ -91,7 +91,7 @@ def require_active_staff(
     if path.endswith("/hospitals/dashboard"):
         return
     setup = path.endswith("/hospitals/departments") or path.endswith("/hospitals/doctors") \
-        or "/hospitals/doctors/" in path and path.endswith("/deactivate")
+        or "/hospitals/doctors/" in path and (path.endswith("/deactivate") or path.endswith("/reset-password"))
     payload = decode_token(token) if token else None
     if not payload or payload.get("type") != "access" or payload.get("role") not in HOSPITAL_ROLES:
         return
