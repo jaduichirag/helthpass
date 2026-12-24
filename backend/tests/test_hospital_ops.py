@@ -193,3 +193,38 @@ def test_hospital_visit_note_formats_and_print(client, city, metro, ravi_id, rav
     assert client.get(f"/api/v1/visits/{v['id']}/print", headers=metro).status_code == 403
     tl = client.get("/api/v1/citizens/timeline", headers=ravi).json()
     assert any(e["kind"] == "visit" and e["details"] and e["details"][0]["value"] == "Knee pain" for e in tl)
+
+
+def test_waiting_room_screen_shows_tokens_not_names(client, city, ravi_id):
+    docs = client.get(f"{H}/doctors", headers=city).json()
+    sharma = next(d for d in docs if d["email"] == "dr.sharma@cityhospital.in")
+    _, desk = _add_staff(client, city, "receptionist", "desk9@cityhospital.in")
+    # only the admin creates the link; staff and strangers can't
+    assert client.post(f"{H}/display-link", headers=desk).status_code == 403
+    assert client.get("/api/v1/display/" + "x" * 32).status_code == 404
+    link = client.post(f"{H}/display-link", headers=city).json()
+    assert link["enabled"] and link["path"] == f"/display/{link['key']}"
+    a = client.post(f"{H}/appointments", headers=desk, json={"citizen_id": ravi_id, "walk_in": True,
+                                                             "doctor_id": sharma["id"], "reason": "Chest pain"}).json()
+    b = client.post(f"{H}/appointments", headers=desk, json={"citizen_id": ravi_id, "walk_in": True,
+                                                             "doctor_id": sharma["id"]}).json()
+    r = client.get(f"/api/v1/display/{link['key']}")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
+    body = r.text
+    assert "Ravi" not in body and "Patel" not in body and "Chest pain" not in body and "HP-IND" not in body
+    g = next(x for x in r.json()["doctors"] if x["doctor_id"] == sharma["id"])
+    assert {a["token_number"], b["token_number"]} <= set(g["waiting"]) and g["now_serving"] is None
+    # the doctor starts: the token is called on screen
+    doc = _login(client, "dr.sharma@cityhospital.in", "Doctor@123")
+    client.post(f"{H}/appointments/{a['id']}/status", headers=doc, json={"action": "start"})
+    d = client.get(f"/api/v1/display/{link['key']}").json()
+    g = next(x for x in d["doctors"] if x["doctor_id"] == sharma["id"])
+    assert g["now_serving"] == a["token_number"] and a["token_number"] not in g["waiting"]
+    assert d["calls"][0]["token"] == a["token_number"] and d["calls"][0]["doctor"] == "Dr. Anil Sharma"
+    # a new link replaces the old one; turning it off stops the screen
+    link2 = client.post(f"{H}/display-link", headers=city).json()
+    assert client.get(f"/api/v1/display/{link['key']}").status_code == 404
+    assert client.get(f"/api/v1/display/{link2['key']}").status_code == 200
+    assert client.delete(f"{H}/display-link", headers=city).json() == {"enabled": False}
+    assert client.get(f"/api/v1/display/{link2['key']}").status_code == 404
+    assert client.get(f"{H}/display-link", headers=city).json() == {"enabled": False}

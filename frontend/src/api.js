@@ -5,7 +5,7 @@ const SESSION_KEY = "hp_session";
 
 // Backend origin. Empty in dev (Vite proxies /api to :8000); set VITE_API_URL
 // at build time when the API lives on another domain, e.g. on Render.
-const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "") + "/api/v1";
+export const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "") + "/api/v1";
 
 export function saveSession(data) {
   localStorage.setItem(TOKEN_KEY, data.access_token);

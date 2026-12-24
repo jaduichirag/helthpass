@@ -184,6 +184,8 @@ class Hospital(Base):
     status: Mapped[str] = mapped_column(String(50), default="pending")
     admin_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    # SHA-256 of the secret in the waiting-room screen's link; empty when the screen is off.
+    display_key_hash: Mapped[str | None] = mapped_column(String(64))
 
 
 class HospitalDocument(Base):

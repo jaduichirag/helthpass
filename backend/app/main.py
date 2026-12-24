@@ -25,6 +25,7 @@ from .routers import (
     care_access,
     certificates,
     clinical,
+    display,
     citizens,
     consent,
     documents,
@@ -181,3 +182,5 @@ for r in (auth, citizens, medical, certificates, consent, verification,
           api_keys, staff, queue, clinical, hospital, admin, documents, visits, family, care_access, fhir):
     app.include_router(r.router)
 app.include_router(queue.citizen_router)
+app.include_router(display.admin_router)
+app.include_router(display.public_router)
