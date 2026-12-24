@@ -37,7 +37,7 @@ services:
       - key: SUPABASE_BUCKET
         value: documents
       - key: CORS_ORIGINS
-        sync: false # e.g. https://healthpass-web.onrender.com
+        sync: false # e.g. https://caremybit.in,https://www.caremybit.in,https://healthpass-app.onrender.com
       - key: JWT_SECRET
         generateValue: true
       - key: CERT_SIGNING_SECRET
@@ -53,7 +53,7 @@ services:
     headers:
       - path: /*
         name: Content-Security-Policy
-        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://healthpass-api.onrender.com https://fonts.googleapis.com https://fonts.gstatic.com; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+        value: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://api.caremybit.in https://healthpass-api.onrender.com https://fonts.googleapis.com https://fonts.gstatic.com; frame-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
       - path: /*
         name: Strict-Transport-Security
         value: max-age=63072000; includeSubDomains
@@ -76,4 +76,4 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_URL
-        sync: false # e.g. https://healthpass-api.onrender.com
+        sync: false # e.g. https://api.caremybit.in
