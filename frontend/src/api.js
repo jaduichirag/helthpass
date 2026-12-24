@@ -20,8 +20,45 @@ export function saveSession(data) {
       profile_id: data.profile_id,
       healthpass_id: data.healthpass_id,
       name: data.name,
+      acting_by: data.acting_by || undefined,   // a family member opened this account
     })
   );
+}
+
+// ---- Family: open the account of a child or elder you look after, then come back.
+const GUARDIAN_KEY = "hp_guardian";
+
+export function isActing() {
+  return !!getSession()?.acting_by && !!localStorage.getItem(GUARDIAN_KEY);
+}
+
+export async function openFamilyAccount(gid, myName) {
+  if (await offline.hasPending()) {
+    throw new Error("Your offline changes are still being sent. Try again in a moment.");
+  }
+  const data = await api.post(`/family/dependents/${gid}/open`);
+  localStorage.setItem(GUARDIAN_KEY, JSON.stringify({
+    access: localStorage.getItem(TOKEN_KEY), refresh: localStorage.getItem(REFRESH_KEY), session: getSession(),
+  }));
+  saveSession({ ...data, acting_by: myName || "you" });
+}
+
+function restoreGuardian() {
+  const g = JSON.parse(localStorage.getItem(GUARDIAN_KEY) || "null");
+  localStorage.removeItem(GUARDIAN_KEY);
+  if (!g?.access || !g?.session) return false;
+  localStorage.setItem(TOKEN_KEY, g.access);
+  localStorage.setItem(REFRESH_KEY, g.refresh);
+  localStorage.setItem(SESSION_KEY, JSON.stringify(g.session));
+  offline.keepOnlyUser(g.session.user_id);
+  return true;
+}
+
+export async function backToMyAccount(note = "") {
+  // End the session that was opened for the family member, then return.
+  try { await api.post("/auth/logout", { refresh_token: localStorage.getItem(REFRESH_KEY) }); } catch { /* offline */ }
+  if (restoreGuardian()) window.location.assign("/family" + note);
+  else { clearSession(); window.location.assign("/login"); }
 }
 
 export function getSession() {
@@ -33,6 +70,7 @@ export function getSession() {
 }
 
 export function clearSession() {
+  localStorage.removeItem(GUARDIAN_KEY);
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(SESSION_KEY);
@@ -68,6 +106,8 @@ async function refreshSession() {
 }
 
 function sessionEnded() {
+  // A family member's account that is no longer theirs to open: go back to your own.
+  if (isActing() && restoreGuardian()) { window.location.assign("/family?ended=1"); return; }
   clearSession();
   if (!/^\/(login|register)?$/.test(window.location.pathname)) {
     window.location.assign("/login?expired=1");

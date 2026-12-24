@@ -153,6 +153,26 @@ class FamilyMember(Base):
     relationship_type: Mapped[str] = mapped_column(String(50))
     shared_scope: Mapped[str] = mapped_column(String(20), default="none")
     access_granted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # The owner lets doctors treating this relative see the NAMES of the owner's
+    # long-term conditions, as family medical history. Nothing else.
+    share_history: Mapped[bool | None] = mapped_column(Boolean, default=False)
+
+
+class Guardianship(Base):
+    """`guardian_citizen_id` looks after `ward_citizen_id`: a child, or an elder
+    without a phone. The guardian can open the ward's records and receives their
+    OTPs while the ward has no phone of their own. Under 18 only the guardian can
+    end it; from 18, once the ward has their own phone, the ward decides to stay
+    connected (the link becomes an ordinary family connection) or to leave."""
+    __tablename__ = "guardianships"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    ward_citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    guardian_citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    relationship_type: Mapped[str] = mapped_column(String(50))  # what the ward is to the guardian: Son, Mother...
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active | ended
+    ended_reason: Mapped[str | None] = mapped_column(String(50))
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    ended_date: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class FamilyHistory(Base):

@@ -966,3 +966,23 @@ button.tab.active { background: #fff; color: var(--blue-dark); }
 .or-line { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; margin: 16px 0 2px; }
 .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: #e5eaf1; }
 .scan-tip { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; background: #f3f8ff; }
+
+/* Looking after a family member's account */
+.acting-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: #fff4e5; border-bottom: 1px solid #f6d7a8; color: #7a4a0c; padding: 10px 24px; font-size: 14px; font-weight: 600; }
+.acting-bar .linkbtn { margin: 0; font-size: 14px; }
+.fam-av { border-radius: 50%; display: inline-grid; place-items: center; color: #fff; font-weight: 700; flex: none; }
+.fam-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; border-top: 1px solid #eef2f6; }
+.fam-row:first-of-type { border-top: 0; }
+.fam-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.fam-main small { color: var(--muted); font-size: 12.5px; }
+.fam-actions { display: flex; flex-direction: column; gap: 6px; }
+.fam-check { display: flex; gap: 8px; align-items: flex-start; font-weight: 500; font-size: 13px; color: #334155; margin-top: 8px; cursor: pointer; }
+.fam-check input { width: auto; margin-top: 2px; }
+.note-box { background: #f3f8ff; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #33507a; margin-top: 12px; line-height: 1.45; }
+.grown-card { border: 2px solid #169a6b; }
+.soft-card { background: #f8fafc; }
+@media (max-width: 600px) { .fam-row { flex-wrap: wrap; } .fam-actions { flex-direction: row; width: 100%; } .fam-actions .btn { flex: 1; } }
+small.block { display: block; font-size: 12px; }
+.carer-note { margin-top: 12px; }
+.badge.orange { background: #fff4e5; color: #b45309; }

@@ -171,7 +171,7 @@ export function PatientSearch() {
         <div className="card section-gap"><table>
           <thead><tr><th>{t("Name")}</th><th>{t("CareMyBit ID")}</th><th>{t("Age")}</th><th>{t("Gender")}</th><th></th></tr></thead>
           <tbody>{results.map((p) => (
-            <tr key={p.citizen_id}><td>{p.name}</td><td>{p.healthpass_id}</td><td>{p.age ?? "—"}</td><td>{p.gender ? t(p.gender) : ""}</td>
+            <tr key={p.citizen_id}><td>{p.name}{p.looked_after_by && <small className="muted block">{t("Looked after by {who}", { who: p.looked_after_by })}</small>}</td><td>{p.healthpass_id}</td><td>{p.age ?? "—"}</td><td>{p.gender ? t(p.gender) : ""}</td>
               <td><Link className="btn secondary" to={`/h/patients/${p.citizen_id}`}>{t("Open")}</Link></td></tr>
           ))}</tbody>
         </table></div>
@@ -313,6 +313,34 @@ function buildTimeline(d) {
   return items.sort((a, b) => (b.date || 0) - (a.date || 0));
 }
 
+// Who looks after a child or elder without a phone, and where the consent OTP goes.
+function CarerNote({ family }) {
+  if (!family?.looked_after_by?.length) return null;
+  const who = family.looked_after_by.map((g) => `${g.name} (${t(g.relationship)})`).join(", ");
+  return (
+    <div className="alert-strip soft carer-note">
+      <div>{t("Looked after by {who}.", { who })} {family.otp_goes_to ? t("The consent OTP goes to {phone}.", { phone: family.otp_goes_to }) : ""}</div>
+    </div>
+  );
+}
+
+function FamilyHistoryCard({ family }) {
+  if (!family || family.history == null) return null;
+  return (
+    <div className="card section-gap">
+      <h3>{t("Family history")}</h3>
+      <p className="muted small" style={{ marginTop: 2 }}>{t("Only long-term condition names, from relatives who allowed it, plus what the family wrote themselves.")}</p>
+      {family.history.length ? (
+        <table><thead><tr><th>{t("Relative")}</th><th>{t("Condition")}</th><th>{t("Source")}</th></tr></thead>
+          <tbody>{family.history.map((h, i) => (
+            <tr key={i}><td>{h.relative}</td><td>{h.condition}{h.note ? <small className="muted"> · {h.note}</small> : null}</td>
+              <td>{h.source === "record" ? <span className="badge blue">{t("Hospital record")}</span> : <span className="badge orange">{t("Written by family")}</span>}</td></tr>
+          ))}</tbody></table>
+      ) : <p className="muted small">{t("No family history shared yet.")}</p>}
+    </div>
+  );
+}
+
 export function PatientProfile() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
@@ -368,7 +396,9 @@ export function PatientProfile() {
         </div>
       )}
 
+      <CarerNote family={d.family} />
       {d.access && <AccessPanel citizenId={id} access={d.access} onChange={q.reload} />}
+      <FamilyHistoryCard family={d.family} />
 
       <div className="ptabs" role="tablist">
         {tabs.map(([k, label, n]) => (
@@ -678,6 +708,7 @@ function FrontDeskProfile({ d, id, reload }) {
           </div>
         </div>
       </div>
+      <CarerNote family={d.family} />
       {d.access && <AccessPanel citizenId={id} access={d.access} onChange={reload} />}
       <FrontDeskPanel citizenId={id} patient={{ citizen_id: id, name: `${p.first_name} ${p.last_name || ""}`.trim(), healthpass_id: p.healthpass_id, age: d.age, gender: p.gender }} />
     </>

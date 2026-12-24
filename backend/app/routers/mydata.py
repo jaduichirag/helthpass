@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from .. import privacy, ratelimit, services
 from ..config import settings
 from ..database import get_db
-from ..deps import (CurrentUser, get_current_citizen, get_current_hospital, get_current_user, require_active_staff,
+from ..deps import (CurrentUser, no_family_acting, get_current_citizen, get_current_hospital, get_current_user, require_active_staff,
                     require_roles, write_audit)
 from ..models import Citizen, Notification, User
 
@@ -47,7 +47,7 @@ def deletion_status(citizen: Citizen = Depends(get_current_citizen), db: Session
 
 @router.post("/deletion/otp")
 def deletion_otp(request: Request, citizen: Citizen = Depends(get_current_citizen),
-                 current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+                 current: CurrentUser = Depends(no_family_acting), db: Session = Depends(get_db)):
     """Send an OTP to the patient's mobile to confirm it is really them."""
     ratelimit.check(request, "request-otp", current.id)
     user = db.get(User, citizen.user_id)
@@ -64,7 +64,7 @@ class DeletionBody(BaseModel):
 
 @router.post("/deletion")
 def request_deletion(body: DeletionBody, request: Request, citizen: Citizen = Depends(get_current_citizen),
-                     current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+                     current: CurrentUser = Depends(no_family_acting), db: Session = Depends(get_db)):
     ratelimit.check(request, "verify-otp", current.id)
     user = db.get(User, citizen.user_id)
     if not (user.mobile_number and services.otp.verify(user.mobile_number, body.otp.strip())):
@@ -87,7 +87,7 @@ def request_deletion(body: DeletionBody, request: Request, citizen: Citizen = De
 
 @router.delete("/deletion")
 def cancel_deletion(request: Request, citizen: Citizen = Depends(get_current_citizen),
-                    current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+                    current: CurrentUser = Depends(no_family_acting), db: Session = Depends(get_db)):
     user = db.get(User, citizen.user_id)
     if user.deletion_requested_at:
         user.deletion_requested_at = None

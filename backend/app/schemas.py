@@ -412,6 +412,7 @@ class PatientSearchResult(BaseModel):
     name: str
     age: int | None = None
     gender: str | None = None
+    looked_after_by: str | None = None   # e.g. "Ravi Patel (Father)" for a child without a phone
 
 
 # ----------------------------- Admin / misc ----------------------------- #
@@ -534,10 +535,12 @@ class FamilyAddRequest(BaseModel):
     relationship: str
     name: str | None = None
     shared_scope: str = "none"  # how much of MY data this relative may see
+    share_history: bool = False  # doctors treating them may see the names of my long-term conditions
 
 
 class FamilyAccessUpdate(BaseModel):
     shared_scope: str  # none/emergency/summary/full
+    share_history: bool | None = None
 
 
 class FamilyMemberOut(BaseModel):
@@ -547,6 +550,7 @@ class FamilyMemberOut(BaseModel):
     member_healthpass_id: str | None = None
     linked: bool = False           # true if relative has a CareMyBit account
     shared_scope: str = "none"     # what I share with them
+    share_history: bool = False
 
 
 class SharedWithMe(BaseModel):

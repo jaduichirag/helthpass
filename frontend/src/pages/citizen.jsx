@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useData } from "../hooks";
 import { t, locale } from "../i18n";
 import { Badge, PageTitle, Empty, Modal, BrandMark, ActivityFeed, GettingStarted, PageLoader } from "../components";
+import { PeopleILookAfter, MyCarers } from "./family";
 
 function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
 
@@ -41,6 +42,7 @@ export function CitizenDashboard() {
         </div>
       </div>
 
+      <MyCarers compact />
       {del.data?.scheduled && (
         <div className="alert-strip danger-strip">
           <div><b>{t("Your account is closed")}</b>{del.data.keep_forever ? `. ${t("Your records are kept permanently.")}` : ` ${t("and will be deleted on {date}.", { date: new Date(del.data.delete_on).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" }) })}`}</div>
@@ -578,11 +580,15 @@ export function Family() {
 
   return (
     <>
-      <PageTitle title="Family" />
+      <PageTitle title="My family" />
+      <p className="muted" style={{ marginTop: -6 }}>{t("Look after family members who have no phone, and connect with relatives who have their own CareMyBit.")}</p>
+      <MyCarers />
+      <PeopleILookAfter />
       {err && <div className="error">{err}</div>}
 
-      <div className="card">
-        <h3>Add a family member (by Aadhaar)</h3>
+      <div className="card section-gap">
+        <h3>{t("Connect a relative with CareMyBit")}</h3>
+        <p className="muted small" style={{ marginTop: 2 }}>{t("For relatives who have their own CareMyBit ID. You choose what they can see of yours; they choose what you can see of theirs.")}</p>
         <div className="row">
           <input placeholder="Aadhaar number (12 digits)" maxLength={12} value={form.aadhaar_number}
             onChange={(e) => setForm({ ...form, aadhaar_number: e.target.value })} />
@@ -595,15 +601,16 @@ export function Family() {
         <select value={form.shared_scope} onChange={(e) => setForm({ ...form, shared_scope: e.target.value })}>
           {SCOPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <button className="btn section-gap" onClick={add} disabled={form.aadhaar_number.length !== 12}>Add family member</button>
-        <p className="muted" style={{ fontSize: 12 }}>If the Aadhaar belongs to a registered citizen, their account is linked. Choose "Don't share" to add them without giving data access.</p>
+        <label className="fam-check"><input type="checkbox" checked={!!form.share_history} onChange={(e) => setForm({ ...form, share_history: e.target.checked })} />
+          {t("Let their doctors see the names of my long-term conditions (family history)")}</label>
+        <button className="btn section-gap" onClick={add} disabled={form.aadhaar_number.length !== 12}>{t("Connect")}</button>
       </div>
 
       <div className="card section-gap">
-        <h3>My family</h3>
+        <h3>{t("Connected family")}</h3>
         {!fam.data && !fam.error && <PageLoader />}
         {fam.data && (fam.data.length ? (
-          <table><thead><tr><th>Name</th><th>Relationship</th><th>Account</th><th>I share with them</th><th></th></tr></thead>
+          <table><thead><tr><th>Name</th><th>Relationship</th><th>Account</th><th>I share with them</th><th>{t("Family history")}</th><th></th></tr></thead>
             <tbody>{fam.data.map((m) => (
               <tr key={m.id}>
                 <td>{m.name}</td><td>{m.relationship}</td>
@@ -613,10 +620,14 @@ export function Family() {
                     {SCOPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </td>
+                <td><label className="fam-check" style={{ margin: 0 }} title={t("Their doctors may see the names of my long-term conditions")}>
+                  <input type="checkbox" checked={!!m.share_history} disabled={!m.linked}
+                    onChange={async (e) => { await api.put(`/family/${m.id}/access`, { shared_scope: m.shared_scope, share_history: e.target.checked }); fam.reload(); }} />
+                  {t("Share")}</label></td>
                 <td><button className="btn danger" onClick={() => removeMember(m.id)}>Remove</button></td>
               </tr>
             ))}</tbody></table>
-        ) : <Empty text="No family members yet. Add a parent, child or partner above." />)}
+        ) : <Empty text="No connected relatives yet." />)}
       </div>
 
       <div className="card section-gap">

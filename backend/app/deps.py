@@ -21,10 +21,12 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/login", auto_error=Fa
 
 
 class CurrentUser:
-    def __init__(self, user: User, role: str):
+    def __init__(self, user: User, role: str, acting_by: str | None = None):
         self.user = user
         self.role = role
         self.id = user.id
+        # Set when a family member opened this person's records (their user id).
+        self.acting_by = acting_by
 
 
 def get_current_user(
@@ -37,7 +39,7 @@ def get_current_user(
     if not payload or payload.get("type") != "access":
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
     user = session_user(db, payload)
-    return CurrentUser(user, payload.get("role", user.user_type))
+    return CurrentUser(user, payload.get("role", user.user_type), payload.get("act"))
 
 
 def session_user(db: Session, payload: dict) -> User:
@@ -52,6 +54,14 @@ def session_user(db: Session, payload: dict) -> User:
     jti = payload.get("jti")
     if jti and db.get(RevokedToken, jti):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session ended. Please log in again.")
+    act = payload.get("act")
+    if act:
+        # Opened by a family member: only while they still look after this person
+        # and their own account is in good standing.
+        from . import guardians
+        guardian = db.get(User, act)
+        if not guardian or guardian.status == "suspended" or not guardians.managing(db, act, user.id):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "You no longer look after this account.")
     return user
 
 
@@ -160,6 +170,13 @@ def require_roles(*roles: str):
 
 
 # --- convenience resolvers ------------------------------------------------- #
+def no_family_acting(current: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+    """For steps only the person themselves may take (deleting the account, the login phone)."""
+    if current.acting_by:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the account holder can do this.")
+    return current
+
+
 def get_current_citizen(
     current: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),

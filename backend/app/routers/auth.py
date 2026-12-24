@@ -43,10 +43,11 @@ def _profile_name(citizen: Citizen) -> str:
 
 
 def _tokens_for(user: User, role: str, profile_id: str | None = None,
-                healthpass_id: str | None = None, name: str | None = None) -> schemas.TokenResponse:
+                healthpass_id: str | None = None, name: str | None = None,
+                act: str | None = None) -> schemas.TokenResponse:
     return schemas.TokenResponse(
-        access_token=create_access_token(user.id, role, user.token_version or 0),
-        refresh_token=create_refresh_token(user.id, role, user.token_version or 0),
+        access_token=create_access_token(user.id, role, user.token_version or 0, act),
+        refresh_token=create_refresh_token(user.id, role, user.token_version or 0, act),
         role=role,
         user_id=user.id,
         profile_id=profile_id,
@@ -231,7 +232,7 @@ def refresh(body: schemas.RefreshRequest, db: Session = Depends(get_db), request
     # Rotation: each refresh token works once. A stolen copy stops working as
     # soon as either party uses it.
     revoke_token(db, payload)
-    return _tokens_for(user, payload.get("role", user.user_type))
+    return _tokens_for(user, payload.get("role", user.user_type), act=payload.get("act"))
 
 
 @router.post("/logout", response_model=schemas.MessageResponse)
@@ -256,6 +257,8 @@ def logout(body: schemas.LogoutRequest | None = None, token: str | None = Depend
 def logout_all(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db),
                request: Request = None):
     """Sign out of every device, this one included."""
+    if current.acting_by:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the account holder can do this.")
     end_all_sessions(db, current.user)
     write_audit(db, user_id=current.id, role=current.role, action="auth.logout_all", request=request)
     return schemas.MessageResponse(message="Signed out of all devices")

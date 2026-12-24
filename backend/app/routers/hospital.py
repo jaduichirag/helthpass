@@ -182,6 +182,14 @@ def search_patients(
                    if services.aadhaar.matches(c.aadhaar_encrypted, digits)]
     elif digits.isdigit():
         matches = query.filter(User.mobile_number == digits).limit(5).all() if len(digits) >= 10 else []
+        # A parent gives their own number for a child (or an elder) they look after.
+        from ..models import Guardianship
+        for m in list(matches):
+            for g in db.query(Guardianship).filter(Guardianship.guardian_citizen_id == m.id,
+                                                   Guardianship.status == "active"):
+                w = db.get(Citizen, g.ward_citizen_id)
+                if w and w not in matches and not db.get(User, w.user_id).deletion_requested_at:
+                    matches.append(w)
     elif q.upper().startswith("HP-"):
         matches = query.filter(func.upper(Citizen.healthpass_id) == q.upper()).limit(1).all()
     else:
@@ -193,6 +201,15 @@ def search_patients(
             .all()
         )
     write_audit(db, user_id=current.id, role=current.role, action="patient.search", request=request)
+    from .. import guardians
+
+    def _carer(c):
+        for g in guardians.active_for_ward(db, c.id):
+            if guardians.can_manage(db, g):
+                gc = db.get(Citizen, g.guardian_citizen_id)
+                if gc:
+                    return f"{gc.first_name} {gc.last_name or ''}".strip() + f" ({guardians.inverse(g.relationship_type, gc.gender)})"
+        return None
     return [
         schemas.PatientSearchResult(
             citizen_id=c.id,
@@ -200,6 +217,7 @@ def search_patients(
             name=f"{c.first_name} {c.last_name or ''}".strip(),
             age=_age(c.dob),
             gender=c.gender,
+            looked_after_by=_carer(c),
         )
         for c in matches
     ]
@@ -263,6 +281,19 @@ def patient_profile(
     if not citizen:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Patient not found")
     grant = care_access.active_grant(db, citizen.id, hospital.id)
+    from .. import guardians
+    from .family import family_history_for
+    looked_after = []
+    for g in guardians.active_for_ward(db, citizen.id):
+        if not guardians.can_manage(db, g):
+            continue
+        gc = db.get(Citizen, g.guardian_citizen_id)
+        if gc:
+            looked_after.append({"name": f"{gc.first_name} {gc.last_name or ''}".strip(),
+                                 "relationship": guardians.inverse(g.relationship_type, gc.gender)})
+    otp_to = guardians.mask(guardians.contact_mobile(db, citizen))
+    family = {"looked_after_by": looked_after, "otp_goes_to": otp_to,
+              "own_phone": guardians.has_phone(db, citizen)}
     if current.role == "receptionist":
         # The front desk sees who the patient is and their appointments here, never medical records.
         write_audit(db, user_id=current.id, role=current.role, action="patient.profile.viewed:front-desk",
@@ -271,7 +302,7 @@ def patient_profile(
         prof.pop("insurance_info", None)
         empty = {k: [] for k in ("diseases", "prescriptions", "surgeries", "reports", "vaccinations", "certificates",
                                  "allergies", "visits", "documents", "vitals", "admissions", "referrals", "scans")}
-        return {"profile": prof, "age": _age(citizen.dob), "front_desk": True, **empty,
+        return {"profile": prof, "age": _age(citizen.dob), "front_desk": True, **empty, "family": family,
                 "access": {"full_access": grant is not None, "grant": care_access.serialize(db, grant) if grant else None,
                            "hidden_records": 0, "hospital_name": hospital.hospital_name}}
     full = grant is not None
@@ -337,6 +368,8 @@ def patient_profile(
             for d in documents
         ],
     }
+    # Family history is medical: only with the patient's consent for full history.
+    result["family"] = {**family, "history": family_history_for(db, citizen) if full else None}
     result["access"] = {
         "full_access": full,
         "grant": care_access.serialize(db, grant) if grant else None,

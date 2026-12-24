@@ -137,8 +137,9 @@ def request_access(
                 f"{hospital.hospital_name} opened your full medical history in an emergency "
                 f"for {BREAK_GLASS_HOURS} hours. Reason: {reason}. You can revoke it in Hospital access.")
     elif method == "otp":
-        user = db.get(User, citizen.user_id)
-        if not user or not user.mobile_number:
+        from . import guardians
+        # A child or elder without a phone: the OTP goes to the family member who looks after them.
+        if not guardians.contact_mobile(db, citizen):
             raise HTTPException(status.HTTP_400_BAD_REQUEST,
                                 "Patient has no mobile number on file; use in-app approval instead")
         services.otp.send(_otp_key(grant))

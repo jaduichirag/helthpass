@@ -47,7 +47,8 @@ def temporary_password() -> str:
     return f"Hp-{secrets.token_urlsafe(9)}{secrets.randbelow(10)}"
 
 
-def _create_token(subject: str, token_type: str, role: str, expires_minutes: int, version: int = 0) -> str:
+def _create_token(subject: str, token_type: str, role: str, expires_minutes: int, version: int = 0,
+                  act: str | None = None) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": subject,
@@ -59,15 +60,18 @@ def _create_token(subject: str, token_type: str, role: str, expires_minutes: int
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=expires_minutes)).timestamp()),
     }
+    if act:
+        # A family member opened this person's records: "act" is the guardian's user id.
+        payload["act"] = act
     return jwt.encode(payload, settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
 
 
-def create_access_token(subject: str, role: str, version: int = 0) -> str:
-    return _create_token(subject, "access", role, settings.ACCESS_TOKEN_EXPIRE_MINUTES, version)
+def create_access_token(subject: str, role: str, version: int = 0, act: str | None = None) -> str:
+    return _create_token(subject, "access", role, settings.ACCESS_TOKEN_EXPIRE_MINUTES, version, act)
 
 
-def create_refresh_token(subject: str, role: str, version: int = 0) -> str:
-    return _create_token(subject, "refresh", role, settings.REFRESH_TOKEN_EXPIRE_MINUTES, version)
+def create_refresh_token(subject: str, role: str, version: int = 0, act: str | None = None) -> str:
+    return _create_token(subject, "refresh", role, settings.REFRESH_TOKEN_EXPIRE_MINUTES, version, act)
 
 
 def decode_token(token: str) -> dict | None:

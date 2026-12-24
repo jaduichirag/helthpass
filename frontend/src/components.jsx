@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
-import { api, getRefreshToken, onBusy } from "./api";
+import { api, getRefreshToken, onBusy, isActing, backToMyAccount } from "./api";
 import { describeAction, roleLabel, when } from "./activity";
 import { FIRST_STEPS } from "./guides";
 import { HospitalSwitcher } from "./pages/operations";
@@ -175,7 +175,10 @@ export function Layout({ children }) {
       return (!f || has(f)) && (!p || can(p));
     })])
     .filter(([, links]) => links.length);
+  const acting = isActing();
   const doLogout = async (reason) => {
+    // In a family member's account, "log out" goes back to your own.
+    if (acting && reason !== "idle") { await backToMyAccount(); return; }
     // Changes made offline and not yet sent: ask before throwing them away. An automatic
     // (idle) log-out keeps them, and they are sent after this user logs in again.
     const unsent = await offline.pendingCount();
@@ -231,8 +234,14 @@ export function Layout({ children }) {
           </div>
           <LangPicker />
           <InstallButton />
-          <button className="btn ghost" onClick={() => doLogout()}>{t("Log out")}</button>
+          <button className="btn ghost" onClick={() => doLogout()}>{acting ? t("My account") : t("Log out")}</button>
         </header>
+        {acting && (
+          <div className="acting-bar" role="status">
+            <span>{t("You are looking after {name}'s records.", { name: session?.name })}</span>
+            <button type="button" className="linkbtn" onClick={() => backToMyAccount()}>{t("Back to my account")}</button>
+          </div>
+        )}
         <OfflineBar />
         <main className="content">{children}</main>
       </div>

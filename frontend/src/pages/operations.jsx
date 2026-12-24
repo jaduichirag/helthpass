@@ -73,6 +73,7 @@ export function PatientPicker({ value, onChange }) {
         <ul className="pick-list">{rows.map((p) => (
           <li key={p.citizen_id}><button type="button" onClick={() => onChange(p)}>
             <b>{p.name}</b><small>{[p.healthpass_id, p.age != null && `${p.age} yrs`, p.gender].filter(Boolean).join(" · ")}</small>
+            {p.looked_after_by && <small>{t("Looked after by {who}", { who: p.looked_after_by })}</small>}
           </button></li>
         ))}</ul>
       ) : <p className="muted small">{t("No patient found.")} <Link to="/h/register-patient">{t("Register a new patient")}</Link></p>)}
