@@ -293,11 +293,12 @@ export function configure(fetcher) {
 // ------------------------------------------------------------------ patients: ready offline
 // A patient's own records, saved on their phone in the background while online, so the
 // health card, history, prescriptions and the rest open even with no internet.
+// Most important first: if the connection drops halfway, these are already saved.
 const PATIENT_PAGES = [
-  "/citizens/dashboard", "/citizens/qr", "/citizens/profile", "/citizens/timeline", "/citizens/emergency-profile",
-  "/citizens/notifications", "/citizens/access-logs", "/appointments/mine", "/care-access/mine",
-  "/diseases", "/prescriptions", "/surgeries", "/reports", "/vaccinations", "/certificates", "/documents",
-  "/family", "/family/history", "/family/shared-with-me", "/consents", "/consents/verification-requests",
+  "/citizens/dashboard", "/citizens/qr", "/citizens/emergency-profile", "/prescriptions", "/citizens/timeline",
+  "/diseases", "/reports", "/certificates", "/vaccinations", "/documents", "/surgeries", "/citizens/profile",
+  "/appointments/mine", "/care-access/mine", "/citizens/notifications", "/family", "/family/history",
+  "/family/shared-with-me", "/consents", "/consents/verification-requests", "/citizens/access-logs",
   "/citizens/me/deletion",
 ];
 const READY_EVERY = 20 * 60 * 1000;
@@ -308,10 +309,18 @@ export async function keepPatientReady(force = false) {
   const mark = `cmb_ready_${u}`;
   if (!force && Date.now() - Number(localStorage.getItem(mark) || 0) < READY_EVERY) return;
   localStorage.setItem(mark, String(Date.now()));
-  for (const path of PATIENT_PAGES) {
-    try {
-      const res = await sender(path, { method: "GET" });
-      if (res.ok) await remember(path, await res.json());
-    } catch { return; } // connection dropped: try again next time
-  }
+  // A few at a time: quick on a slow connection, without flooding the server.
+  const queue = [...PATIENT_PAGES];
+  let dropped = false;
+  const worker = async () => {
+    while (queue.length && !dropped) {
+      const path = queue.shift();
+      try {
+        const res = await sender(path, { method: "GET" });
+        if (res.ok) await remember(path, await res.json());
+      } catch { dropped = true; } // connection dropped: try again next time
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (dropped) localStorage.removeItem(mark);
 }
