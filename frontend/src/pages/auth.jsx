@@ -20,84 +20,124 @@ function AuthShell({ children }) {
   );
 }
 
+const SIDE_KEY = "cmb_login_side";
+
+function PatientLogin({ onDone, setNote }) {
+  const [identifier, setId] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { demo_otp } = usePublicConfig();
+  const sendOtp = async () => {
+    setErr(""); setNote("");
+    try {
+      await api.post("/auth/request-otp", { identifier: identifier.trim() }, false);
+      setOtpSent(true);
+      setNote(demo_otp ? t("If this number is registered, an OTP has been sent. Demo mode: use 123456.")
+        : t("If this number is registered, an OTP has been sent to it."));
+    } catch (e) { setErr(e.message); }
+  };
+  const submit = async (e) => {
+    e.preventDefault(); if (busy) return; setErr(""); setBusy(true);
+    try {
+      if (!otpSent) await sendOtp();
+      else onDone(await api.post("/auth/login", { identifier: identifier.trim(), otp: otp.trim() }, false));
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="login-half" aria-labelledby="lh-patient">
+      <div className="login-kick">{t("Patients")}</div>
+      <h2 id="lh-patient">{t("Log in with your mobile")}</h2>
+      <p className="login-desc">{t("We send a 6-digit OTP to your phone.")}</p>
+      {err && <div className="error">{err}</div>}
+      <form onSubmit={submit}>
+        <label htmlFor="pl-id">{t("Mobile number or CareMyBit ID")}</label>
+        <input id="pl-id" value={identifier} onChange={(e) => { setId(e.target.value); setOtpSent(false); }}
+          placeholder="99900 00001" inputMode="text" autoComplete="username" required />
+        {otpSent && (<>
+          <label htmlFor="pl-otp">{t("OTP")}</label>
+          <input id="pl-otp" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={t("6-digit code")}
+            inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus required />
+        </>)}
+        <button className="btn btn-block login-btn" disabled={busy}>{otpSent ? t("Log in") : t("Send OTP")}</button>
+        {otpSent && <button type="button" className="linkbtn" onClick={sendOtp}>{t("Resend OTP")}</button>}
+      </form>
+      <div className="login-foot">{t("New here?")} <Link to="/register">{t("Create your CareMyBit ID")}</Link></div>
+    </section>
+  );
+}
+
+function StaffLogin({ onDone }) {
+  const [identifier, setId] = useState("");
+  const [password, setPw] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const submit = async (e) => {
+    e.preventDefault(); if (busy) return; setErr(""); setBusy(true);
+    try { onDone(await api.post("/auth/login", { identifier: identifier.trim(), password }, false)); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="login-half staff" aria-labelledby="lh-staff">
+      <div className="login-kick">{t("Hospital staff")}</div>
+      <h2 id="lh-staff">{t("Log in with your email")}</h2>
+      <p className="login-desc">{t("Doctors, nurses, reception and admins.")}</p>
+      {err && <div className="error">{err}</div>}
+      <form onSubmit={submit}>
+        <label htmlFor="sl-email">{t("Email")}</label>
+        <input id="sl-email" type="email" value={identifier} onChange={(e) => setId(e.target.value)}
+          placeholder={t("you@gmail.com or you@hospital.in")} autoComplete="username" required />
+        <label htmlFor="sl-pw">{t("Password")}</label>
+        <input id="sl-pw" type="password" value={password} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required />
+        <button className="btn btn-block login-btn green" disabled={busy}>{t("Log in")}</button>
+      </form>
+      <div className="login-foot">{t("New hospital?")} <Link to="/register-hospital">{t("Register your hospital")}</Link></div>
+    </section>
+  );
+}
+
 export function Login() {
   const { login } = useAuth();
   const nav = useNavigate();
-  const [mode, setMode] = useState("citizen");
-  const [identifier, setId] = useState("");
-  const [otp, setOtp] = useState("");
-  const [password, setPw] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [err, setErr] = useState("");
   const [params] = useSearchParams();
-  const [msg, setMsg] = useState(
+  const [side, setSideState] = useState(() =>
+    params.get("as") === "staff" ? "staff" : params.get("as") === "patient" ? "patient" : (localStorage.getItem(SIDE_KEY) || "patient"));
+  const setSide = (v) => { setSideState(v); localStorage.setItem(SIDE_KEY, v); };
+  const [note, setNote] = useState(
     params.get("idle") ? t("You were signed out after a period of inactivity, to keep your records safe.")
       : params.get("expired") ? t("Your session ended. Please log in again.")
       : params.get("deleted") ? (params.get("deleted") === "never"
         ? t("Your account is closed. A hospital that treated you keeps records permanently, so they won't be erased. Log in any time to reopen it.")
         : t("Your account is closed and will be deleted on {date}. Changed your mind? Log in before then and choose Keep my account.", { date: params.get("deleted") }))
       : "");
-  const { demo_otp } = usePublicConfig();
-
-  const sendOtp = async () => {
-    setErr(""); setMsg("");
-    try {
-      await api.post("/auth/request-otp", { identifier }, false);
-      setOtpSent(true);
-      setMsg(demo_otp ? t("If this number is registered, an OTP has been sent. Demo mode: use 123456.")
-        : t("If this number is registered, an OTP has been sent to it."));
-    } catch (e) { setErr(e.message); }
+  const done = (data) => {
+    localStorage.setItem(SIDE_KEY, data.role === "citizen" ? "patient" : "staff");
+    login(data); nav(DASHBOARD_PATH[data.role] || "/");
   };
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setErr("");
-    if (mode === "citizen" && !otpSent) { await sendOtp(); return; }
-    try {
-      const body = mode === "citizen" ? { identifier, otp } : { identifier, password };
-      const data = await api.post("/auth/login", body, false);
-      login(data);
-      nav(DASHBOARD_PATH[data.role] || "/");
-    } catch (e) { setErr(e.message); }
-  };
-
   return (
-    <AuthShell>
-      <div className="tabs">
-        <div className={`tab ${mode === "citizen" ? "active" : ""}`} onClick={() => setMode("citizen")}>{t("Citizen")}</div>
-        <div className={`tab ${mode === "staff" ? "active" : ""}`} onClick={() => setMode("staff")}>{t("Staff & organizations")}</div>
+    <div className="login-page">
+      <header className="login-top">
+        <div>
+          <Link to="/" className="login-brand">Care<span>My</span>Bit</Link>
+          <div className="login-tag">{t("Every bit of your health, in one place.")}</div>
+        </div>
+        <LangPicker />
+      </header>
+      {note && <div className="success login-note" role="status">{note}</div>}
+      <div className="login-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={side === "patient"} className={side === "patient" ? "on" : ""} onClick={() => setSide("patient")}>{t("Patient")}</button>
+        <button type="button" role="tab" aria-selected={side === "staff"} className={side === "staff" ? "on" : ""} onClick={() => setSide("staff")}>{t("Hospital staff")}</button>
       </div>
-      {err && <div className="error">{err}</div>}
-      {msg && <div className="success">{msg}</div>}
-      <form onSubmit={submit}>
-        <label>{mode === "citizen" ? t("Mobile number or CareMyBit ID") : t("Email")}</label>
-        <input value={identifier} onChange={(e) => setId(e.target.value)} placeholder={mode === "citizen" ? "9990000001 or HP-IND-GJ-..." : "you@org.in"} required />
-        {mode === "citizen" ? (
-          <>
-            {!otpSent ? null : (
-              <>
-                <label>{t("OTP")}</label>
-                <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={t("6-digit code")} inputMode="numeric" autoComplete="one-time-code" required />
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <label>{t("Password")}</label>
-            <input type="password" value={password} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required />
-          </>
-        )}
-        <button className="btn btn-block" style={{ marginTop: 18 }}>
-          {mode === "citizen" && !otpSent ? t("Send OTP") : t("Log in")}
-        </button>
-        {mode === "citizen" && otpSent && (
-          <button type="button" className="linkbtn" onClick={sendOtp}>{t("Resend OTP")}</button>
-        )}
-      </form>
-      <div className="auth-foot">
-        {t("New here?")} <Link to="/register">{t("Create your CareMyBit ID")}</Link><span>·</span><Link to="/register-hospital">{t("Register a hospital")}</Link>
+      <main className={`login-split show-${side}`}>
+        <PatientLogin onDone={done} setNote={setNote} />
+        <StaffLogin onDone={done} />
+      </main>
+      <div className="login-below">
+        {t("Checking a certificate?")} <Link to="/verify">{t("Verify a certificate")}</Link>
+        <span aria-hidden="true">·</span><Link to="/">{t("Back to home")}</Link>
       </div>
-    </AuthShell>
+    </div>
   );
 }
 

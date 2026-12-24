@@ -179,5 +179,15 @@
 "Doctor {name}": "डॉक्टर {name}",
 "the doctor": "डॉक्टर",
 "By continuing you agree to the {terms} and the {privacy}.": "आगे बढ़कर आप {terms} और {privacy} से सहमत होते हैं।",
-"Any doctor": "कोई भी डॉक्टर"
+"Any doctor": "कोई भी डॉक्टर",
+"Patient": "मरीज़",
+"Hospital staff": "अस्पताल स्टाफ़",
+"Log in with your mobile": "अपने मोबाइल से लॉग इन करें",
+"We send a 6-digit OTP to your phone.": "हम आपके फ़ोन पर 6 अंकों का OTP भेजते हैं।",
+"Log in with your email": "अपने ईमेल से लॉग इन करें",
+"Doctors, nurses, reception and admins.": "डॉक्टर, नर्स, रिसेप्शन और एडमिन।",
+"you@gmail.com or you@hospital.in": "you@gmail.com / you@hospital.in",
+"New hospital?": "नया अस्पताल?",
+"Register your hospital": "अपना अस्पताल पंजीकृत करें",
+"Checking a certificate?": "प्रमाणपत्र जाँचना है?"
 }

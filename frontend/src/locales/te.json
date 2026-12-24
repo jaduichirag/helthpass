@@ -179,5 +179,15 @@
 "Doctor {name}": "డాక్టర్ {name}",
 "the doctor": "డాక్టర్",
 "By continuing you agree to the {terms} and the {privacy}.": "కొనసాగడం ద్వారా మీరు {terms} మరియు {privacy}కి అంగీకరిస్తున్నారు.",
-"Any doctor": "ఏ వైద్యుడైనా"
+"Any doctor": "ఏ వైద్యుడైనా",
+"Patient": "రోగి",
+"Hospital staff": "ఆసుపత్రి సిబ్బంది",
+"Log in with your mobile": "మీ మొబైల్‌తో లాగిన్ అవ్వండి",
+"We send a 6-digit OTP to your phone.": "మీ ఫోన్‌కు 6 అంకెల OTP పంపుతాము.",
+"Log in with your email": "మీ ఇమెయిల్‌తో లాగిన్ అవ్వండి",
+"Doctors, nurses, reception and admins.": "వైద్యులు, నర్సులు, రిసెప్షన్ మరియు అడ్మిన్‌లు.",
+"you@gmail.com or you@hospital.in": "you@gmail.com / you@hospital.in",
+"New hospital?": "కొత్త ఆసుపత్రా?",
+"Register your hospital": "మీ ఆసుపత్రిని నమోదు చేయండి",
+"Checking a certificate?": "సర్టిఫికెట్ తనిఖీ చేయాలా?"
 }

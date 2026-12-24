@@ -179,5 +179,15 @@
 "Doctor {name}": "மருத்துவர் {name}",
 "the doctor": "மருத்துவர்",
 "By continuing you agree to the {terms} and the {privacy}.": "தொடர்வதன் மூலம் {terms} மற்றும் {privacy} ஆகியவற்றை ஏற்கிறீர்கள்.",
-"Any doctor": "எந்த மருத்துவரும்"
+"Any doctor": "எந்த மருத்துவரும்",
+"Patient": "நோயாளி",
+"Hospital staff": "மருத்துவமனை ஊழியர்கள்",
+"Log in with your mobile": "உங்கள் மொபைல் மூலம் உள்நுழையுங்கள்",
+"We send a 6-digit OTP to your phone.": "உங்கள் ஃபோனுக்கு 6 இலக்க OTP அனுப்புவோம்.",
+"Log in with your email": "உங்கள் மின்னஞ்சல் மூலம் உள்நுழையுங்கள்",
+"Doctors, nurses, reception and admins.": "மருத்துவர்கள், செவிலியர்கள், வரவேற்பு மற்றும் நிர்வாகிகள்.",
+"you@gmail.com or you@hospital.in": "you@gmail.com / you@hospital.in",
+"New hospital?": "புதிய மருத்துவமனையா?",
+"Register your hospital": "உங்கள் மருத்துவமனையைப் பதிவு செய்யுங்கள்",
+"Checking a certificate?": "சான்றிதழைச் சரிபார்க்கிறீர்களா?"
 }

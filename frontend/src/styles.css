@@ -908,3 +908,37 @@ button.tab.active { background: #fff; color: var(--blue-dark); }
 .auth-lang { display: flex; justify-content: flex-end; margin-bottom: 6px; }
 @media (max-width: 640px) { .topbar .lang-pick select { padding-left: 28px; padding-right: 22px; font-size: 13px; } .topbar .lang-pick::before { left: 8px; } }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Login: patients and hospital staff side by side; tabs on phones */
+.login-page { min-height: 100vh; padding: 28px 20px 40px; background: #f4f7fb; }
+.login-top { max-width: 920px; margin: 0 auto 26px; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.login-brand { font-weight: 800; font-size: 26px; color: #14233b; text-decoration: none; letter-spacing: -.01em; }
+.login-brand span { color: #94a3b8; }
+.login-tag { color: var(--muted); font-size: 15px; margin-top: 4px; }
+.login-note { max-width: 920px; margin: 0 auto 16px; }
+.login-split { max-width: 920px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; background: #fff;
+  border-radius: 18px; box-shadow: 0 10px 36px rgba(20,35,59,.09); overflow: hidden; }
+.login-half { padding: 36px; display: flex; flex-direction: column; }
+.login-half + .login-half { border-left: 1px solid #edf1f6; }
+.login-half form { flex: 1; }
+.login-kick { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--blue); }
+.login-half.staff .login-kick { color: #169a6b; }
+.login-half h2 { margin: 8px 0 4px; font-size: 21px; }
+.login-desc { color: var(--muted); font-size: 14px; margin: 0 0 6px; }
+.login-btn { margin-top: 18px; padding: 13px; font-size: 15.5px; }
+.login-btn.green { background: #169a6b; border-color: #169a6b; }
+.login-btn.green:hover { background: #12845b; }
+.login-foot { text-align: center; font-size: 14px; color: var(--muted); margin-top: 20px; }
+.login-foot a, .login-below a { font-weight: 600; }
+.login-below { text-align: center; font-size: 13.5px; color: var(--muted); margin-top: 22px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.login-tabs { display: none; }
+@media (max-width: 720px) {
+  .login-page { padding: 22px 14px 32px; }
+  .login-split { grid-template-columns: 1fr; }
+  .login-half { padding: 24px; }
+  .login-half + .login-half { border-left: 0; }
+  .login-split.show-patient .login-half.staff, .login-split.show-staff .login-half:not(.staff) { display: none; }
+  .login-tabs { display: grid; grid-template-columns: 1fr 1fr; background: #e9eef5; border-radius: 12px; padding: 4px; margin: 0 0 14px; }
+  .login-tabs button { border: 0; background: transparent; padding: 11px; border-radius: 9px; font: inherit; font-weight: 700; font-size: 14.5px; color: var(--muted); cursor: pointer; }
+  .login-tabs button.on { background: #fff; color: var(--blue); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+}

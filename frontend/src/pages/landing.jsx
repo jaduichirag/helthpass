@@ -73,7 +73,7 @@ const AUDIENCES = [
       "Turn individual features on or off for each role, platform-wide",
       "Platform-wide statistics on registrations and activity",
     ],
-    cta: { to: "/login", label: "Admin log in" },
+    cta: { to: "/login?as=staff", label: "Admin log in" },
   },
 ];
 
@@ -288,14 +288,14 @@ export function Footer() {
         <div>
           <h4>For you</h4>
           <Link to="/register">Create your ID</Link>
-          <Link to="/login">Log in</Link>
+          <Link to="/login?as=patient">Log in</Link>
           <a href="/#faq">FAQ</a>
         </div>
         <div>
           <h4>For organizations</h4>
           <Link to="/register-hospital">Register a hospital</Link>
           <Link to="/verify">Verify a certificate</Link>
-          <Link to="/login">Staff log in</Link>
+          <Link to="/login?as=staff">Staff log in</Link>
         </div>
         <div>
           <h4>Platform</h4>
