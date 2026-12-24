@@ -319,17 +319,25 @@ export function TvScreens() {
       const r = await api.post("/hospitals/screens/pair", { ...f, code: f.code.replace(/\D/g, "") });
       setOk(`"${r.name}" is added. The TV switches to the token screen within a few seconds.`);
       setF({ code: "", name: "", doctor_id: null, department: null, lang: "en" });
-      setTimeout(q.reload, 4000); q.reload();
+      q.setData((d) => d && { ...d, screens: [...d.screens, r], total: d.total + 1 });
+      setTimeout(q.reload, 4000);
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
   const save = async () => {
     setErr("");
-    try { await api.put(`/hospitals/screens/${edit.id}`, { name: edit.name, doctor_id: edit.doctor_id, department: edit.department, lang: edit.lang }); setEdit(null); q.reload(); }
+    try {
+      const r = await api.put(`/hospitals/screens/${edit.id}`, { name: edit.name, doctor_id: edit.doctor_id, department: edit.department, lang: edit.lang });
+      q.setData((d) => d && { ...d, screens: d.screens.map((x) => (x.id === r.id ? r : x)) });
+      setEdit(null);
+    }
     catch (x) { setErr(x.message); }
   };
   const remove = async (s) => {
     if (!window.confirm(`Remove "${s.name}"? That TV stops showing tokens and goes back to showing a code.`)) return;
-    try { await api.del(`/hospitals/screens/${s.id}`); q.reload(); } catch (x) { setErr(x.message); }
+    try {
+      await api.del(`/hospitals/screens/${s.id}`);
+      q.setData((d) => d && { ...d, screens: d.screens.filter((x) => x.id !== s.id), total: d.total - 1, online: d.online - (s.online ? 1 : 0) });
+    } catch (x) { setErr(x.message); }
   };
   const shows = (s) => (s.doctor_name ? s.doctor_name : s.department ? `${s.department} department` : "All doctors");
   const d = q.data;
