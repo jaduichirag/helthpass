@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from .. import schemas
 from ..database import get_db
-from ..deps import (CLINICAL_ROLES, HOSPITAL_ROLES, STAFF_TITLES, CurrentUser, get_current_hospital,
+from ..deps import (action_time, CLINICAL_ROLES, HOSPITAL_ROLES, STAFF_TITLES, CurrentUser, get_current_hospital,
                     require_active_staff, require_roles, staff_hospital, staff_member, write_audit)
 from ..models import (Admission, Citizen, Doctor, DoctorAffiliation, Hospital, NoteTemplate, Notification,
                       Referral, VitalSigns)
@@ -80,7 +80,8 @@ def record_vitals(
     _, doctor = staff_hospital(db, current.id)
     v = VitalSigns(citizen_id=c.id, hospital_id=hospital.id, doctor_id=doctor.id if doctor else None,
                    appointment_id=body.appointment_id, recorded_by_user_id=current.id,
-                   recorded_by_name=_actor_name(db, current, hospital, doctor), recorded_at=_now(), **data)
+                   recorded_by_name=_actor_name(db, current, hospital, doctor),
+                   recorded_at=action_time(request).replace(tzinfo=None), **data)
     db.add(v)
     db.commit()
     db.refresh(v)

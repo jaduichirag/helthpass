@@ -108,6 +108,13 @@ signing + signature verification, QR generation, Aadhaar field encryption + mask
   from Medical history; other hospitals need the patient's consent, as for every
   record. Limits: `IMAGING_MAX_FILE_MB` (50) per file, `IMAGING_MAX_STUDY_MB`
   (1024) per scan. Scans count against your storage plan.
+- **Offline mode (hospital staff)**: when the internet drops, pages already opened
+  on that computer keep showing (kept per user for 24 hours, cleared at log-out), and
+  the app itself still opens (service worker). Check-ins, queue changes, vitals, visit
+  notes, admissions, discharges and referrals can be saved offline; they are sent in
+  order when the server answers again, each with an `Idempotency-Key` (never applied
+  twice) and `X-Offline-At` (the time it really happened, if within 72 hours).
+  Changes the server refuses are listed for staff to retry or discard.
 - **Visit / encounter history** — every visit records **date/time + reason
   ("what they came for") + description**, shown on the citizen *Medical History*
   timeline and the hospital patient view.

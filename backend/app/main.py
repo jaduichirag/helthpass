@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import ratelimit
+from . import idempotency, ratelimit
 from .config import settings
 from .database import SessionLocal, init_db
 from .features import match_feature
@@ -64,6 +64,10 @@ _SECURITY_HEADERS = {
 }
 # The API serves JSON and files only: nothing it returns may run scripts or be framed.
 _API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+
+# Defined first, so it runs innermost: rate limits and size caps still apply to replays.
+app.middleware("http")(idempotency.guard)
 
 
 @app.middleware("http")
@@ -125,10 +129,11 @@ app.add_middleware(
     allow_origins=settings.cors_origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "Accept", "Prefer", "If-Match", "If-None-Exist"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "Prefer", "If-Match", "If-None-Exist",
+                   "Idempotency-Key", "X-Offline-At"],
     max_age=600,
     # Lets the frontend (on another domain in production) read download filenames.
-    expose_headers=["Content-Disposition"],
+    expose_headers=["Content-Disposition", "Idempotent-Replay"],
 )
 
 

@@ -55,6 +55,14 @@ FIRST_STEPS.receptionist = [
 ];
 
 // [id, title, steps[], tip?]
+const OFFLINE_GUIDE = ["offline", "When the internet goes down", [
+    "Keep working: pages you opened today still show, with a yellow \"You're offline\" bar at the top.",
+    "Reception can check patients in and change the queue. Doctors and nurses can also record vitals and write visit notes, admissions and referrals. Each shows \"waiting to sync\".",
+    "When the internet is back they are sent by themselves, with the time you really did them. Walk-ins get their token number then.",
+    "If one can't be saved (someone changed the same thing first), a red bar appears: open Review to try again or discard it.",
+    "Patients you haven't opened on this computer, and anything that needs the patient's OTP, wait for the internet.",
+  ], "Don't log out while changes are waiting to be sent: logging out asks before discarding them."];
+
 export const GUIDES = {
   citizen: [
     ["start", "Show your ID at a hospital", [
@@ -265,3 +273,8 @@ export const FAQ = [
   ["I didn't get the OTP.", "Wait a minute and tap Resend. Codes expire after 5 minutes and stop working after 5 wrong tries."],
   ["I think someone else used my account.", "Go to Security → Sign out of all devices, then change your password (staff) and contact support."],
 ];
+
+// Offline mode, for everyone who works at a hospital.
+for (const r of ["hospital_admin", "doctor", "nurse", "receptionist"]) {
+  if (GUIDES[r]) GUIDES[r].push(OFFLINE_GUIDE);
+}

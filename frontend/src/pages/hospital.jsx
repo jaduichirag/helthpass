@@ -397,8 +397,9 @@ export function PatientProfile() {
             <div key={v.id} className="card visit-card">
               <div className="card-head">
                 <div><b>{v.reason}</b><div className="muted small">{fmtD(v.visit_date)} · {v.visit_type}{v.doctor_name ? ` · ${v.doctor_name}` : ""}{v.template_name ? ` · ${v.template_name}` : ""}</div></div>
-                <div className="row" style={{ gap: 8, alignItems: "center" }}><SourceTag row={v} />
-                  <Link className="btn sm ghost" to={`/print/visit/${v.id}`}>Print</Link></div>
+                <div className="row" style={{ gap: 8, alignItems: "center" }}>
+                  {v._pending ? <span className="badge gray">waiting to sync</span> : <><SourceTag row={v} />
+                  <Link className="btn sm ghost" to={`/print/visit/${v.id}`}>Print</Link></>}</div>
               </div>
               {v.note?.length > 0 && <dl className="note-dl">{v.note.map((r, i) => <div key={i}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}</dl>}
               {v.description && <p className="small" style={{ whiteSpace: "pre-wrap" }}>{v.description}</p>}

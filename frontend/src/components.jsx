@@ -5,6 +5,8 @@ import { api, getRefreshToken } from "./api";
 import { describeAction, roleLabel, when } from "./activity";
 import { FIRST_STEPS } from "./guides";
 import { HospitalSwitcher } from "./pages/operations";
+import { OfflineBar } from "./offlinebar";
+import * as offline from "./offline";
 
 export function Badge({ status }) {
   const map = {
@@ -142,6 +144,11 @@ export function Layout({ children }) {
   useEffect(() => { setOpen(false); }, [loc.pathname]);
   const sections = NAV[session?.role] || [];
   const doLogout = async (reason) => {
+    // Changes made offline and not yet sent: ask before throwing them away. An automatic
+    // (idle) log-out keeps them, and they are sent after this user logs in again.
+    const unsent = await offline.pendingCount();
+    if (unsent && reason !== "idle" && !window.confirm(`${unsent} change${unsent > 1 ? "s" : ""} made offline ${unsent > 1 ? "haven't" : "hasn't"} been sent yet. Log out anyway and discard ${unsent > 1 ? "them" : "it"}?`)) return;
+    await offline.forgetUser(session?.user_id, { changes: reason !== "idle" });
     try { await api.post("/auth/logout", { refresh_token: getRefreshToken() }); } catch {}
     logout();
     nav(reason === "idle" ? "/login?idle=1" : "/login");
@@ -185,6 +192,7 @@ export function Layout({ children }) {
           </div>
           <button className="btn ghost" onClick={() => doLogout()}>Log out</button>
         </header>
+        <OfflineBar />
         <main className="content">{children}</main>
       </div>
     </div>

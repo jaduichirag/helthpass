@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from .. import care_access, schemas
 from ..database import get_db
-from ..deps import (CLINICAL_ROLES, require_active_staff, staff_hospital, staff_hospital_id, CurrentUser,
+from ..deps import (action_time, CLINICAL_ROLES, require_active_staff, staff_hospital, staff_hospital_id, CurrentUser,
                     get_current_citizen, get_current_user, write_audit)
 from ..models import (Appointment, Citizen, Doctor, Hospital, NoteTemplate, Notification, Prescription,
                       Visit, VitalSigns)
@@ -81,7 +81,7 @@ def create_visit(
         visit_type=body.visit_type,
         reason=reason,
         description=body.description,
-        visit_date=body.visit_date or datetime.now(timezone.utc),
+        visit_date=body.visit_date or action_time(request),
         created_by_user_id=current.id,
         follow_up_date=body.follow_up_date,
         appointment_id=appt.id if appt else None,
@@ -92,7 +92,7 @@ def create_visit(
     db.add(visit)
     if appt and appt.status in ("scheduled", "waiting", "in_consultation"):
         appt.status = "completed"
-        appt.completed_at = datetime.now(timezone.utc)
+        appt.completed_at = action_time(request)
     msg = f"{body.visit_type} visit — {reason}"
     if body.follow_up_date:
         msg += f". Follow-up on {body.follow_up_date:%d %b %Y}"

@@ -6,7 +6,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from .models import AuditLog, Citizen, Doctor, DoctorAffiliation, Hospital, Organization, RevokedToken, StaffMember, User
 from .ratelimit import client_ip
@@ -252,3 +252,26 @@ def actor_names(db: Session, logs) -> dict[str, str]:
             name = "Government (read-only)"
         names[uid] = name or user.email or "Unknown user"
     return names
+
+
+# Changes made offline are sent later; the browser says when they really happened.
+OFFLINE_MAX_AGE_HOURS = 72
+
+
+def action_time(request: Request | None) -> datetime:
+    """When the user did this (UTC, aware): the X-Offline-At time of a change that was
+    saved offline and sent later, if it is believable; otherwise now."""
+    now = datetime.now(timezone.utc)
+    raw = request.headers.get("x-offline-at") if request is not None else None
+    if not raw:
+        return now
+    try:
+        t = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return now
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    t = t.astimezone(timezone.utc)
+    if now - timedelta(hours=OFFLINE_MAX_AGE_HOURS) <= t <= now + timedelta(minutes=2):
+        return min(t, now)
+    return now

@@ -284,3 +284,38 @@ def test_scans_bulk_upload_view_and_consent(client, city, ravi_id, ravi):
     assert client.delete(f"{I}/studies/{s2['id']}", headers=nurse).status_code == 200
     acts = client.get(f"{H}/activity", headers=city).json()
     assert any(a["action"] == "record.imaging.created" for a in acts)
+
+
+def test_offline_changes_are_replay_safe_and_keep_their_time(client, city, ravi_id):
+    from datetime import datetime, timedelta, timezone
+    _, nurse = _add_staff(client, city, "nurse", "nurse12@cityhospital.in")
+    _, nurse2 = _add_staff(client, city, "nurse", "nurse13@cityhospital.in")
+    when = (datetime.now(timezone.utc) - timedelta(minutes=40)).replace(microsecond=0)
+    hdr = {**nurse, "Idempotency-Key": "offline-test-key-0001", "X-Offline-At": when.isoformat()}
+    body = {"citizen_id": ravi_id, "pulse": 88}
+    r1 = client.post(f"{H}/vitals", headers=hdr, json=body)
+    r2 = client.post(f"{H}/vitals", headers=hdr, json=body)  # sent again after a lost reply
+    assert r1.status_code == r2.status_code == 200 and r1.json()["id"] == r2.json()["id"]
+    assert r2.headers.get("idempotent-replay") == "true"
+    assert r1.json()["recorded_at"].startswith(when.replace(tzinfo=None).isoformat()[:16])
+    prof = client.get(f"{H}/patients/{ravi_id}", headers=city).json()
+    assert sum(1 for v in prof["vitals"] if v["id"] == r1.json()["id"]) == 1
+    # someone else can't reuse the key; a different request with it is refused
+    assert client.post(f"{H}/vitals", headers={**nurse2, "Idempotency-Key": "offline-test-key-0001"}, json=body).status_code == 409
+    assert client.post(f"{H}/vitals", headers={**nurse, "Idempotency-Key": "short"}, json=body).status_code == 400
+    # failures are not remembered: fixing the request and retrying with the same key works
+    k = {**nurse, "Idempotency-Key": "offline-test-key-0002"}
+    assert client.post(f"{H}/vitals", headers=k, json={"citizen_id": ravi_id}).status_code == 400
+    assert client.post(f"{H}/vitals", headers=k, json=body).status_code == 200
+    # an unbelievable time (a week ago, or in the future) falls back to now
+    old = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    r = client.post(f"{H}/vitals", headers={**nurse, "X-Offline-At": old}, json=body).json()
+    assert r["recorded_at"][:10] == datetime.now(timezone.utc).date().isoformat()
+    # a walk-in made offline is queued at the time it happened
+    w = client.post(f"{H}/appointments", headers={**city, "X-Offline-At": when.isoformat(),
+                                                    "Idempotency-Key": "offline-test-walkin-01"},
+                    json={"citizen_id": ravi_id, "walk_in": True, "reason": "Fever"}).json()
+    again = client.post(f"{H}/appointments", headers={**city, "Idempotency-Key": "offline-test-walkin-01",
+                                                       "X-Offline-At": when.isoformat()},
+                        json={"citizen_id": ravi_id, "walk_in": True, "reason": "Fever"}).json()
+    assert w["id"] == again["id"] and w["token_number"] == again["token_number"]
