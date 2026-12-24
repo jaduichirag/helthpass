@@ -367,7 +367,7 @@ Dashboard → **New → Blueprint** → pick this repo. `render.yaml` creates
 
 | Key | Value |
 |---|---|
-| `VITE_API_URL` | backend URL, e.g. `https://healthpass-api.onrender.com` |
+| `VITE_API_URL` | backend URL, e.g. `https://api.caremybit.in` |
 
 `VITE_API_URL` is baked in at build time — after changing it, redeploy the
 static site. After the backend URL or frontend URL changes, update

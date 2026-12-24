@@ -2,7 +2,7 @@
 // Inline SVG keeps them crisp at any size and needs no external image host.
 
 export function QRCode({ size = 96, color = "#0f2a4a" }) {
-  // Real QR code: https://healthpass-app.onrender.com/verify
+  // Real QR code: https://caremybit.in/verify
   return (
     <svg width={size} height={size} viewBox="-2 -2 33 33" role="img" aria-label="QR code linking to certificate verification">
       <rect x="-2" y="-2" width="33" height="33" fill="#fff" />
