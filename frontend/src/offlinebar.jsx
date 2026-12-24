@@ -1,4 +1,5 @@
 // The strip under the top bar that says when the app is offline or has changes to send.
+import { useAuth } from "./auth";
 import { useEffect, useState } from "react";
 import * as offline from "./offline";
 import { Modal } from "./components";
@@ -9,17 +10,25 @@ export function useOfflineState() {
   return s;
 }
 
-const hhmm = (t) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const hhmm = (t) => {
+  const d = new Date(t), today = new Date().toDateString() === d.toDateString();
+  return today ? d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : d.toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+};
 
 export function OfflineBar() {
   const s = useOfflineState();
   const [review, setReview] = useState(false);
+  const patient = useAuth().session?.role === "citizen";
   const n = s.pending;
   let cls = "", text = null;
   if (!s.online) {
     cls = "off";
-    text = <><b>You're offline.</b> {s.cachedAt ? `Showing what this device saved at ${hhmm(s.cachedAt)}. ` : ""}
-      You can keep checking patients in, recording vitals and writing visit notes: {n ? <b>{n} change{n > 1 ? "s" : ""} waiting to be sent.</b> : "they'll be sent when the internet is back."}</>;
+    text = patient
+      ? <><b>You're offline.</b> {s.cachedAt ? `Showing your records as saved on this phone at ${hhmm(s.cachedAt)}. ` : ""}
+        Your health card, history, prescriptions and reports still open. Changes and file downloads need the internet.</>
+      : <><b>You're offline.</b> {s.cachedAt ? `Showing what this device saved at ${hhmm(s.cachedAt)}. ` : ""}
+        You can keep checking patients in, recording vitals and writing visit notes: {n ? <b>{n} change{n > 1 ? "s" : ""} waiting to be sent.</b> : "they'll be sent when the internet is back."}</>;
   } else if (n) {
     cls = "sync";
     text = <>{s.syncing ? "Sending" : "Waiting to send"} <b>{n} change{n > 1 ? "s" : ""}</b> made offline…</>;

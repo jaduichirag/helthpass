@@ -26,6 +26,7 @@ import { ScanViewer } from "./pages/imaging";
 import { TokenScreen, PairedTV, TvScreens } from "./pages/display";
 import { Privacy, Terms } from "./pages/legal";
 import { MyData, RecordKeeping } from "./pages/mydata";
+import { AppStart, UpdateReady } from "./install";
 import { VerifierVerify, VerifierRequests, VerifierHistory } from "./pages/verifier";
 import {
   AdminDashboard, AdminHospitals, AdminDoctors, AdminVerifiers, AdminUsers,
@@ -39,6 +40,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <AuthProvider>
       <BrowserRouter>
         <BusyBar />
+        <UpdateReady />
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
@@ -82,6 +84,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/print/visit/:id" element={<PrintVisit />} />
           <Route path="/display/:key" element={<TokenScreen />} />
           <Route path="/tv" element={<PairedTV />} />
+          <Route path="/app" element={<AppStart />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
           <Route path="/my-data" element={<Protected roles={["citizen"]}><MyData /></Protected>} />
@@ -117,5 +120,18 @@ ReactDOM.createRoot(document.getElementById("root")).render(
 
 // Lets the app open without internet (see public/sw.js). Production builds only.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
-  window.addEventListener("load", () => { navigator.serviceWorker.register("/sw.js").catch(() => {}); });
+  // A newer version took over: offer a refresh (only if an older one was running).
+  let hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadController) window.dispatchEvent(new Event("cmb-update-ready"));
+    hadController = true;
+  });
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").then((reg) => {
+      // Installed apps can stay open for days: look for a new version now and then.
+      const check = () => { if (navigator.onLine) reg.update().catch(() => {}); };
+      setInterval(check, 30 * 60 * 1000);
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+    }).catch(() => {});
+  });
 }

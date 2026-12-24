@@ -290,3 +290,11 @@ GUIDES.hospital_admin.push(["retention", "Record keeping after a patient leaves"
   "If a patient was treated at several hospitals, the longest period among them applies.",
   "During that time the records stay complete, the patient can download them or reopen the account, and they no longer appear in patient search.",
 ], "Pick the period your state's medical-records rules require."]);
+
+const INSTALL_GUIDE = ["install", "Install CareMyBit as an app", [
+  "Android phone, or Chrome / Edge on a computer: tap Install app at the top of the screen, then Install.",
+  "iPhone or iPad: open CareMyBit in Safari, tap Share, then Add to Home Screen.",
+  "It then opens from its own icon, full screen, like any other app, and you stay logged in.",
+  "Long-press the icon (Android) or right-click it (computer) for shortcuts: health card, medical history, hospital queue.",
+], "No app store needed, and it updates by itself."];
+for (const r of Object.keys(GUIDES)) GUIDES[r].push(INSTALL_GUIDE);

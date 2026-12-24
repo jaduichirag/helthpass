@@ -6,6 +6,7 @@ import { describeAction, roleLabel, when } from "./activity";
 import { FIRST_STEPS } from "./guides";
 import { HospitalSwitcher } from "./pages/operations";
 import { OfflineBar } from "./offlinebar";
+import { InstallButton } from "./install";
 import * as offline from "./offline";
 
 export function Badge({ status }) {
@@ -154,6 +155,13 @@ export function Layout({ children }) {
     nav(reason === "idle" ? "/login?idle=1" : "/login");
   };
   useIdleLogout(session?.role, () => doLogout("idle"));
+  useEffect(() => {
+    if (session?.role !== "citizen") return undefined;
+    offline.keepPatientReady();
+    const on = () => offline.keepPatientReady(true);
+    window.addEventListener("online", on);
+    return () => window.removeEventListener("online", on);
+  }, [session?.role, session?.user_id]);
   const name = session?.name || ROLE_LABEL[session?.role] || "Account";
   return (
     <div className={`app ${open ? "nav-open" : ""}`}>
@@ -190,6 +198,7 @@ export function Layout({ children }) {
               )}
             </span>
           </div>
+          <InstallButton />
           <button className="btn ghost" onClick={() => doLogout()}>Log out</button>
         </header>
         <OfflineBar />
