@@ -10,9 +10,22 @@
     <meta name="theme-color" content="#1f9bc4" />
     <meta name="description" content="CareMyBit keeps your medical records from every hospital in one place, shared only with your consent." />
     <title>CareMyBit — Every bit of your health, in one place</title>
+    <style>
+      .boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+        font:600 20px Inter,system-ui,sans-serif;color:#13324f;background:#f4f7fb}
+      .boot-spin{width:28px;height:28px;border-radius:50%;border:3px solid #d5e3ee;border-top-color:#1f9bc4;animation:bootspin .8s linear infinite}
+      @keyframes bootspin{to{transform:rotate(360deg)}}
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Shown until the app starts (React replaces it). -->
+      <div class="boot">
+        <img src="/favicon.svg" width="56" height="56" alt="" />
+        <b>CareMyBit</b>
+        <span class="boot-spin"></span>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

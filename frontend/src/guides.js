@@ -278,3 +278,15 @@ export const FAQ = [
 for (const r of ["hospital_admin", "doctor", "nurse", "receptionist"]) {
   if (GUIDES[r]) GUIDES[r].push(OFFLINE_GUIDE);
 }
+
+GUIDES.citizen.push(["mydata", "Download or delete your data", [
+  "My data → Download my data gives you one ZIP file with everything we hold about you, including the documents your hospitals uploaded. Open summary.html in any browser to read it.",
+  "My data → Delete my account closes your account. You confirm with an OTP sent to your phone.",
+  "Your records aren't erased straight away: they are kept for a waiting period (at least 30 days, longer if a hospital that treated you must keep records). My data shows the date.",
+  "Changed your mind? Log in before then and choose Keep my account.",
+], "Read the Privacy policy (link at the bottom of the home page) to see who can see your records."]);
+GUIDES.hospital_admin.push(["retention", "Record keeping after a patient leaves", [
+  "Hospital → Record keeping: choose how long a patient's records are kept after they delete their account: 30 days, 6 months, 1 year, 5 years, or never.",
+  "If a patient was treated at several hospitals, the longest period among them applies.",
+  "During that time the records stay complete, the patient can download them or reopen the account, and they no longer appear in patient search.",
+], "Pick the period your state's medical-records rules require."]);

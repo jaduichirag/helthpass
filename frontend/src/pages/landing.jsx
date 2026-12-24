@@ -303,7 +303,8 @@ export function Footer() {
           <Link to="/developers">Hospital integration API</Link>
         </div>
       </div>
-      <div className="lp-wrap lp-copy">© {new Date().getFullYear()} CareMyBit. All rights reserved.</div>
+      <div className="lp-wrap lp-copy">© {new Date().getFullYear()} CareMyBit. All rights reserved.
+        <span className="lp-legal"><Link to="/privacy">Privacy policy</Link><Link to="/terms">Terms of use</Link></span></div>
     </footer>
   );
 }

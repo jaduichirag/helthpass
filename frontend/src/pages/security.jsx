@@ -2,11 +2,11 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { PageTitle, Modal, IDLE_MINUTES } from "../components";
+import { PageTitle, Modal, IDLE_MINUTES, PageLoader } from "../components";
 import { useData } from "../hooks";
 
 function Loading({ q }) {
-  return q.loading && !q.data ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null;
+  return q.loading && !q.data ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null;
 }
 
 function when(v) {

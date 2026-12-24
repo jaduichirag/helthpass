@@ -170,7 +170,8 @@ def search_patients(
     if len(q) > 64:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Search text is too long")
     ratelimit.check(request, "patient-search", current.id, per_ip=(60, 60), per_id=(120, 10 * 60))
-    query = db.query(Citizen).join(User, User.id == Citizen.user_id)
+    # Patients who asked to delete their account no longer show up.
+    query = db.query(Citizen).join(User, User.id == Citizen.user_id).filter(User.deletion_requested_at.is_(None))
     digits = q.replace(" ", "")
     if digits.isdigit() and len(digits) == 12:
         matches = [c for c in query.filter(Citizen.aadhaar_last4 == digits[-4:]).all()

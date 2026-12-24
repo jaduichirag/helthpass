@@ -50,6 +50,8 @@ class User(Base):
     # everywhere", suspension). Tokens carry the version they were issued with.
     token_version: Mapped[int | None] = mapped_column(Integer, default=0)
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Citizen asked to delete the account; it is erased 30 days later unless cancelled.
+    deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class RevokedToken(Base):
@@ -183,6 +185,9 @@ class Hospital(Base):
     email: Mapped[str | None] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(50), default="pending")
     admin_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    # How long a patient's records are kept after they ask to delete their account:
+    # 30d | 6m | 1y | 5y | never. The longest among the patient's hospitals applies.
+    record_retention: Mapped[str | None] = mapped_column(String(10))
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
     # SHA-256 of the secret in the waiting-room screen's link; empty when the screen is off.
     display_key_hash: Mapped[str | None] = mapped_column(String(64))

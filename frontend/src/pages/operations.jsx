@@ -6,7 +6,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal } from "../components";
+import { Badge, PageTitle, Empty, Modal, PageLoader } from "../components";
 
 export const CLINICAL = ["hospital_admin", "doctor", "nurse"];
 const utc = (v) => (v ? new Date(String(v).match(/Z|[+-]\d\d:\d\d$/) ? v : `${v}Z`) : null);
@@ -20,7 +20,7 @@ const minsSince = (v) => (v ? Math.max(0, Math.round((Date.now() - utc(v)) / 600
 const STATUS_LABEL = { scheduled: "Booked", waiting: "Waiting", in_consultation: "With doctor", completed: "Done",
   cancelled: "Cancelled", no_show: "No-show" };
 
-function Loading({ q }) { return q.loading && !q.data ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
+function Loading({ q }) { return q.loading && !q.data ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
 
 export function useDoctors() {
   const q = useData("/hospitals/doctors");
@@ -675,7 +675,7 @@ export function PrintVisit() {
   const { session } = useAuth();
   const q = useData(`/visits/${id}/print`);
   if (!session) return <Navigate to="/login" replace />;
-  if (q.loading) return <div className="print-page"><div className="card">Loading…</div></div>;
+  if (q.loading) return <div className="print-page"><PageLoader /></div>;
   if (q.error) return <div className="print-page"><div className="error">{q.error}</div></div>;
   const { hospital: h, doctor: d, patient: p, visit: v, vitals: vt, prescriptions: rx } = q.data;
   const vitals = vt && [

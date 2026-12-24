@@ -30,7 +30,11 @@ export function Login() {
   const [params] = useSearchParams();
   const [msg, setMsg] = useState(
     params.get("idle") ? "You were signed out after a period of inactivity, to keep your records safe."
-      : params.get("expired") ? "Your session ended. Please log in again." : "");
+      : params.get("expired") ? "Your session ended. Please log in again."
+      : params.get("deleted") ? (params.get("deleted") === "never"
+        ? "Your account is closed. A hospital that treated you keeps records permanently, so they won't be erased. Log in any time to reopen it."
+        : `Your account is closed and will be deleted on ${params.get("deleted")}. Changed your mind? Log in before then and choose Keep my account.`)
+      : "");
   const { demo_otp } = usePublicConfig();
 
   const sendOtp = async () => {
@@ -145,7 +149,8 @@ export function Register() {
             <div><label>Blood group</label>
               <select value={form.blood_group} onChange={set("blood_group")}><option value="">—</option>{["O+","O-","A+","A-","B+","B-","AB+","AB-"].map(b=> <option key={b}>{b}</option>)}</select></div>
           </div>
-          <button className="btn" style={{ marginTop: 16, width: "100%" }}>Continue</button>
+          <p className="muted small" style={{ marginTop: 12 }}>By continuing you agree to the <Link to="/terms" target="_blank">Terms of use</Link> and the <Link to="/privacy" target="_blank">Privacy policy</Link>.</p>
+          <button className="btn" style={{ marginTop: 8, width: "100%" }}>Continue</button>
         </form>
       ) : (
         <form onSubmit={verify}>
@@ -192,7 +197,8 @@ export function HospitalRegister() {
           <label>Contact number</label><input value={form.contact_number} onChange={set("contact_number")} />
           <label>Admin password</label><input type="password" value={form.admin_password} onChange={set("admin_password")} minLength={10} autoComplete="new-password" required />
           <small className="muted">At least 10 characters, with letters and numbers.</small>
-          <button className="btn" style={{ marginTop: 16, width: "100%" }}>Submit for approval</button>
+          <p className="muted small" style={{ marginTop: 12 }}>By submitting you agree to the <Link to="/terms" target="_blank">Terms of use</Link> and the <Link to="/privacy" target="_blank">Privacy policy</Link>, including the duties of hospitals in section 4 of the terms.</p>
+          <button className="btn" style={{ marginTop: 8, width: "100%" }}>Submit for approval</button>
         </form>
       )}
       <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">Back to login</Link></p>

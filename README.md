@@ -156,6 +156,20 @@ signing + signature verification, QR generation, Aadhaar field encryption + mask
 - Browsers can't search the local network for TVs, so pairing by code is how TVs are added.
   The older single secret link still works (*TV screens → Use a single link instead*).
 
+**Patient data rights, privacy pages and loading screens:**
+
+- Public **Privacy policy** (`/privacy`) and **Terms of use** (`/terms`), written for India's DPDP Act 2023 and
+  linked from the home page, registration and the My data page. Set `PRIVACY_CONTACT_EMAIL` on the backend to show
+  the Grievance Officer contact. **Have a lawyer review both pages before real patients sign up.**
+- Patients: *My data → Download my data* gives a ZIP with `my-data.json`, a readable `summary.html` and the
+  uploaded documents (scan images stay in the app). *Delete my account* (confirmed by OTP) closes the account at
+  once (hidden from search, other hospitals lose access, all sessions end); the records are kept for a waiting
+  period and then erased by an hourly job. Security logs remain without personal details.
+- Waiting period: at least 30 days; each hospital admin picks 30 days, 6 months, 1 year, 5 years or never under
+  *Hospital → Record keeping*, and the longest among the patient's hospitals applies. The patient can cancel any
+  time before it ends.
+- A start-up splash, page loaders, a thin progress bar and a "server is waking up" note when the server is slow.
+
 **Admin feature permissions (v1.3):**
 
 - New **Admin → Permissions** page lists every feature grouped by role (Citizen,
