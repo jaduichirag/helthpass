@@ -373,3 +373,74 @@ def test_tv_pairing_with_codes(client, city, metro, ravi_id):
     assert all(s["id"] != tv["id"] for s in client.get(S, headers=city).json()["screens"])
     acts = client.get(f"{H}/activity", headers=city).json()
     assert any(x["action"] == "display.tv_paired" for x in acts) and any(x["action"] == "display.tv_removed" for x in acts)
+
+
+def test_patient_download_and_delete_account(client, city):
+    import io, json, zipfile
+    from datetime import timedelta
+    from app import privacy
+    from app.database import SessionLocal
+    from app.models import AuditLog, Citizen, Document, User, VitalSigns
+    M, mob = "/api/v1/citizens/me", "9990004321"
+    reg = client.post("/api/v1/auth/register", json={"aadhaar_number": "998877665544", "mobile_number": mob,
+                                                     "first_name": "Kiran", "last_name": "Rao"}).json()
+    tok = reg["detail"].split("registration_token=")[1]
+    me = client.post("/api/v1/auth/verify-otp", json={"mobile_number": mob, "otp": "123456", "registration_token": tok}).json()
+    P = {"Authorization": f"Bearer {me['access_token']}"}
+    cid = client.get(f"{H}/patients/search", params={"q": mob}, headers=city).json()[0]["citizen_id"]
+    client.post(f"{H}/vitals", headers=city, json={"citizen_id": cid, "pulse": 77, "notes": "Kiran vitals"})
+    pdf = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"
+    assert client.post("/api/v1/documents", headers=city, data={"citizen_id": cid, "title": "Blood test"},
+                       files={"file": ("blood.pdf", pdf, "application/pdf")}).status_code == 200
+    # download: everything, readable and machine-readable, with the file
+    r = client.get(f"{M}/export", headers=P)
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    names = z.namelist()
+    assert {"my-data.json", "summary.html", "README.txt"} <= set(names)
+    data = json.loads(z.read("my-data.json"))
+    assert data["profile"]["first_name"] == "Kiran" and data["profile"]["aadhaar"].endswith("5544")
+    assert "aadhaar_encrypted" not in r.text and "password_hash" not in z.read("my-data.json").decode()
+    assert data["vitals"][0]["pulse"] == 77 and data["vitals"][0]["hospital"] == "City General Hospital"
+    f = data["documents"][0]["file_in_download"]
+    assert z.read(f) == pdf and "Kiran" in z.read("summary.html").decode()
+    assert client.get(f"{M}/export", headers=city).status_code == 403
+    # the hospital chooses how long records are kept; the longest among the patient's hospitals applies
+    assert client.put(f"{H}/record-retention", headers=city, json={"period": "2y"}).status_code == 400
+    assert client.put(f"{H}/record-retention", headers=city, json={"period": "1y"}).json()["label"] == "1 year"
+    s = client.get(f"{M}/deletion", headers=P).json()
+    assert not s["scheduled"] and s["period"] == "1 year" and s["period_set_by"] == ["City General Hospital"]
+    # deleting needs a fresh OTP
+    assert client.post(f"{M}/deletion/otp", headers=P).json()["message"].endswith("4321")
+    assert client.post(f"{M}/deletion", headers=P, json={"otp": "000000"}).status_code == 400
+    s = client.post(f"{M}/deletion", headers=P, json={"otp": "123456"}).json()
+    assert s["scheduled"] and s["delete_on"][:10] > s["requested_at"][:10]
+    assert client.get(f"{M}/deletion", headers=P).status_code == 401  # other sessions ended
+    assert client.get(f"{H}/patients/search", params={"q": mob}, headers=city).json() == []
+    P = _login(client, mob, otp='123456')
+    # the patient can change their mind
+    assert client.delete(f"{M}/deletion", headers=P).json()["scheduled"] is False
+    assert len(client.get(f"{H}/patients/search", params={"q": mob}, headers=city).json()) == 1
+    s = client.post(f"{M}/deletion", headers=P, json={"otp": "123456"}).json()
+    P = _login(client, mob, otp='123456')
+    # "never": the records are kept even long after the request
+    client.put(f"{H}/record-retention", headers=city, json={"period": "never"})
+    s = client.get(f"{M}/deletion", headers=P).json()
+    assert s["keep_forever"] and s["delete_on"] is None
+    with SessionLocal() as db:
+        u = db.query(User).filter(User.mobile_number == mob).one()
+        u.deletion_requested_at -= timedelta(days=4000)
+        db.commit()
+        assert privacy.purge_due(db) == 0
+    # back to 30 days: the waiting period is long over, so it is erased
+    client.put(f"{H}/record-retention", headers=city, json={"period": "30d"})
+    with SessionLocal() as db:
+        assert privacy.purge_due(db) == 1
+        assert db.get(Citizen, cid) is None
+        assert db.query(VitalSigns).filter(VitalSigns.citizen_id == cid).count() == 0
+        assert db.query(Document).filter(Document.citizen_id == cid).count() == 0
+        u = db.query(User).filter(User.id == me["user_id"]).one()
+        assert u.status == "deleted" and u.mobile_number is None
+        assert db.query(AuditLog).filter(AuditLog.target_citizen_id == cid).count() > 0  # security log stays
+    assert client.post("/api/v1/auth/login", json={"identifier": mob, "otp": "123456"}).status_code == 401
+    assert client.get(f"{M}/deletion", headers=P).status_code == 401

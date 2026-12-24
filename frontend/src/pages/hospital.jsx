@@ -3,12 +3,12 @@ import { useNavigate, useParams, Link, useSearchParams } from "react-router-dom"
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted } from "../components";
+import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted, PageLoader } from "../components";
 import { AccessPanel, SourceTag } from "./interop";
 import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDeskPanel, fmtTime } from "./operations";
 import { ScanList, ScanUploadForm } from "./imaging";
 
-function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
+function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
 
 function greeting() {
   const h = new Date().getHours();

@@ -5,14 +5,14 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal } from "../components";
+import { Badge, PageTitle, Empty, Modal, PageLoader } from "../components";
 
 const METHOD_LABEL = { otp: "OTP at the desk", app: "Approved in app", break_glass: "Emergency (break-glass)" };
 const fmtDate = (s) => (s ? new Date(s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
 const fmt = (s) => (s ? `${fmtDate(s)}, ${new Date(s).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "—");
 
 function Loading({ q }) {
-  return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null;
+  return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null;
 }
 
 // ------------------------------------------------------------------ citizen -- //

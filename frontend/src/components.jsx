@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
-import { api, getRefreshToken } from "./api";
+import { api, getRefreshToken, onBusy } from "./api";
 import { describeAction, roleLabel, when } from "./activity";
 import { FIRST_STEPS } from "./guides";
 import { HospitalSwitcher } from "./pages/operations";
@@ -26,7 +26,7 @@ const NAV = {
       ["/reports", "Reports"], ["/vaccinations", "Vaccinations"], ["/certificates", "Certificates"],
     ]],
     ["Privacy & sharing", [
-      ["/sharing", "Sharing"], ["/access-logs", "Access log"],
+      ["/sharing", "Sharing"], ["/access-logs", "Access log"], ["/my-data", "My data"],
     ]],
     ["Account", [
       ["/profile", "Profile"], ["/family", "Family"], ["/emergency", "Emergency profile"], ["/notifications", "Notifications"],
@@ -37,7 +37,7 @@ const NAV = {
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
-    ["Hospital", [["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/activity", "Activity"]]],
+    ["Hospital", [["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
@@ -215,6 +215,39 @@ export function PageTitle({ title, children }) {
       <div className="row" style={{ flex: "0 0 auto" }}>{children}</div>
     </div>
   );
+}
+
+// Shown while a page's data is on its way. If the server is slow to answer (a free
+// server that was asleep can take up to a minute), say so instead of looking stuck.
+export function PageLoader({ text = "Loading…" }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 6000); return () => clearTimeout(t); }, []);
+  return (
+    <div className="page-loader" role="status" aria-live="polite">
+      <span className="spinner" />
+      <b>{text}</b>
+      {slow && <span className="muted small">The server is waking up. The first load can take up to a minute; after that it's quick.</span>}
+    </div>
+  );
+}
+
+// A thin bar at the top while anything is loading or saving (only if it takes a moment).
+export function BusyBar() {
+  const [on, setOn] = useState(false);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    let t, t2;
+    const off = onBusy((n) => {
+      clearTimeout(t); clearTimeout(t2);
+      if (n > 0) { t = setTimeout(() => setOn(true), 350); t2 = setTimeout(() => setSlow(true), 6000); }
+      else { setOn(false); setSlow(false); }
+    });
+    return () => { off(); clearTimeout(t); clearTimeout(t2); };
+  }, []);
+  return (<>
+    {on && <div className="busy-bar" aria-hidden="true"><span /></div>}
+    {slow && <div className="slow-toast" role="status"><span className="spinner sm" /> Still loading. The server is waking up; the first load can take up to a minute.</div>}
+  </>);
 }
 
 export function Empty({ text }) {

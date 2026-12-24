@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal, GettingStarted } from "../components";
+import { Badge, PageTitle, Empty, Modal, GettingStarted, PageLoader } from "../components";
 
 export function VerifierVerify() {
   const dash = useData("/verifications/dashboard");
@@ -33,6 +33,7 @@ export function VerifierVerify() {
     <>
       <PageTitle title="Verification" />
       <GettingStarted role="verifier" />
+      {!dash.data && !dash.error && <PageLoader />}
       {dash.data && (
         <div className="grid">
           <div className="card"><div className="stat">{dash.data.total}</div><div className="stat-label">Total checks</div></div>
@@ -169,7 +170,7 @@ export function VerifierRequests() {
 
       <div className="card section-gap">
         <h3>My requests</h3>
-        {reqs.loading ? <div>Loading…</div> : reqs.error ? <div className="error">{reqs.error}</div> : (
+        {reqs.loading ? <PageLoader /> : reqs.error ? <div className="error">{reqs.error}</div> : (
           reqs.data && reqs.data.length ? (
             <table><thead><tr><th>Citizen</th><th>CareMyBit ID</th><th>Type</th><th>Purpose</th><th>Status</th><th></th></tr></thead>
               <tbody>{reqs.data.map((r) => (
@@ -221,7 +222,7 @@ export function VerifierHistory() {
   return (
     <>
       <PageTitle title="Verification History" />
-      {q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : (
+      {q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : (
         q.data.length ? (
           <div className="card"><table>
             <thead><tr><th>Type</th><th>Result</th><th>Organization</th><th>IP</th><th>When</th></tr></thead>

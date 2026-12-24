@@ -2,9 +2,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal, BrandMark, ActivityFeed, GettingStarted } from "../components";
+import { Badge, PageTitle, Empty, Modal, BrandMark, ActivityFeed, GettingStarted, PageLoader } from "../components";
 
-function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
+function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
 
 const KIND_LABEL = { visit: "Visit", prescription: "Prescription", surgery: "Surgery", report: "Report",
   diagnosis: "Diagnosis", certificate: "Certificate", vaccination: "Vaccination", document: "Document",
@@ -22,6 +22,7 @@ export function CitizenDashboard() {
   const access = useData("/care-access/mine");
   const notes = useData("/citizens/notifications");
   const ap = useData("/appointments/mine");
+  const del = useData("/citizens/me/deletion");
   if (q.loading || q.error) return <><PageTitle title="Dashboard" /><Loading q={q} /></>;
   const d = q.data;
   const first = (d.profile.name || "").split(" ")[0];
@@ -39,6 +40,12 @@ export function CitizenDashboard() {
         </div>
       </div>
 
+      {del.data?.scheduled && (
+        <div className="alert-strip danger-strip">
+          <div><b>Your account is closed</b>{del.data.keep_forever ? ". Your records are kept permanently." : ` and will be deleted on ${new Date(del.data.delete_on).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}.`}</div>
+          <Link className="btn" to="/my-data">Keep my account</Link>
+        </div>
+      )}
       {pending.map((g) => (
         <div key={g.id} className="alert-strip">
           <div><b>{g.hospital_name}</b> wants to see your full medical history{g.reason ? ` (${g.reason})` : ""}.</div>
@@ -597,6 +604,7 @@ export function Family() {
 
       <div className="card section-gap">
         <h3>My family</h3>
+        {!fam.data && !fam.error && <PageLoader />}
         {fam.data && (fam.data.length ? (
           <table><thead><tr><th>Name</th><th>Relationship</th><th>Account</th><th>I share with them</th><th></th></tr></thead>
             <tbody>{fam.data.map((m) => (
@@ -617,6 +625,7 @@ export function Family() {
       <div className="card section-gap">
         <h3>Shared with me</h3>
         <p className="muted" style={{ fontSize: 13 }}>Relatives who allowed you to view their records.</p>
+        {!shared.data && !shared.error && <PageLoader />}
         {shared.data && (shared.data.length ? (
           <table><thead><tr><th>Name</th><th>Relationship</th><th>Access level</th><th></th></tr></thead>
             <tbody>{shared.data.map((s) => (
@@ -640,6 +649,7 @@ export function Family() {
           <input placeholder="Notes" value={hForm.notes} onChange={(e) => setHForm({ ...hForm, notes: e.target.value })} />
           <button className="btn" onClick={addHist} disabled={!hForm.condition}>Add</button>
         </div>
+        {!hist.data && !hist.error && <PageLoader />}
         {hist.data && (hist.data.length ? (
           <table className="section-gap"><thead><tr><th>Relation</th><th>Condition</th><th>Status</th><th>Notes</th><th></th></tr></thead>
             <tbody>{hist.data.map((h) => (

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { API_BASE, api } from "../api";
 import { useData } from "../hooks";
-import { PageTitle, Empty } from "../components";
+import { PageTitle, Empty, PageLoader } from "../components";
 import { useDoctors } from "./operations";
 import { BrandMark } from "../components";
 
@@ -369,6 +369,7 @@ export function TvScreens() {
       </form>
 
       <div className="tv-list">
+        {!q.data && !q.error && <PageLoader />}
         {q.data && !d.screens.length && <div className="card"><Empty text="No TVs yet. Add your first one with the code it shows." /></div>}
         {(d?.screens || []).map((s) => (
           <div key={s.id} className="card tv-item">

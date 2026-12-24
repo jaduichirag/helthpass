@@ -18,6 +18,8 @@ class Settings(BaseSettings):
 
     # App
     ENV: str = "development"
+    # Shown on the privacy policy and terms as the Grievance Officer contact.
+    PRIVACY_CONTACT_EMAIL: str | None = None
     COUNTRY_CODE: str = "IND"
     FILE_STORAGE_DIR: str = "./storage"
     # Scans (DICOM): largest single file, and largest whole upload, in MB.

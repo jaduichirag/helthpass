@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import "./styles.css";
 import { AuthProvider, useAuth } from "./auth";
-import { Protected } from "./components";
+import { Protected, BusyBar } from "./components";
 
 import { Login, Register, HospitalRegister, PublicVerify } from "./pages/auth";
 import { Landing } from "./pages/landing";
@@ -24,6 +24,8 @@ import {
 import { Queue, Staff, Inpatients, Referrals, NoteFormats, PrintVisit } from "./pages/operations";
 import { ScanViewer } from "./pages/imaging";
 import { TokenScreen, PairedTV, TvScreens } from "./pages/display";
+import { Privacy, Terms } from "./pages/legal";
+import { MyData, RecordKeeping } from "./pages/mydata";
 import { VerifierVerify, VerifierRequests, VerifierHistory } from "./pages/verifier";
 import {
   AdminDashboard, AdminHospitals, AdminDoctors, AdminVerifiers, AdminUsers,
@@ -36,6 +38,7 @@ ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <AuthProvider>
       <BrowserRouter>
+        <BusyBar />
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
@@ -79,6 +82,10 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/print/visit/:id" element={<PrintVisit />} />
           <Route path="/display/:key" element={<TokenScreen />} />
           <Route path="/tv" element={<PairedTV />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/my-data" element={<Protected roles={["citizen"]}><MyData /></Protected>} />
+          <Route path="/h/record-keeping" element={<Protected roles={["hospital_admin"]}><RecordKeeping /></Protected>} />
           <Route path="/scans/:id" element={<Protected roles={[...C, ...CL]} bare><ScanViewer /></Protected>} />
           <Route path="/h/departments" element={<Protected roles={H}><Departments /></Protected>} />
           <Route path="/h/appointments" element={<Protected roles={H}><Queue /></Protected>} />

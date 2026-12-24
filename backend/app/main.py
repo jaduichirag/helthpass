@@ -28,6 +28,7 @@ from .routers import (
     display,
     imaging,
     tv,
+    mydata,
     citizens,
     consent,
     documents,
@@ -169,6 +170,36 @@ def _startup() -> None:
     init_db()
 
 
+async def _privacy_jobs() -> None:
+    """Erase accounts whose 30-day deletion grace period is over (now, then every hour)."""
+    import asyncio
+    import logging
+    from . import privacy
+    from .database import SessionLocal
+    while True:
+        try:
+            with SessionLocal() as db:
+                n = privacy.purge_due(db)
+                if n:
+                    logging.getLogger("caremybit.privacy").info("Erased %d account(s)", n)
+        except Exception:
+            logging.getLogger("caremybit.privacy").exception("Account erasure job failed")
+        await asyncio.sleep(3600)
+
+
+@app.on_event("startup")
+async def _start_privacy_jobs() -> None:
+    import asyncio
+    app.state.privacy_job = asyncio.get_running_loop().create_task(_privacy_jobs())
+
+
+@app.on_event("shutdown")
+async def _stop_privacy_jobs() -> None:
+    t = getattr(app.state, "privacy_job", None)
+    if t:
+        t.cancel()
+
+
 @app.get("/", tags=["health"])
 def root():
     return {"service": "CareMyBit API", "version": app.version}
@@ -182,7 +213,8 @@ def health():
 @app.get("/api/v1/config", tags=["health"])
 def public_config():
     """Non-secret flags the frontend needs (e.g. whether to show the demo OTP hint)."""
-    return {"demo_otp": settings.demo_otp, "environment": "production" if settings.is_production else "development"}
+    return {"demo_otp": settings.demo_otp, "environment": "production" if settings.is_production else "development",
+            "privacy_contact": settings.PRIVACY_CONTACT_EMAIL}
 
 
 for r in (auth, citizens, medical, certificates, consent, verification,
@@ -194,3 +226,5 @@ app.include_router(display.public_router)
 app.include_router(imaging.router)
 app.include_router(tv.public_router)
 app.include_router(tv.admin_router)
+app.include_router(mydata.router)
+app.include_router(mydata.hospital_router)

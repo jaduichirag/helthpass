@@ -171,14 +171,25 @@ async function uploadFile(path, formData) {
   return data;
 }
 
+// How many requests are on their way, so the app can show it is working.
+let busy = 0;
+const busyListeners = new Set();
+export function onBusy(fn) { busyListeners.add(fn); fn(busy); return () => busyListeners.delete(fn); }
+function track(promise) {
+  busy += 1; busyListeners.forEach((f) => f(busy));
+  const done = () => { busy -= 1; busyListeners.forEach((f) => f(busy)); };
+  promise.then(done, done);
+  return promise;
+}
+
 export const api = {
-  get: (p) => request("GET", p),
-  post: (p, b, auth = true, opts) => request("POST", p, b, auth, opts),
-  put: (p, b, opts) => request("PUT", p, b, true, opts),
-  patch: (p, b, opts) => request("PATCH", p, b, true, opts),
-  del: (p) => request("DELETE", p),
-  download: downloadFile,
-  upload: uploadFile,
+  get: (p) => track(request("GET", p)),
+  post: (p, b, auth = true, opts) => track(request("POST", p, b, auth, opts)),
+  put: (p, b, opts) => track(request("PUT", p, b, true, opts)),
+  patch: (p, b, opts) => track(request("PATCH", p, b, true, opts)),
+  del: (p) => track(request("DELETE", p)),
+  download: (...a) => track(downloadFile(...a)),
+  upload: (...a) => track(uploadFile(...a)),
 };
 
 offline.configure((path, init) => authedFetch(path, init));
