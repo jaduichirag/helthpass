@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from .. import care_access, schemas, services
 from ..database import get_db
-from ..deps import require_active_staff, CurrentUser, get_current_user, write_audit
+from ..deps import require_active_staff, staff_hospital, CurrentUser, get_current_user, write_audit
 from ..models import Citizen, ConsentRecord, Doctor, Document, Hospital
 
 router = APIRouter(prefix="/api/v1/documents", tags=["documents"], dependencies=[Depends(require_active_staff)])
@@ -32,11 +32,7 @@ def content_disposition(filename: str) -> str:
 
 
 def _hospital_and_doctor(db: Session, current: CurrentUser):
-    hospital = db.query(Hospital).filter(Hospital.admin_user_id == current.id).first()
-    doctor = db.query(Doctor).filter(Doctor.user_id == current.id).first()
-    if doctor and not hospital and doctor.hospital_id:
-        hospital = db.get(Hospital, doctor.hospital_id)
-    return hospital, doctor
+    return staff_hospital(db, current.id)
 
 
 def _has_active_consent(db: Session, citizen_id: str, org_admin_user_id: str) -> bool:

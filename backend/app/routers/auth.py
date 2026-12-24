@@ -207,6 +207,11 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db), request: Re
         d = db.query(Doctor).filter(Doctor.user_id == user.id).first()
         if d:
             profile_id, name = d.id, f"Dr. {d.first_name} {d.last_name or ''}".strip()
+    elif role in ("nurse", "receptionist"):
+        from ..deps import staff_member
+        m = staff_member(db, user.id)
+        if m:
+            profile_id, name = m.id, f"{m.first_name} {m.last_name or ''}".strip()
     elif role == "verifier":
         o = db.query(Organization).filter(Organization.admin_user_id == user.id).first()
         if o:

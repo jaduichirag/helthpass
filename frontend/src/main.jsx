@@ -19,15 +19,16 @@ import {
 } from "./pages/citizen";
 import {
   HospitalDashboard, PatientSearch, RegisterPatient, PatientProfile,
-  Doctors, Departments, Appointments, HospitalActivity,
+  Departments, HospitalActivity,
 } from "./pages/hospital";
+import { Queue, Staff, Inpatients, Referrals, NoteFormats, PrintVisit } from "./pages/operations";
 import { VerifierVerify, VerifierRequests, VerifierHistory } from "./pages/verifier";
 import {
   AdminDashboard, AdminHospitals, AdminDoctors, AdminVerifiers, AdminUsers,
   AdminAudit, AdminPermissions,
 } from "./pages/admin";
 
-const C = ["citizen"], H = ["hospital_admin", "doctor", "nurse"], V = ["verifier"], A = ["admin", "government"];
+const C = ["citizen"], H = ["hospital_admin", "doctor", "nurse", "receptionist"], CL = ["hospital_admin", "doctor", "nurse"], V = ["verifier"], A = ["admin", "government"];
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
@@ -67,9 +68,14 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/h/register-patient" element={<Protected roles={H}><RegisterPatient /></Protected>} />
           <Route path="/h/patients/:id" element={<Protected roles={H}><PatientProfile /></Protected>} />
           <Route path="/h/activity" element={<Protected roles={H}><HospitalActivity /></Protected>} />
-          <Route path="/h/doctors" element={<Protected roles={H}><Doctors /></Protected>} />
+          <Route path="/h/doctors" element={<Navigate to="/h/staff" replace />} />
+          <Route path="/h/staff" element={<Protected roles={["hospital_admin"]}><Staff /></Protected>} />
+          <Route path="/h/inpatients" element={<Protected roles={CL}><Inpatients /></Protected>} />
+          <Route path="/h/referrals" element={<Protected roles={CL}><Referrals /></Protected>} />
+          <Route path="/h/note-formats" element={<Protected roles={["hospital_admin"]}><NoteFormats /></Protected>} />
+          <Route path="/print/visit/:id" element={<PrintVisit />} />
           <Route path="/h/departments" element={<Protected roles={H}><Departments /></Protected>} />
-          <Route path="/h/appointments" element={<Protected roles={H}><Appointments /></Protected>} />
+          <Route path="/h/appointments" element={<Protected roles={H}><Queue /></Protected>} />
           <Route path="/h/access" element={<Protected roles={H}><HospitalGrants /></Protected>} />
           <Route path="/h/api-keys" element={<Protected roles={["hospital_admin"]}><ApiKeys /></Protected>} />
 

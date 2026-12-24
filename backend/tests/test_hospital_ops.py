@@ -1,0 +1,195 @@
+"""Hospital operations: staff roles, visiting doctors, the appointment queue,
+vitals / admissions / referrals, and hospital visit-note formats."""
+from tests.conftest import _login
+
+H = "/api/v1/hospitals"
+
+
+def _add_staff(client, admin, role, email):
+    r = client.post(f"{H}/staff", headers=admin, json={"role": role, "first_name": role.title(), "last_name": "Test",
+                                                       "email": email, "department": "OPD"})
+    assert r.status_code == 200, r.text
+    return r.json(), _login(client, email, r.json()["temporary_password"])
+
+
+def _new_doctor(client, admin_hdr, email, reg):
+    r = client.post(f"{H}/doctors", headers=admin_hdr, json={"first_name": "Visit", "last_name": "Ing",
+                                                              "email": email, "registration_number": reg})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    admin = _login(client, "admin@healthpass.in", "Admin@12345")
+    assert client.post(f"/api/v1/admin/doctors/{d['id']}/action", headers=admin,
+                       json={"action": "approve"}).status_code == 200
+    return d, _login(client, email, d["temporary_password"])
+
+
+def test_receptionist_runs_front_desk_but_sees_no_records(client, city, ravi_id):
+    member, rec = _add_staff(client, city, "receptionist", "desk1@cityhospital.in")
+    me = client.get(f"{H}/dashboard", headers=rec).json()
+    assert me["role"] == "receptionist" and me["staff"]["name"] == "Receptionist Test"
+    assert client.get(f"{H}/patients/search?q=Ravi", headers=rec).status_code == 200
+    p = client.get(f"{H}/patients/{ravi_id}", headers=rec).json()
+    assert p["front_desk"] and p["prescriptions"] == [] and p["visits"] == [] and p["profile"]["first_name"] == "Ravi"
+    # no clinical writes, no emergency access, no admin pages
+    assert client.post(f"{H}/prescriptions", headers=rec, json={"citizen_id": ravi_id, "items": []}).status_code == 403
+    assert client.post("/api/v1/visits", headers=rec, json={"citizen_id": ravi_id, "reason": "x"}).status_code == 403
+    assert client.post(f"{H}/vitals", headers=rec, json={"citizen_id": ravi_id, "pulse": 80}).status_code == 403
+    assert client.post("/api/v1/care-access/request", headers=rec,
+                       json={"citizen_id": ravi_id, "method": "break_glass", "reason": "x"}).status_code == 403
+    assert client.get(f"{H}/staff", headers=rec).status_code == 403
+    assert client.get(f"/api/v1/documents?citizen_id={ravi_id}", headers=rec).status_code in (403, 422)
+    # deactivating signs them out
+    assert client.put(f"{H}/staff/{member['id']}/deactivate", headers=city).status_code == 200
+    assert client.get(f"{H}/dashboard", headers=rec).status_code == 401
+
+
+def test_nurse_records_vitals_but_not_prescriptions(client, city, ravi_id, ravi):
+    _, nurse = _add_staff(client, city, "nurse", "nurse1@cityhospital.in")
+    r = client.post(f"{H}/vitals", headers=nurse, json={"citizen_id": ravi_id, "bp_systolic": 128,
+                                                         "bp_diastolic": 84, "pulse": 76, "temperature_f": 98.6})
+    assert r.status_code == 200 and r.json()["recorded_by_name"] == "Nurse Nurse Test"
+    assert client.post(f"{H}/vitals", headers=nurse, json={"citizen_id": ravi_id}).status_code == 400
+    assert client.post(f"{H}/vitals", headers=nurse, json={"citizen_id": ravi_id, "spo2": 140}).status_code == 422
+    assert client.post(f"{H}/prescriptions", headers=nurse, json={"citizen_id": ravi_id, "items": []}).status_code == 403
+    assert any(v["bp_systolic"] == 128 for v in client.get(f"{H}/patients/{ravi_id}", headers=nurse).json()["vitals"])
+    assert any(e["kind"] == "vitals" and "BP 128/84" in e["description"]
+               for e in client.get("/api/v1/citizens/timeline", headers=ravi).json())
+    acts = client.get(f"{H}/activity", headers=city).json()
+    assert any(a["action"] == "record.vitals.created" and a["actor_name"].startswith("Nurse ") for a in acts)
+
+
+def test_queue_walk_in_tokens_reassign_and_doctor_flow(client, city, ravi_id, ravi):
+    docs = client.get(f"{H}/doctors", headers=city).json()
+    sharma = next(d for d in docs if d["email"] == "dr.sharma@cityhospital.in")
+    _, desk = _add_staff(client, city, "receptionist", "desk2@cityhospital.in")
+    a = client.post(f"{H}/appointments", headers=desk, json={"citizen_id": ravi_id, "walk_in": True,
+                                                             "reason": "Fever"}).json()
+    b = client.post(f"{H}/appointments", headers=desk, json={"citizen_id": ravi_id, "walk_in": True}).json()
+    assert a["status"] == "waiting" and b["token_number"] == a["token_number"] + 1
+    # booking needs a time, and a doctor who works here
+    assert client.post(f"{H}/appointments", headers=desk, json={"citizen_id": ravi_id}).status_code == 400
+    metro = _login(client, "metro@test.in", "Metro@12345")
+    assert client.post(f"{H}/appointments", headers=metro, json={"citizen_id": ravi_id, "walk_in": True,
+                                                                  "doctor_id": sharma["id"]}).status_code == 400
+    # reception assigns the doctor by hand; the patient is told
+    r = client.patch(f"{H}/appointments/{a['id']}", headers=desk, json={"doctor_id": sharma["id"]})
+    assert r.json()["doctor"]["id"] == sharma["id"]
+    notes = client.get("/api/v1/citizens/notifications", headers=ravi).json()
+    assert any(n["title"] == "Appointment changed" for n in notes)
+    # reception can't start a consultation; the doctor can, and it shows in their queue
+    assert client.post(f"{H}/appointments/{a['id']}/status", headers=desk, json={"action": "start"}).status_code == 403
+    doc = _login(client, "dr.sharma@cityhospital.in", "Doctor@123")
+    mine = client.get(f"{H}/appointments?mine=true", headers=doc).json()
+    assert a["id"] in [x["id"] for x in mine] and b["id"] not in [x["id"] for x in mine]
+    assert client.post(f"{H}/appointments/{a['id']}/status", headers=doc, json={"action": "start"}).json()["status"] == "in_consultation"
+    # writing the visit from the appointment completes it, with a follow-up the patient sees
+    v = client.post("/api/v1/visits", headers=doc, json={"citizen_id": ravi_id, "reason": "Fever", "appointment_id": a["id"],
+                                                         "follow_up_date": "2099-01-15"})
+    assert v.status_code == 200
+    assert next(x for x in client.get(f"{H}/appointments", headers=desk).json() if x["id"] == a["id"])["status"] == "completed"
+    mine = client.get("/api/v1/appointments/mine", headers=ravi).json()
+    assert any(f["date"] == "2099-01-15" for f in mine["follow_ups"])
+    # manual corrections: cancel and reopen
+    assert client.post(f"{H}/appointments/{b['id']}/status", headers=desk, json={"action": "cancel"}).json()["status"] == "cancelled"
+    assert client.post(f"{H}/appointments/{b['id']}/status", headers=desk, json={"action": "reopen"}).json()["status"] == "waiting"
+    assert client.get(f"{H}/dashboard", headers=desk).json()["queue"]["waiting"] >= 1
+
+
+def test_patient_can_cancel_a_booking(client, city, ravi_id, ravi):
+    a = client.post(f"{H}/appointments", headers=city, json={"citizen_id": ravi_id,
+                                                             "scheduled_at": "2099-03-01T05:00:00Z"}).json()
+    assert a["status"] == "scheduled"
+    assert client.post(f"/api/v1/appointments/mine/{a['id']}/cancel", headers=ravi).status_code == 200
+    metro = _login(client, "metro@test.in", "Metro@12345")
+    assert client.post(f"{H}/appointments/{a['id']}/status", headers=metro, json={"action": "reopen"}).status_code == 404
+
+
+def test_visiting_doctor_invite_accept_switch_and_records_tagged(client, city, metro, ravi_id):
+    d, doc = _new_doctor(client, city, "visitor@cityhospital.in", "GMC-VIS-1")
+    # wrong registration number is refused
+    assert client.post(f"{H}/doctors/visiting", headers=metro,
+                       json={"doctor_code": d["doctor_code"], "registration_number": "nope"}).status_code == 404
+    inv = client.post(f"{H}/doctors/visiting", headers=metro,
+                      json={"doctor_code": d["doctor_code"], "registration_number": "GMC-VIS-1", "schedule": "Mon & Thu"})
+    assert inv.status_code == 200 and inv.json()["affiliation_status"] == "invited"
+    # cannot switch before accepting
+    metro_id = client.get(f"{H}/dashboard", headers=metro).json()["hospital"]["id"]
+    assert client.post(f"{H}/my-hospitals/switch", headers=doc, json={"hospital_id": metro_id}).status_code == 403
+    mh = client.get(f"{H}/my-hospitals", headers=doc).json()
+    assert len(mh["invites"]) == 1
+    assert client.post(f"{H}/my-hospitals/{mh['invites'][0]['affiliation_id']}/accept", headers=doc).status_code == 200
+    assert client.post(f"{H}/my-hospitals/switch", headers=doc, json={"hospital_id": metro_id}).status_code == 200
+    dash = client.get(f"{H}/dashboard", headers=doc).json()
+    assert dash["hospital"]["name"] == "Metro Care Hospital" and dash["me"]["visiting"]
+    # a record written now belongs to Metro, and Metro's queue can use this doctor
+    meera = client.get(f"{H}/patients/search?q=9990000002", headers=city).json()[0]["citizen_id"]
+    v = client.post("/api/v1/visits", headers=doc, json={"citizen_id": meera, "reason": "Visiting consult"}).json()
+    assert v["hospital_name"] == "Metro Care Hospital" and v["doctor_name"] == "Dr. Visit Ing"
+    assert client.post(f"{H}/appointments", headers=metro, json={"citizen_id": ravi_id, "walk_in": True,
+                                                                 "doctor_id": d["id"]}).status_code == 200
+    assert any(x["kind"] == "visiting" for x in client.get(f"{H}/doctors", headers=metro).json())
+    metro_acts = client.get(f"{H}/activity", headers=metro).json()
+    assert any(a["action"] == "visit.recorded" for a in metro_acts)
+    # Metro ends it: the doctor is back at their home hospital
+    client.put(f"{H}/doctors/visiting/{inv.json()['affiliation_id']}/end", headers=metro)
+    assert client.get(f"{H}/dashboard", headers=doc).json()["hospital"]["name"] == "City General Hospital"
+
+
+def test_admission_discharge_and_referral(client, city, metro, ravi_id, ravi):
+    doc = _login(client, "dr.sharma@cityhospital.in", "Doctor@123")
+    a = client.post(f"{H}/admissions", headers=doc, json={"citizen_id": ravi_id, "reason": "Dengue", "ward": "Ward 3", "bed": "12"})
+    assert a.status_code == 200
+    assert client.post(f"{H}/admissions", headers=doc, json={"citizen_id": ravi_id, "reason": "again"}).status_code == 409
+    assert any(x["id"] == a.json()["id"] for x in client.get(f"{H}/admissions", headers=city).json())
+    r = client.put(f"{H}/admissions/{a.json()['id']}/discharge", headers=doc,
+                   json={"discharge_summary": "Recovered well", "discharge_condition": "Stable", "follow_up_date": "2099-02-01"})
+    assert r.json()["status"] == "discharged"
+    kinds = {e["kind"] for e in client.get("/api/v1/citizens/timeline", headers=ravi).json()}
+    assert {"admission", "discharge"} <= kinds
+    # referral to another CareMyBit hospital shows up there as incoming
+    metro_id = client.get(f"{H}/dashboard", headers=metro).json()["hospital"]["id"]
+    targets = client.get(f"{H}/referral-targets?q=Metro", headers=doc).json()
+    assert targets and targets[0]["id"] == metro_id
+    ref = client.post(f"{H}/referrals", headers=doc, json={"citizen_id": ravi_id, "to_hospital_id": metro_id,
+                                                           "to_department": "Cardiology", "reason": "Chest pain", "urgency": "urgent"})
+    assert ref.status_code == 200 and ref.json()["to_name"] == "Metro Care Hospital"
+    incoming = client.get(f"{H}/referrals?direction=in", headers=metro).json()
+    assert any(x["id"] == ref.json()["id"] for x in incoming)
+    # Metro sees the referral on the patient even without full access
+    p = client.get(f"{H}/patients/{ravi_id}", headers=metro).json()
+    assert any(x["id"] == ref.json()["id"] for x in p["referrals"])
+    assert client.put(f"{H}/referrals/{ref.json()['id']}/seen", headers=metro).json()["status"] == "seen"
+
+
+def test_hospital_visit_note_formats_and_print(client, city, metro, ravi_id, ravi):
+    starters = client.post(f"{H}/note-templates/starters", headers=city).json()
+    assert len(starters) >= 3 and starters[0]["is_default"]
+    doc = _login(client, "dr.sharma@cityhospital.in", "Doctor@123")
+    # doctors can use formats but not edit them
+    assert client.post(f"{H}/note-templates", headers=doc, json={"name": "x", "fields": [{"label": "a"}]}).status_code == 403
+    t = client.post(f"{H}/note-templates", headers=city, json={
+        "name": "Ortho OPD", "department": "Orthopaedics", "is_default": True,
+        "fields": [{"label": "Complaint", "type": "text", "required": True},
+                   {"label": "Pain score", "type": "number", "unit": "/10"},
+                   {"label": "Side", "type": "select", "options": ["Left", "Right"]}]}).json()
+    fmts = client.get(f"{H}/note-templates", headers=doc).json()
+    assert fmts[0]["id"] == t["id"] and sum(f["is_default"] for f in fmts) == 1
+    v = client.post("/api/v1/visits", headers=doc, json={
+        "citizen_id": ravi_id, "template_id": t["id"],
+        "note": [{"label": "Complaint", "value": "Knee pain"}, {"label": "Pain score", "value": "6"},
+                 {"label": "Side", "value": ""}]}).json()
+    assert v["reason"] == "Knee pain" and v["template_name"] == "Ortho OPD"
+    assert [n["label"] for n in v["note"]] == ["Complaint", "Pain score"]  # blanks dropped
+    # another hospital's format can't be used
+    assert client.post("/api/v1/visits", headers=metro, json={"citizen_id": ravi_id, "template_id": t["id"],
+                                                              "reason": "x"}).status_code == 400
+    # editing the format later doesn't change the note already written
+    client.put(f"{H}/note-templates/{t['id']}", headers=city, json={"name": "Ortho v2", "fields": [{"label": "Other"}]})
+    pr = client.get(f"/api/v1/visits/{v['id']}/print", headers=doc).json()
+    assert pr["hospital"]["name"] == "City General Hospital" and pr["visit"]["format"] == "Ortho OPD"
+    assert pr["visit"]["note"][0]["value"] == "Knee pain" and pr["doctor"]["name"].startswith("Dr. ")
+    # the patient can print their own; another hospital can't without consent
+    assert client.get(f"/api/v1/visits/{v['id']}/print", headers=ravi).status_code == 200
+    assert client.get(f"/api/v1/visits/{v['id']}/print", headers=metro).status_code == 403
+    tl = client.get("/api/v1/citizens/timeline", headers=ravi).json()
+    assert any(e["kind"] == "visit" and e["details"] and e["details"][0]["value"] == "Knee pain" for e in tl)

@@ -148,6 +148,7 @@ export const api = {
   get: (p) => request("GET", p),
   post: (p, b, auth = true) => request("POST", p, b, auth),
   put: (p, b) => request("PUT", p, b),
+  patch: (p, b) => request("PATCH", p, b),
   del: (p) => request("DELETE", p),
   download: downloadFile,
   upload: uploadFile,

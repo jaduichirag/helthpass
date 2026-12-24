@@ -119,6 +119,7 @@ def run():
     reset_if_requested()
     if settings.seed_demo_data:
         seed_demo()
+        seed_demo_extras()
     if settings.is_production or not settings.seed_demo_data:
         ensure_admin()
 
@@ -133,6 +134,46 @@ def _demo_passwords() -> dict | None:
         print("[demo] WARNING: DEMO_PASSWORD (12+ characters) is required to load demo accounts in production.")
         return None
     return {"admin": None, "gov": pw, "hospital": pw, "doctor": pw, "verifier": pw}
+
+
+def seed_demo_extras():
+    """Demo staff added after the first release: a nurse and a receptionist at City
+    General, its starter visit-note formats, and Dr. Sharma visiting Sunrise Clinic.
+    Safe to run on every start: each piece is added only if missing."""
+    import json
+    from app.models import DoctorAffiliation, NoteTemplate, StaffMember
+    from app.routers.clinical import STARTERS
+    pw = _demo_passwords()
+    if pw is None:
+        return
+    db = SessionLocal()
+    try:
+        city = db.query(Hospital).filter(Hospital.email == "city.hospital@healthpass.in").first()
+        if not city:
+            return
+        for role, email, first, last, dept, shift in (
+                ("nurse", "nurse.asha@cityhospital.in", "Asha", "Desai", "General ward", "Morning"),
+                ("receptionist", "reception@cityhospital.in", "Kiran", "Mehta", "OPD front desk", "Morning")):
+            if db.query(User).filter(User.email == email).first():
+                continue
+            u = User(user_type=role, email=email, password_hash=hash_password(pw["doctor"]), status="active")
+            db.add(u)
+            db.flush()
+            db.add(StaffMember(user_id=u.id, hospital_id=city.id, role=role, first_name=first, last_name=last,
+                               department=dept, shift=shift, email=email))
+        if not db.query(NoteTemplate).filter(NoteTemplate.hospital_id == city.id).first():
+            for i, (name, dept, fields) in enumerate(STARTERS):
+                db.add(NoteTemplate(hospital_id=city.id, name=name, department=dept, fields=json.dumps(fields),
+                                    is_default=(i == 0)))
+        sharma = db.query(Doctor).filter(Doctor.email == "dr.sharma@cityhospital.in").first()
+        sunrise = db.query(Hospital).filter(Hospital.email == "sunrise.clinic@healthpass.in").first()
+        if sharma and sunrise and not db.query(DoctorAffiliation).filter(
+                DoctorAffiliation.doctor_id == sharma.id, DoctorAffiliation.hospital_id == sunrise.id).first():
+            db.add(DoctorAffiliation(doctor_id=sharma.id, hospital_id=sunrise.id, schedule="Saturdays, 10 am – 1 pm",
+                                     status="active"))
+        db.commit()
+    finally:
+        db.close()
 
 
 def seed_demo():
@@ -393,6 +434,8 @@ def seed_demo():
                          "Hospital Admin : city.hospital@healthpass.in  (approved)",
                          "Hospital (2)   : sunrise.clinic@healthpass.in (PENDING approval)",
                          "Doctor         : dr.sharma@cityhospital.in    (approved)",
+                         "Nurse          : nurse.asha@cityhospital.in",
+                         "Reception      : reception@cityhospital.in",
                          "Verifier       : airport@healthpass.in        (approved)",
                          "Verifier (2)   : claims@acmeinsure.in         (PENDING approval)"]:
                 print(line)
@@ -401,7 +444,9 @@ def seed_demo():
             print("Government     : gov@healthpass.in / Gov@12345")
             print("Hospital Admin : city.hospital@healthpass.in / Hospital@123   (approved)")
             print("Hospital (2)   : sunrise.clinic@healthpass.in / Hospital@123  (PENDING approval)")
-            print("Doctor         : dr.sharma@cityhospital.in / Doctor@123       (approved)")
+            print("Doctor         : dr.sharma@cityhospital.in / Doctor@123       (approved; also visits Sunrise Clinic)")
+            print("Nurse          : nurse.asha@cityhospital.in / Doctor@123")
+            print("Reception      : reception@cityhospital.in / Doctor@123")
             print("Verifier       : airport@healthpass.in / Verify@123           (approved)")
             print("Verifier (2)   : claims@acmeinsure.in / Verify@123            (PENDING approval)")
         print("Citizen login (OTP = 123456):")

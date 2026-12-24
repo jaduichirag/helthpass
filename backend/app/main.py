@@ -24,6 +24,7 @@ from .routers import (
     auth,
     care_access,
     certificates,
+    clinical,
     citizens,
     consent,
     documents,
@@ -31,6 +32,8 @@ from .routers import (
     fhir,
     hospital,
     medical,
+    queue,
+    staff,
     verification,
     visits,
 )
@@ -175,5 +178,6 @@ def public_config():
 
 
 for r in (auth, citizens, medical, certificates, consent, verification,
-          api_keys, hospital, admin, documents, visits, family, care_access, fhir):
+          api_keys, staff, queue, clinical, hospital, admin, documents, visits, family, care_access, fhir):
     app.include_router(r.router)
+app.include_router(queue.citizen_router)

@@ -59,6 +59,8 @@ production**, where startup creates only your own admin account (§5.4).
 | Government | `gov@healthpass.in` | `Gov@12345` |
 | Hospital Admin | `city.hospital@healthpass.in` | `Hospital@123` |
 | Doctor | `dr.sharma@cityhospital.in` | `Doctor@123` (doctors added later get a random one-time password) |
+| Nurse (City General) | `nurse.asha@cityhospital.in` | `Doctor@123` |
+| Receptionist (City General) | `reception@cityhospital.in` | `Doctor@123` |
 | Verifier (Airport) | `airport@healthpass.in` | `Verify@123` |
 | Citizen — Ravi Patel | CareMyBit ID printed by seed, e.g. `HP-IND-GJ-2026-00000001` | OTP **`123456`** |
 | Citizen — Meera Shah | second printed CareMyBit ID | OTP **`123456`** |

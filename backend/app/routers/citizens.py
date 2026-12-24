@@ -12,6 +12,7 @@ from ..database import get_db
 from ..deps import actor_names, CurrentUser, get_current_citizen, get_current_user, write_audit
 from ..models import (
     Address,
+    Admission,
     Allergy,
     AuditLog,
     Certificate,
@@ -24,10 +25,12 @@ from ..models import (
     Hospital,
     Notification,
     Prescription,
+    Referral,
     Report,
     Surgery,
     Vaccination,
     Visit,
+    VitalSigns,
 )
 
 router = APIRouter(prefix="/api/v1/citizens", tags=["citizens"])
@@ -246,16 +249,55 @@ def _doc_name(db, did):
     return f"Dr. {d.first_name} {d.last_name or ''}".strip() if d else None
 
 
+def vitals_line(x) -> str:
+    parts = []
+    if x.bp_systolic and x.bp_diastolic:
+        parts.append(f"BP {x.bp_systolic}/{x.bp_diastolic}")
+    for val, fmt in ((x.pulse, "Pulse {}"), (x.temperature_f, "Temp {}°F"), (x.spo2, "SpO₂ {}%"),
+                     (x.resp_rate, "Resp {}/min"), (x.weight_kg, "Weight {} kg"), (x.height_cm, "Height {} cm")):
+        if val is not None:
+            parts.append(fmt.format(f"{val:g}" if isinstance(val, float) else val))
+    if x.blood_sugar is not None:
+        parts.append(f"Sugar {x.blood_sugar} mg/dL" + (f" ({x.sugar_type})" if x.sugar_type else ""))
+    return " · ".join(parts)
+
+
 @router.get("/timeline", response_model=list[schemas.TimelineEntry])
 def timeline(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
     """Unified, dated medical history — visits, prescriptions, surgeries,
     reports, diagnoses, certificates and documents."""
     entries: list[schemas.TimelineEntry] = []
+    from .visits import note_rows
     for v in db.query(Visit).filter(Visit.citizen_id == citizen.id):
+        details = note_rows(v)
+        if v.follow_up_date:
+            details = details + [{"label": "Follow-up", "value": f"{v.follow_up_date:%d %b %Y}"}]
         entries.append(schemas.TimelineEntry(
             kind="visit", title=f"{v.visit_type} visit — {v.reason}",
-            description=v.description, date=v.visit_date,
+            description=v.description, date=v.visit_date, details=details or None, printable=True,
             hospital=_hosp_name(db, v.hospital_id), doctor=_doc_name(db, v.doctor_id), ref_id=v.id))
+    for x in db.query(VitalSigns).filter(VitalSigns.citizen_id == citizen.id):
+        entries.append(schemas.TimelineEntry(
+            kind="vitals", title="Vitals recorded", description=vitals_line(x), date=x.recorded_at,
+            hospital=_hosp_name(db, x.hospital_id), doctor=x.recorded_by_name, ref_id=x.id))
+    for a in db.query(Admission).filter(Admission.citizen_id == citizen.id):
+        where = ", ".join(p for p in (a.ward, f"bed {a.bed}" if a.bed else None) if p)
+        entries.append(schemas.TimelineEntry(
+            kind="admission", title=f"Admitted — {a.reason}", description=where or None, date=a.admitted_at,
+            hospital=_hosp_name(db, a.hospital_id), doctor=_doc_name(db, a.doctor_id), ref_id=a.id))
+        if a.status == "discharged" and a.discharged_at:
+            det = [{"label": k, "value": val} for k, val in (
+                ("Condition at discharge", a.discharge_condition), ("Summary", a.discharge_summary),
+                ("Advice", a.discharge_advice),
+                ("Follow-up", f"{a.follow_up_date:%d %b %Y}" if a.follow_up_date else None)) if val]
+            entries.append(schemas.TimelineEntry(
+                kind="discharge", title=f"Discharged — {a.reason}", details=det or None, date=a.discharged_at,
+                hospital=_hosp_name(db, a.hospital_id), doctor=_doc_name(db, a.doctor_id), ref_id=a.id))
+    for r in db.query(Referral).filter(Referral.citizen_id == citizen.id):
+        entries.append(schemas.TimelineEntry(
+            kind="referral", title=f"Referred to {r.to_name}" + (f" · {r.to_department}" if r.to_department else ""),
+            description=r.reason + (f" ({r.urgency})" if r.urgency != "routine" else ""), date=r.created_date,
+            hospital=_hosp_name(db, r.hospital_id), doctor=_doc_name(db, r.doctor_id), ref_id=r.id))
     for p in db.query(Prescription).filter(Prescription.citizen_id == citizen.id):
         meds = ", ".join(i.medicine_name for i in p.items)
         entries.append(schemas.TimelineEntry(

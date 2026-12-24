@@ -12,6 +12,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -219,6 +220,39 @@ class Doctor(Base):
     email: Mapped[str | None] = mapped_column(String(255))
     mobile: Mapped[str | None] = mapped_column(String(15))
     status: Mapped[str] = mapped_column(String(50), default="pending")
+    # The hospital a visiting doctor is working at right now (None = home hospital).
+    active_hospital_id: Mapped[str | None] = mapped_column(String(36))
+
+
+class DoctorAffiliation(Base):
+    """A verified doctor also working at another hospital (visiting consultant).
+    The hospital invites by doctor code; the doctor accepts before it is active."""
+    __tablename__ = "doctor_affiliations"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    doctor_id: Mapped[str] = mapped_column(ForeignKey("doctors.id"), index=True)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    schedule: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20), default="invited")  # invited/active/declined/ended
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    responded_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class StaffMember(Base):
+    """Hospital staff other than doctors, with their own login: nurses and receptionists."""
+    __tablename__ = "staff_members"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), index=True)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    role: Mapped[str] = mapped_column(String(30))  # nurse / receptionist
+    first_name: Mapped[str] = mapped_column(String(100))
+    last_name: Mapped[str | None] = mapped_column(String(100))
+    department: Mapped[str | None] = mapped_column(String(200))
+    shift: Mapped[str | None] = mapped_column(String(50))
+    registration_number: Mapped[str | None] = mapped_column(String(100))
+    email: Mapped[str | None] = mapped_column(String(255))
+    mobile: Mapped[str | None] = mapped_column(String(15))
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
 class Nurse(Base):
@@ -426,6 +460,17 @@ class Appointment(Base):
     department: Mapped[str | None] = mapped_column(String(100))
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime)
     status: Mapped[str] = mapped_column(String(50), default="scheduled")
+    # Queue: scheduled -> waiting (checked in, has a token) -> in_consultation -> completed;
+    # or cancelled / no_show.
+    reason: Mapped[str | None] = mapped_column(String(255))
+    kind: Mapped[str | None] = mapped_column(String(20))  # booked / walk_in
+    token_number: Mapped[int | None] = mapped_column(Integer)
+    checked_in_at: Mapped[datetime | None] = mapped_column(DateTime)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    notes: Mapped[str | None] = mapped_column(Text)
+    created_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    updated_date: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 class AuditLog(Base):
@@ -435,6 +480,8 @@ class AuditLog(Base):
     actor_role: Mapped[str | None] = mapped_column(String(50))
     action: Mapped[str] = mapped_column(String(255))
     target_citizen_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    # The hospital the staff member was working at (visiting doctors work at several).
+    hospital_id: Mapped[str | None] = mapped_column(String(36), index=True)
     ip_address: Mapped[str | None] = mapped_column(String(100))
     device_info: Mapped[str | None] = mapped_column(Text)
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
@@ -463,6 +510,13 @@ class Visit(Base):
     description: Mapped[str | None] = mapped_column(Text)
     visit_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
     created_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    follow_up_date: Mapped[datetime | None] = mapped_column(Date)
+    appointment_id: Mapped[str | None] = mapped_column(String(36))
+    # Hospital visit-note format used, and the filled-in note as JSON
+    # [{"label": ..., "value": ...}] (a snapshot, so later format edits don't change it).
+    template_id: Mapped[str | None] = mapped_column(String(36))
+    template_name: Mapped[str | None] = mapped_column(String(200))
+    note_data: Mapped[str | None] = mapped_column(Text)
 
 
 class Document(Base):
@@ -530,3 +584,79 @@ class HospitalApiKey(Base):
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
     last_used: Mapped[datetime | None] = mapped_column(DateTime)
     revoked_date: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+# --------------------------------------------------------------------------- #
+# Clinical additions: vitals, admissions, referrals, visit-note formats
+# --------------------------------------------------------------------------- #
+class VitalSigns(Base):
+    __tablename__ = "vitals"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    hospital_id: Mapped[str | None] = mapped_column(ForeignKey("hospitals.id"))
+    doctor_id: Mapped[str | None] = mapped_column(String(36))
+    appointment_id: Mapped[str | None] = mapped_column(String(36))
+    recorded_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    recorded_by_name: Mapped[str | None] = mapped_column(String(200))
+    recorded_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    bp_systolic: Mapped[int | None] = mapped_column(Integer)
+    bp_diastolic: Mapped[int | None] = mapped_column(Integer)
+    pulse: Mapped[int | None] = mapped_column(Integer)
+    temperature_f: Mapped[float | None] = mapped_column(Float)
+    spo2: Mapped[int | None] = mapped_column(Integer)
+    resp_rate: Mapped[int | None] = mapped_column(Integer)
+    weight_kg: Mapped[float | None] = mapped_column(Float)
+    height_cm: Mapped[float | None] = mapped_column(Float)
+    blood_sugar: Mapped[int | None] = mapped_column(Integer)
+    sugar_type: Mapped[str | None] = mapped_column(String(20))
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class Admission(Base):
+    __tablename__ = "admissions"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    hospital_id: Mapped[str | None] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    doctor_id: Mapped[str | None] = mapped_column(String(36))
+    admitted_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    ward: Mapped[str | None] = mapped_column(String(100))
+    bed: Mapped[str | None] = mapped_column(String(50))
+    reason: Mapped[str] = mapped_column(String(255))
+    status: Mapped[str] = mapped_column(String(20), default="admitted")  # admitted / discharged
+    discharged_at: Mapped[datetime | None] = mapped_column(DateTime)
+    discharge_condition: Mapped[str | None] = mapped_column(String(100))
+    discharge_summary: Mapped[str | None] = mapped_column(Text)
+    discharge_advice: Mapped[str | None] = mapped_column(Text)
+    follow_up_date: Mapped[datetime | None] = mapped_column(Date)
+    created_by_user_id: Mapped[str | None] = mapped_column(String(36))
+
+
+class Referral(Base):
+    __tablename__ = "referrals"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    hospital_id: Mapped[str | None] = mapped_column(ForeignKey("hospitals.id"), index=True)  # referring
+    doctor_id: Mapped[str | None] = mapped_column(String(36))
+    to_hospital_id: Mapped[str | None] = mapped_column(String(36), index=True)  # if on CareMyBit
+    to_name: Mapped[str] = mapped_column(String(255))
+    to_department: Mapped[str | None] = mapped_column(String(200))
+    to_doctor: Mapped[str | None] = mapped_column(String(200))
+    reason: Mapped[str] = mapped_column(Text)
+    urgency: Mapped[str] = mapped_column(String(20), default="routine")  # routine / urgent / emergency
+    status: Mapped[str] = mapped_column(String(20), default="sent")  # sent / seen / closed
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    created_by_user_id: Mapped[str | None] = mapped_column(String(36))
+
+
+class NoteTemplate(Base):
+    """A hospital's own visit-note format: an ordered list of fields (JSON)."""
+    __tablename__ = "note_templates"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    department: Mapped[str | None] = mapped_column(String(200))
+    fields: Mapped[str] = mapped_column(Text, default="[]")
+    is_default: Mapped[bool | None] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(20), default="active")
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_date: Mapped[datetime | None] = mapped_column(DateTime)
