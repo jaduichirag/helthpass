@@ -85,7 +85,7 @@ export function describeAction(code) {
 
 const ROLE = {
   hospital_admin: "Hospital", doctor: "Doctor", nurse: "Nurse", citizen: "Patient",
-  verifier: "Verifier", admin: "Admin", government: "Government",
+  verifier: "Verifier", admin: "Admin", government: "Government", hospital_api: "Hospital software",
 };
 export const roleLabel = (r) => ROLE[r] || r || "";
 
