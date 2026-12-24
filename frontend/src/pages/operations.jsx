@@ -10,6 +10,8 @@ import { Badge, PageTitle, Empty, Modal, PageLoader } from "../components";
 import { NewBillModal, BillModal, inr } from "./billing";
 import { useSetup } from "../setup";
 import { t, lang, langInfo } from "../i18n";
+import { QrScanner, ScanButton } from "../qr/QrScanner";
+import { parseScan, findPatientByScan } from "../qr/parse";
 
 export const CLINICAL = ["hospital_admin", "doctor", "nurse"];
 const utc = (v) => (v ? new Date(String(v).match(/Z|[+-]\d\d:\d\d$/) ? v : `${v}Z`) : null);
@@ -35,6 +37,7 @@ export function PatientPicker({ value, onChange }) {
   const [q, setQ] = useState("");
   const [rows, setRows] = useState(null);
   const [err, setErr] = useState("");
+  const [scanning, setScanning] = useState(false);
   if (value) {
     return (
       <div className="picked">
@@ -45,15 +48,26 @@ export function PatientPicker({ value, onChange }) {
   }
   const search = async (e) => {
     e?.preventDefault(); setErr("");
-    try { setRows(await api.get(`/hospitals/patients/search?q=${encodeURIComponent(q)}`)); } catch (x) { setErr(x.message); }
+    const s = parseScan(q);
+    try {
+      const rows = await api.get(`/hospitals/patients/search?q=${encodeURIComponent(s.kind === "patient" ? s.id : q.trim())}`);
+      if (s.kind === "patient" && rows.length === 1) onChange(rows[0]); else setRows(rows);
+    } catch (x) { setErr(x.message); }
+  };
+  const scanned = async (text) => {
+    setScanning(false); setErr("");
+    try { const r = await findPatientByScan(api, text, t); if (r.patient) onChange(r.patient); else setErr(r.error); }
+    catch (x) { setErr(x.message); }
   };
   return (
     <div>
       <div className="row" style={{ flexWrap: "nowrap" }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="CareMyBit ID, mobile or name"
-          onKeyDown={(e) => e.key === "Enter" && search(e)} />
-        <button type="button" className="btn ghost" onClick={search} disabled={q.trim().length < 3}>Find</button>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("CareMyBit ID, mobile or name")}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); search(e); } }} />
+        <button type="button" className="btn ghost" onClick={search} disabled={q.trim().length < 3}>{t("Find")}</button>
+        <ScanButton onClick={() => setScanning(true)} label={t("Scan")} />
       </div>
+      {scanning && <QrScanner title={t("Scan the patient's health card")} onResult={scanned} onClose={() => setScanning(false)} />}
       {err && <div className="error">{err}</div>}
       {rows && (rows.length ? (
         <ul className="pick-list">{rows.map((p) => (
@@ -61,7 +75,7 @@ export function PatientPicker({ value, onChange }) {
             <b>{p.name}</b><small>{[p.healthpass_id, p.age != null && `${p.age} yrs`, p.gender].filter(Boolean).join(" · ")}</small>
           </button></li>
         ))}</ul>
-      ) : <p className="muted small">No patient found. <Link to="/h/register-patient">Register a new patient</Link></p>)}
+      ) : <p className="muted small">{t("No patient found.")} <Link to="/h/register-patient">{t("Register a new patient")}</Link></p>)}
     </div>
   );
 }

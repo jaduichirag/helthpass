@@ -166,6 +166,9 @@ def search_patients(
     # Search is for finding the patient at the desk, not for browsing the
     # registry: exact CareMyBit ID, mobile or Aadhaar, or a name of 3+ letters.
     q = (q or "").strip()
+    # A scanned health card (or a handheld scanner typing into the box) gives "HEALTHPASS:<id>".
+    if q.upper().startswith("HEALTHPASS:"):
+        q = q.split(":", 1)[1].strip()
     if len(q) < 3:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Type at least 3 characters")
     if len(q) > 64:

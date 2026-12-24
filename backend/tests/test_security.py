@@ -222,3 +222,11 @@ def test_security_overview_lists_sign_ins(client):
     body = client.get("/api/v1/auth/security", headers=h).json()
     assert body["sign_in_method"] == "otp"
     assert any(e["action"] == "auth.login" for e in body["events"])
+
+
+def test_patient_search_accepts_a_scanned_health_card(client, city):
+    hp = client.get("/api/v1/hospitals/patients/search", params={"q": "9990000001"}, headers=city).json()[0]["healthpass_id"]
+    for q in (f"HEALTHPASS:{hp}", f"healthpass: {hp.lower()}"):
+        hits = client.get("/api/v1/hospitals/patients/search", params={"q": q}, headers=city).json()
+        assert [h["healthpass_id"] for h in hits] == [hp]
+    assert client.get("/api/v1/hospitals/patients/search", params={"q": "HEALTHPASS:"}, headers=city).status_code == 400

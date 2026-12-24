@@ -8,6 +8,9 @@ import { AccessPanel, SourceTag } from "./interop";
 import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDeskPanel, fmtTime } from "./operations";
 import { ScanList, ScanUploadForm } from "./imaging";
 import { useSetup } from "../setup";
+import { QrScanner, ScanButton } from "../qr/QrScanner";
+import { parseScan, findPatientByScan } from "../qr/parse";
+import { t } from "../i18n";
 
 function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
 
@@ -132,38 +135,50 @@ export function HospitalDashboard() {
 }
 
 export function PatientSearch() {
+  const nav = useNavigate();
   const [q, setQ] = useState("");
   const [results, setResults] = useState(null);
   const [err, setErr] = useState("");
-  const search = async (e) => {
-    e.preventDefault(); setErr("");
-    try { setResults(await api.get(`/hospitals/patients/search?q=${encodeURIComponent(q)}`)); }
-    catch (e) { setErr(e.message); }
+  const [scan, setScan] = useState(false);
+  const run = async (text) => {
+    setErr("");
+    const s = parseScan(text);
+    if (s.kind === "certificate") { setErr(t("That is a certificate QR, not a patient's health card.")); return; }
+    const query = s.kind === "patient" ? s.id : text.trim();
+    try {
+      const rows = await api.get(`/hospitals/patients/search?q=${encodeURIComponent(query)}`);
+      if (s.kind === "patient" && rows.length === 1) { nav(`/h/patients/${rows[0].citizen_id}`); return; }
+      setResults(rows);
+    } catch (e) { setErr(e.message); }
   };
+  const search = (e) => { e.preventDefault(); run(q); };
+  const scanned = (text) => { setScan(false); const s = parseScan(text); if (s.kind === "patient") setQ(s.id); run(text); };
   return (
     <>
-      <PageTitle title="Patient Search" />
+      <PageTitle title="Find a patient" />
       <div className="card">
-        <form onSubmit={search} className="row" style={{ alignItems: "flex-end" }}>
-          <div style={{ flex: 3 }}><label>CareMyBit ID, mobile number, full Aadhaar, or name (3+ letters)</label>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="HP-IND-GJ-…, 98765 43210 or Ravi" minLength={3} /></div>
-          <button className="btn">Search</button>
+        <form onSubmit={search} className="find-row">
+          <div><label htmlFor="ps-q">{t("CareMyBit ID, mobile number, full Aadhaar, or name (3+ letters)")}</label>
+            <input id="ps-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="HP-IND-GJ-…, 98765 43210 or Ravi" minLength={3} autoFocus /></div>
+          <button className="btn">{t("Search")}</button>
+          <ScanButton onClick={() => setScan(true)} label={t("Scan health card")} />
         </form>
       </div>
+      {scan && <QrScanner title={t("Scan the patient's health card")} hint={t("Point the camera at the QR code on the patient's CareMyBit card or phone.")}
+        onResult={scanned} onClose={() => setScan(false)} />}
       {err && <div className="error">{err}</div>}
       {results && (results.length ? (
         <div className="card section-gap"><table>
-          <thead><tr><th>Name</th><th>CareMyBit ID</th><th>Age</th><th>Gender</th><th></th></tr></thead>
+          <thead><tr><th>{t("Name")}</th><th>{t("CareMyBit ID")}</th><th>{t("Age")}</th><th>{t("Gender")}</th><th></th></tr></thead>
           <tbody>{results.map((p) => (
-            <tr key={p.citizen_id}><td>{p.name}</td><td>{p.healthpass_id}</td><td>{p.age ?? "—"}</td><td>{p.gender}</td>
-              <td><Link className="btn secondary" to={`/h/patients/${p.citizen_id}`}>Open</Link></td></tr>
+            <tr key={p.citizen_id}><td>{p.name}</td><td>{p.healthpass_id}</td><td>{p.age ?? "—"}</td><td>{p.gender ? t(p.gender) : ""}</td>
+              <td><Link className="btn secondary" to={`/h/patients/${p.citizen_id}`}>{t("Open")}</Link></td></tr>
           ))}</tbody>
         </table></div>
       ) : <Empty text="No patient found. Check the ID or number, or register them as a new patient." />)}
       {!results && (
         <p className="muted" style={{ fontSize: 13.5 }}>
-          Ask the patient for their CareMyBit ID (on their health card) or mobile number. Without their consent you will see
-          their identity and your own hospital's records; you can then request access to their full history.
+          {t("Scan the QR on the patient's health card, or ask for their CareMyBit ID or mobile number. Without their consent you see their identity and your own hospital's records; you can then request access to their full history.")}
         </p>
       )}
     </>
@@ -180,9 +195,20 @@ export function RegisterPatient() {
     try { const p = await api.post("/hospitals/patients/register", form); nav(`/h/patients/${p.citizen_id}`); }
     catch (e) { setErr(e.message); }
   };
+  const [scan, setScan] = useState(false);
+  const scanned = async (text) => {
+    setScan(false); setErr("");
+    try { const r = await findPatientByScan(api, text, t); if (r.patient) nav(`/h/patients/${r.patient.citizen_id}`); else setErr(r.error); }
+    catch (x) { setErr(x.message); }
+  };
   return (
     <>
       <PageTitle title="Register Patient" />
+      <div className="card scan-tip" style={{ maxWidth: 640 }}>
+        <div><b>{t("Already has a CareMyBit card?")}</b><div className="muted small">{t("Scan it to open their existing record. No need to register again.")}</div></div>
+        <ScanButton onClick={() => setScan(true)} label={t("Scan health card")} />
+      </div>
+      {scan && <QrScanner title={t("Scan the patient's health card")} onResult={scanned} onClose={() => setScan(false)} />}
       {err && <div className="error">{err}</div>}
       <div className="card" style={{ maxWidth: 640 }}>
         <form onSubmit={submit}>

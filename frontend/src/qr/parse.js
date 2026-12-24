@@ -1,0 +1,26 @@
+// What a scanned or typed QR text means. CareMyBit health cards hold
+// "HEALTHPASS:<id>"; certificates hold a small JSON object or a verify link.
+export function parseScan(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return { kind: "empty" };
+  const card = text.match(/^HEALTHPASS:\s*(HP-[A-Z0-9-]+)$/i);
+  if (card) return { kind: "patient", id: card[1].toUpperCase() };
+  if (/^HP-[A-Z]{3}-[A-Z0-9-]+$/i.test(text)) return { kind: "patient", id: text.toUpperCase() };
+  if (text.startsWith("{")) {
+    try { const j = JSON.parse(text); if (j && j.cert) return { kind: "certificate", payload: text, number: String(j.cert) }; } catch { /* not JSON */ }
+  }
+  try {
+    const u = new URL(text);
+    if (u.searchParams.get("cert")) return { kind: "certificate", number: u.searchParams.get("cert") };
+  } catch { /* not a link */ }
+  return { kind: "text", text };
+}
+
+// Turns a scan into a patient search. Returns { patient } or { error }.
+export async function findPatientByScan(api, raw, t) {
+  const s = parseScan(raw);
+  if (s.kind === "certificate") return { error: t("That is a certificate QR, not a patient's health card.") };
+  if (s.kind !== "patient") return { error: t("This QR is not a CareMyBit health card.") };
+  const rows = await api.get(`/hospitals/patients/search?q=${encodeURIComponent(s.id)}`);
+  return rows.length ? { patient: rows[0] } : { error: t("No patient found for {id}. Ask them to check the card, or register them.", { id: s.id }) };
+}

@@ -68,7 +68,7 @@ services:
         value: strict-origin-when-cross-origin
       - path: /*
         name: Permissions-Policy
-        value: camera=(), microphone=(), geolocation=(), payment=()
+        value: camera=(self), microphone=(), geolocation=(), payment=()
     routes:
       # Single-page app: let React Router handle every path.
       - type: rewrite

@@ -6,6 +6,8 @@ import { Badge, Logo, LangPicker } from "../components";
 import { t, tx } from "../i18n";
 import { usePublicConfig } from "../hooks";
 import { DASHBOARD_PATH } from "./landing";
+import { QrScanner, ScanButton } from "../qr/QrScanner";
+import { parseScan } from "../qr/parse";
 
 function AuthShell({ children }) {
   return (
@@ -255,11 +257,14 @@ export function PublicVerify() {
   const [value, setValue] = useState(params.get("cert") || "");
   const [result, setResult] = useState(null);
   const [err, setErr] = useState("");
+  const [scan, setScan] = useState(false);
   const check = async (v) => {
     setErr(""); setResult(null);
+    const s = parseScan(v);
+    if (s.kind === "patient") { setErr(t("This is a patient's CareMyBit health card, not a certificate. Health cards are checked at the hospital desk.")); return; }
+    if (s.kind === "empty") return;
     try {
-      const looksJson = v.trim().startsWith("{");
-      const body = looksJson ? { qr_payload: v } : { certificate_number: v.trim() };
+      const body = s.payload ? { qr_payload: s.payload } : { certificate_number: s.number || v.trim() };
       const r = await api.post("/verify/certificate", body, false);
       setResult(r);
     } catch (e) { setErr(e.message); }
@@ -269,18 +274,22 @@ export function PublicVerify() {
   useEffect(() => { if (params.get("cert")) check(params.get("cert")); }, []); // eslint-disable-line
   return (
     <AuthShell>
-      <h2 style={{ textAlign: "center", fontSize: 18 }}>Certificate / QR Verification</h2>
-      <p className="muted" style={{ fontSize: 13 }}>Public, consent-free certificate validity check (e.g. airport, employer). No medical data is exposed.</p>
+      <h2 style={{ textAlign: "center", fontSize: 18 }}>{t("Check a certificate")}</h2>
+      <p className="muted" style={{ fontSize: 13 }}>{t("For airports, employers and schools. Scan the QR on the certificate, or type its number. No medical details are shown.")}</p>
+      <ScanButton className="btn btn-block" onClick={() => setScan(true)} label={t("Scan certificate QR")} />
+      <div className="or-line"><span>{t("or type the number")}</span></div>
       {err && <div className="error">{err}</div>}
       <form onSubmit={verify}>
-        <label>Certificate number or scanned QR payload</label>
-        <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="MF-2026-000001" required />
-        <button className="btn" style={{ marginTop: 14, width: "100%" }}>Verify</button>
+        <label htmlFor="pv-n">{t("Certificate number")}</label>
+        <input id="pv-n" value={value} onChange={(e) => setValue(e.target.value)} placeholder="MF-2026-000001" required />
+        <button className="btn ghost" style={{ marginTop: 14, width: "100%" }}>{t("Check")}</button>
       </form>
+      {scan && <QrScanner title={t("Scan certificate QR")} hint={t("Point the camera at the QR code printed on the certificate.")}
+        onResult={(text) => { setScan(false); setValue(parseScan(text).number || text); check(text); }} onClose={() => setScan(false)} />}
       {result && (
         <div className="card section-gap">
           <div style={{ fontSize: 18, marginBottom: 8 }}>
-            Result: <Badge status={result.result} />
+            {t("Result")}: <Badge status={result.result} />
           </div>
           {result.result !== "invalid" && (
             <table><tbody>
