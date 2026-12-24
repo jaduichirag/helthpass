@@ -77,6 +77,7 @@ export const GUIDES = {
       "Medical history shows everything in date order: visits, diagnoses, prescriptions, reports, certificates.",
       "Each record shows which hospital and doctor wrote it.",
       "Documents has every file your hospitals uploaded; tap Download.",
+      "Scans (X-ray, CT, MRI) open in the scan viewer: tap View scan images in Medical history. Scroll through the slices and drag to change brightness.",
     ]],
     ["share", "Share with an insurer or employer", [
       "Sharing → Organizations → enter who it is for, how long and why, then Share.",
@@ -177,6 +178,12 @@ export const GUIDES = {
       "Choose where you are working from \"Working at\" in the top bar. Records you write are tagged with that hospital.",
       "You see that hospital's queue and records, and the patient's other records only with their permission, as usual.",
     ]],
+    ["scans", "Upload and view X-ray, CT and MRI scans", [
+      "On the patient's profile click Add record → Scan images (DICOM).",
+      "Drop the folder from the scan CD or USB, or click Choose folder. Other files on the CD (the viewer program, DICOMDIR) are skipped by themselves.",
+      "Large scans upload in parts; if the connection drops, it retries. Check the patient name read from the files, then Save scan to record.",
+      "Open it from the Scans tab. Scroll for slices, drag for contrast, use Presets (lung, bone, brain) on CT, Zoom, Move and Measure.",
+    ], "Each file can be up to 50 MB. JPEG and JPEG 2000 compressed scans work too."],
     ["care", "Admit, discharge and refer", [
       "Add record → Admission to admit to a ward and bed. Discharge from In-patients with a summary and follow-up date.",
       "Add record → Referral to send the patient to another doctor or hospital.",
@@ -225,7 +232,7 @@ GUIDES.nurse = [
     "The doctor sees the latest vitals at the top of the patient's profile.",
   ]],
   ["records", "What nurses can add", [
-    "Visit notes, vitals, lab reports, vaccinations and documents. Prescriptions, diagnoses, admissions and certificates are for doctors.",
+    "Visit notes, vitals, lab reports, vaccinations, scan images (DICOM) and documents. Prescriptions, diagnoses, admissions and certificates are for doctors.",
     "You see the patient's other hospitals' records only while the patient has given your hospital access.",
   ]],
 ];

@@ -662,3 +662,49 @@ class NoteTemplate(Base):
     status: Mapped[str] = mapped_column(String(20), default="active")
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
     updated_date: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ImagingStudy(Base):
+    """One uploaded scan (X-ray, CT, MRI, ultrasound…): the DICOM images a hospital
+    uploaded for a patient in one go, grouped into series for the viewer."""
+    __tablename__ = "imaging_studies"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    hospital_id: Mapped[str | None] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    doctor_id: Mapped[str | None] = mapped_column(ForeignKey("doctors.id"))
+    uploaded_by_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
+    uploaded_by_name: Mapped[str | None] = mapped_column(String(255))
+    description: Mapped[str | None] = mapped_column(String(255))
+    notes: Mapped[str | None] = mapped_column(Text)
+    modality: Mapped[str | None] = mapped_column(String(50))
+    body_part: Mapped[str | None] = mapped_column(String(100))
+    study_date: Mapped[str | None] = mapped_column(String(10))
+    study_uid: Mapped[str | None] = mapped_column(String(128))
+    dicom_names: Mapped[str | None] = mapped_column(Text)  # JSON list: patient names found in the files
+    status: Mapped[str] = mapped_column(String(20), default="uploading")  # uploading | ready
+    series_count: Mapped[int | None] = mapped_column(Integer, default=0)
+    instance_count: Mapped[int | None] = mapped_column(Integer, default=0)
+    total_bytes: Mapped[int | None] = mapped_column(Integer, default=0)
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime)
+
+
+class ImagingInstance(Base):
+    """One DICOM file (one slice, or a multi-frame clip) of an ImagingStudy."""
+    __tablename__ = "imaging_instances"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    study_id: Mapped[str] = mapped_column(ForeignKey("imaging_studies.id"), index=True)
+    sop_uid: Mapped[str] = mapped_column(String(128))
+    series_uid: Mapped[str] = mapped_column(String(128))
+    series_number: Mapped[int | None] = mapped_column(Integer)
+    series_description: Mapped[str | None] = mapped_column(String(255))
+    modality: Mapped[str | None] = mapped_column(String(20))
+    instance_number: Mapped[int | None] = mapped_column(Integer)
+    slice_location: Mapped[float | None] = mapped_column(Float)
+    rows: Mapped[int | None] = mapped_column(Integer)
+    cols: Mapped[int | None] = mapped_column(Integer)
+    frames: Mapped[int | None] = mapped_column(Integer, default=1)
+    transfer_syntax: Mapped[str | None] = mapped_column(String(64))
+    size_bytes: Mapped[int | None] = mapped_column(Integer)
+    file_path: Mapped[str] = mapped_column(Text)
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)

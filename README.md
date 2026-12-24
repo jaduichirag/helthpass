@@ -99,6 +99,15 @@ signing + signature verification, QR generation, Aadhaar field encryption + mask
 - **Document upload/download** — doctors/hospitals upload any file (medical
   records, scans, prescription PDFs, discharge summaries) for a patient; citizens
   list and download their own; verifiers download only with active consent.
+- **Scans (DICOM)**: doctors and nurses upload a whole scan folder or CD (X-ray, CT,
+  MRI, ultrasound…) in one go. The browser skips non-image files, uploads in
+  retryable batches and shows the patient name read from the files before saving.
+  The built-in viewer scrolls through slices, changes contrast by dragging, has CT
+  presets (lung, bone, brain…), zoom, pan, invert, cine and distance measurement.
+  The server decodes JPEG, JPEG-LS, JPEG 2000 and RLE scans. The patient views them
+  from Medical history; other hospitals need the patient's consent, as for every
+  record. Limits: `IMAGING_MAX_FILE_MB` (50) per file, `IMAGING_MAX_STUDY_MB`
+  (1024) per scan. Scans count against your storage plan.
 - **Visit / encounter history** — every visit records **date/time + reason
   ("what they came for") + description**, shown on the citizen *Medical History*
   timeline and the hospital patient view.

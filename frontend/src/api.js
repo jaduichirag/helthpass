@@ -73,7 +73,7 @@ function sessionEnded() {
 }
 
 // fetch with the access token; on 401 refresh once and retry, else end the session.
-async function authedFetch(path, init = {}, auth = true) {
+export async function authedFetch(path, init = {}, auth = true) {
   const go = () => {
     const headers = { ...(init.headers || {}) };
     const t = auth && localStorage.getItem(TOKEN_KEY);

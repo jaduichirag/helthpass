@@ -26,6 +26,7 @@ from .routers import (
     certificates,
     clinical,
     display,
+    imaging,
     citizens,
     consent,
     documents,
@@ -184,3 +185,4 @@ for r in (auth, citizens, medical, certificates, consent, verification,
 app.include_router(queue.citizen_router)
 app.include_router(display.admin_router)
 app.include_router(display.public_router)
+app.include_router(imaging.router)

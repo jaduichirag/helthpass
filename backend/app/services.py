@@ -181,6 +181,17 @@ class _StorageService:
         with open(path, "rb") as f:
             return f.read()
 
+    def delete(self, path: str) -> None:
+        """Remove a stored file; a file that is already gone is fine."""
+        try:
+            if path.startswith(SUPABASE_PREFIX):
+                bucket, _, key = path[len(SUPABASE_PREFIX):].partition("/")
+                self._supabase("DELETE", key, bucket=bucket)
+            elif os.path.exists(path):
+                os.remove(path)
+        except (StorageError, OSError):
+            pass
+
     def _supabase(self, method: str, key: str, data: bytes | None = None,
                   headers: dict | None = None, bucket: str | None = None) -> bytes | None:
         if not settings.use_supabase_storage:

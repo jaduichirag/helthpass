@@ -120,6 +120,7 @@ def run():
     if settings.seed_demo_data:
         seed_demo()
         seed_demo_extras()
+        seed_demo_scan()
     if settings.is_production or not settings.seed_demo_data:
         ensure_admin()
 
@@ -172,6 +173,54 @@ def seed_demo_extras():
             db.add(DoctorAffiliation(doctor_id=sharma.id, hospital_id=sunrise.id, schedule="Saturdays, 10 am – 1 pm",
                                      status="active"))
         db.commit()
+    finally:
+        db.close()
+
+
+def seed_demo_scan():
+    """A demo CT (a drawn phantom, not a real patient) on Ravi's record, so the scan
+    viewer has something to open. Added once; a failure never blocks start-up."""
+    if _demo_passwords() is None:
+        return
+    from app.models import ImagingInstance, ImagingStudy
+    db = SessionLocal()
+    try:
+        city = db.query(Hospital).filter(Hospital.email == "city.hospital@healthpass.in").first()
+        ravi = (db.query(Citizen).join(User, User.id == Citizen.user_id)
+                .filter(User.mobile_number == "9990000001").first())
+        if not city or not ravi or db.query(ImagingStudy).filter(ImagingStudy.citizen_id == ravi.id).first():
+            return
+        import json
+        import uuid
+        from app import imaging
+        from app.demo_scan import ct_series
+        sharma = db.query(Doctor).filter(Doctor.email == "dr.sharma@cityhospital.in").first()
+        files = ct_series(32, size=256, description="CT Chest (demo phantom)")
+        st = ImagingStudy(citizen_id=ravi.id, hospital_id=city.id, doctor_id=sharma.id if sharma else None,
+                          uploaded_by_name="Dr. Anil Sharma", description="CT chest (demo)", modality="CT",
+                          body_part="CHEST", notes="Demo scan: a drawn phantom, not a real patient.", status="uploading")
+        db.add(st)
+        db.flush()
+        total = 0
+        for content in files:
+            h = imaging.read_header(content)
+            path = services.storage.save(f"imaging/{st.id}", f"{uuid.uuid4().hex}.dcm", content, "application/dicom")
+            db.add(ImagingInstance(study_id=st.id, sop_uid=h["sop_uid"], series_uid=h["series_uid"],
+                                   series_number=h["series_number"], series_description=h["series_description"],
+                                   modality=h["modality"], instance_number=h["instance_number"],
+                                   slice_location=h["slice_location"], rows=h["rows"], cols=h["cols"],
+                                   frames=h["frames"], transfer_syntax=h["transfer_syntax"],
+                                   size_bytes=len(content), file_path=path))
+            total += len(content)
+            st.study_uid, st.study_date = h["study_uid"], "2026-12-24"
+        st.instance_count, st.series_count, st.total_bytes = len(files), 1, total
+        st.dicom_names = json.dumps(["PATEL RAVI"])
+        st.status, st.completed_at = "ready", datetime.now(timezone.utc).replace(tzinfo=None)
+        db.commit()
+        print(f"Demo scan added for Ravi ({len(files)} images).")
+    except Exception as e:  # noqa: BLE001 - the demo scan is optional
+        db.rollback()
+        print(f"Demo scan skipped: {e}")
     finally:
         db.close()
 
