@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import "./styles.css";
+import { initLang, lang, onLang } from "./i18n";
 
 // The app's address is caremybit.in. Anyone opening the old Render address is sent
 // there, to the same page, so the old address never shows in links, QR codes or TV steps.
@@ -44,8 +45,16 @@ import {
 
 const C = ["citizen"], H = ["hospital_admin", "doctor", "nurse", "receptionist"], CL = ["hospital_admin", "doctor", "nurse"], V = ["verifier"], A = ["admin", "government"];
 
-ReactDOM.createRoot(document.getElementById("root")).render(
+// Changing the language redraws every screen in the new language.
+function LangRoot({ children }) {
+  const [code, setCode] = React.useState(lang());
+  React.useEffect(() => onLang(setCode), []);
+  return <React.Fragment key={code}>{children}</React.Fragment>;
+}
+
+initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
+   <LangRoot>
     <AuthProvider>
       <BrowserRouter>
         <BusyBar />
@@ -131,8 +140,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(
         </Routes>
       </BrowserRouter>
     </AuthProvider>
+   </LangRoot>
   </React.StrictMode>
-);
+));
 
 // Lets the app open without internet (see public/sw.js). Production builds only.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {

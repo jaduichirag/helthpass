@@ -8,6 +8,7 @@ import { HospitalSwitcher } from "./pages/operations";
 import { OfflineBar } from "./offlinebar";
 import { InstallButton } from "./install";
 import { useSetup } from "./setup";
+import { t, LANGS, lang, setLang } from "./i18n";
 import * as offline from "./offline";
 
 export function Badge({ status }) {
@@ -150,6 +151,17 @@ export function Logo({ light }) {
   );
 }
 
+export function LangPicker({ className = "" }) {
+  return (
+    <label className={`lang-pick ${className}`} title="Language / भाषा">
+      <span className="sr-only">Language</span>
+      <select value={lang()} onChange={(e) => setLang(e.target.value)} aria-label="Language">
+        {LANGS.map((l) => <option key={l.code} value={l.code}>{l.native}{l.code !== "en" ? ` · ${l.name}` : ""}</option>)}
+      </select>
+    </label>
+  );
+}
+
 export function Layout({ children }) {
   const { session, logout } = useAuth();
   const nav = useNavigate();
@@ -187,15 +199,15 @@ export function Layout({ children }) {
       <aside className="sidebar">
         <div className="sidebar-head">
           <Logo />
-          <div className="portal-name">{PORTAL[session?.role] || ""}</div>
+          <div className="portal-name">{t(PORTAL[session?.role] || "")}</div>
         </div>
         <nav className="sidebar-nav">
           {sections.map(([title, links]) => (
             <div key={title} className="navgroup">
-              <div className="navsection">{title}</div>
+              <div className="navsection">{t(title)}</div>
               {links.map(([to, label]) => (
                 <NavLink key={to} to={to} end={to === "/h/billing"} className={({ isActive }) => "navlink" + (isActive ? " active" : "")}>
-                  {label}
+                  {t(label)}
                 </NavLink>
               ))}
             </div>
@@ -205,7 +217,7 @@ export function Layout({ children }) {
       <div className="scrim" onClick={() => setOpen(false)} />
       <div className="main">
         <header className="topbar">
-          <button className="burger" aria-label="Open menu" onClick={() => setOpen(true)}><span /><span /><span /></button>
+          <button className="burger" aria-label={t("Open menu")} onClick={() => setOpen(true)}><span /><span /><span /></button>
           <div className="topbar-spacer" />
           {session?.role === "doctor" && <HospitalSwitcher />}
           <div className="user-chip">
@@ -213,12 +225,13 @@ export function Layout({ children }) {
             <span className="user-meta">
               <b>{name}</b>
               {(name !== ROLE_LABEL[session?.role] || session?.healthpass_id) && (
-                <small>{name !== ROLE_LABEL[session?.role] ? ROLE_LABEL[session?.role] : ""}{session?.healthpass_id ? ` · ${session.healthpass_id}` : ""}</small>
+                <small>{name !== ROLE_LABEL[session?.role] ? t(ROLE_LABEL[session?.role]) : ""}{session?.healthpass_id ? ` · ${session.healthpass_id}` : ""}</small>
               )}
             </span>
           </div>
+          <LangPicker />
           <InstallButton />
-          <button className="btn ghost" onClick={() => doLogout()}>Log out</button>
+          <button className="btn ghost" onClick={() => doLogout()}>{t("Log out")}</button>
         </header>
         <OfflineBar />
         <main className="content">{children}</main>
@@ -239,7 +252,7 @@ export function Protected({ roles, children, bare = false }) {
 export function PageTitle({ title, children }) {
   return (
     <div className="page-title">
-      <h1 style={{ fontSize: 22 }}>{title}</h1>
+      <h1 style={{ fontSize: 22 }}>{typeof title === "string" ? t(title) : title}</h1>
       <div className="row" style={{ flex: "0 0 auto" }}>{children}</div>
     </div>
   );
@@ -279,7 +292,7 @@ export function BusyBar() {
 }
 
 export function Empty({ text }) {
-  return <div className="list-empty">{text || "Nothing here yet."}</div>;
+  return <div className="list-empty">{typeof text === "string" ? t(text) : (text || t("Nothing here yet."))}</div>;
 }
 
 export function Modal({ title, onClose, children }) {

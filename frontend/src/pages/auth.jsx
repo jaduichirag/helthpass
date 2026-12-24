@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { Badge, Logo } from "../components";
+import { Badge, Logo, LangPicker } from "../components";
+import { t, tx } from "../i18n";
 import { usePublicConfig } from "../hooks";
 import { DASHBOARD_PATH } from "./landing";
 
@@ -10,10 +11,11 @@ function AuthShell({ children }) {
   return (
     <div className="auth-wrap">
       <div className="auth-card">
-        <div className="auth-brand"><Logo /><small>Every bit of your health, in one place.</small></div>
+        <div className="auth-lang"><LangPicker /></div>
+        <div className="auth-brand"><Logo /><small>{t("Every bit of your health, in one place.")}</small></div>
         {children}
       </div>
-      <Link to="/" className="auth-back">← Back to home</Link>
+      <Link to="/" className="auth-back">← {t("Back to home")}</Link>
     </div>
   );
 }
@@ -29,11 +31,11 @@ export function Login() {
   const [err, setErr] = useState("");
   const [params] = useSearchParams();
   const [msg, setMsg] = useState(
-    params.get("idle") ? "You were signed out after a period of inactivity, to keep your records safe."
-      : params.get("expired") ? "Your session ended. Please log in again."
+    params.get("idle") ? t("You were signed out after a period of inactivity, to keep your records safe.")
+      : params.get("expired") ? t("Your session ended. Please log in again.")
       : params.get("deleted") ? (params.get("deleted") === "never"
-        ? "Your account is closed. A hospital that treated you keeps records permanently, so they won't be erased. Log in any time to reopen it."
-        : `Your account is closed and will be deleted on ${params.get("deleted")}. Changed your mind? Log in before then and choose Keep my account.`)
+        ? t("Your account is closed. A hospital that treated you keeps records permanently, so they won't be erased. Log in any time to reopen it.")
+        : t("Your account is closed and will be deleted on {date}. Changed your mind? Log in before then and choose Keep my account.", { date: params.get("deleted") }))
       : "");
   const { demo_otp } = usePublicConfig();
 
@@ -42,8 +44,8 @@ export function Login() {
     try {
       await api.post("/auth/request-otp", { identifier }, false);
       setOtpSent(true);
-      setMsg(demo_otp ? "If this number is registered, an OTP has been sent. Demo mode: use 123456."
-        : "If this number is registered, an OTP has been sent to it.");
+      setMsg(demo_otp ? t("If this number is registered, an OTP has been sent. Demo mode: use 123456.")
+        : t("If this number is registered, an OTP has been sent to it."));
     } catch (e) { setErr(e.message); }
   };
 
@@ -62,38 +64,38 @@ export function Login() {
   return (
     <AuthShell>
       <div className="tabs">
-        <div className={`tab ${mode === "citizen" ? "active" : ""}`} onClick={() => setMode("citizen")}>Citizen</div>
-        <div className={`tab ${mode === "staff" ? "active" : ""}`} onClick={() => setMode("staff")}>Staff &amp; organizations</div>
+        <div className={`tab ${mode === "citizen" ? "active" : ""}`} onClick={() => setMode("citizen")}>{t("Citizen")}</div>
+        <div className={`tab ${mode === "staff" ? "active" : ""}`} onClick={() => setMode("staff")}>{t("Staff & organizations")}</div>
       </div>
       {err && <div className="error">{err}</div>}
       {msg && <div className="success">{msg}</div>}
       <form onSubmit={submit}>
-        <label>{mode === "citizen" ? "Mobile number or CareMyBit ID" : "Email"}</label>
+        <label>{mode === "citizen" ? t("Mobile number or CareMyBit ID") : t("Email")}</label>
         <input value={identifier} onChange={(e) => setId(e.target.value)} placeholder={mode === "citizen" ? "9990000001 or HP-IND-GJ-..." : "you@org.in"} required />
         {mode === "citizen" ? (
           <>
             {!otpSent ? null : (
               <>
-                <label>OTP</label>
-                <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" required />
+                <label>{t("OTP")}</label>
+                <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={t("6-digit code")} inputMode="numeric" autoComplete="one-time-code" required />
               </>
             )}
           </>
         ) : (
           <>
-            <label>Password</label>
+            <label>{t("Password")}</label>
             <input type="password" value={password} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" required />
           </>
         )}
         <button className="btn btn-block" style={{ marginTop: 18 }}>
-          {mode === "citizen" && !otpSent ? "Send OTP" : "Log in"}
+          {mode === "citizen" && !otpSent ? t("Send OTP") : t("Log in")}
         </button>
         {mode === "citizen" && otpSent && (
-          <button type="button" className="linkbtn" onClick={sendOtp}>Resend OTP</button>
+          <button type="button" className="linkbtn" onClick={sendOtp}>{t("Resend OTP")}</button>
         )}
       </form>
       <div className="auth-foot">
-        New here? <Link to="/register">Create your CareMyBit ID</Link><span>·</span><Link to="/register-hospital">Register a hospital</Link>
+        {t("New here?")} <Link to="/register">{t("Create your CareMyBit ID")}</Link><span>·</span><Link to="/register-hospital">{t("Register a hospital")}</Link>
       </div>
     </AuthShell>
   );
@@ -130,37 +132,39 @@ export function Register() {
 
   return (
     <AuthShell>
-      <h2 style={{ textAlign: "center", fontSize: 18 }}>Citizen Registration</h2>
+      <h2 style={{ textAlign: "center", fontSize: 18 }}>{t("Create your CareMyBit ID")}</h2>
       {err && <div className="error">{err}</div>}
       {step === 1 ? (
         <form onSubmit={start}>
           <div className="row">
-            <div><label>First name</label><input value={form.first_name} onChange={set("first_name")} required /></div>
-            <div><label>Last name</label><input value={form.last_name} onChange={set("last_name")} /></div>
+            <div><label>{t("First name")}</label><input value={form.first_name} onChange={set("first_name")} required /></div>
+            <div><label>{t("Last name")}</label><input value={form.last_name} onChange={set("last_name")} /></div>
           </div>
-          <label>Aadhaar number (12 digits)</label>
+          <label>{t("Aadhaar number (12 digits)")}</label>
           <input value={form.aadhaar_number} onChange={set("aadhaar_number")} maxLength={12} placeholder="111122223333" required />
-          <label>Mobile number</label>
+          <label>{t("Mobile number")}</label>
           <input value={form.mobile_number} onChange={set("mobile_number")} placeholder="9990000009" required />
           <div className="row">
-            <div><label>Date of birth</label><input type="date" value={form.dob} onChange={set("dob")} /></div>
-            <div><label>Gender</label>
-              <select value={form.gender} onChange={set("gender")}><option value="">—</option><option>Male</option><option>Female</option><option>Other</option></select></div>
-            <div><label>Blood group</label>
+            <div><label>{t("Date of birth")}</label><input type="date" value={form.dob} onChange={set("dob")} /></div>
+            <div><label>{t("Gender")}</label>
+              <select value={form.gender} onChange={set("gender")}><option value="">—</option>{["Male", "Female", "Other"].map((g) => <option key={g} value={g}>{t(g)}</option>)}</select></div>
+            <div><label>{t("Blood group")}</label>
               <select value={form.blood_group} onChange={set("blood_group")}><option value="">—</option>{["O+","O-","A+","A-","B+","B-","AB+","AB-"].map(b=> <option key={b}>{b}</option>)}</select></div>
           </div>
-          <p className="muted small" style={{ marginTop: 12 }}>By continuing you agree to the <Link to="/terms" target="_blank">Terms of use</Link> and the <Link to="/privacy" target="_blank">Privacy policy</Link>.</p>
-          <button className="btn" style={{ marginTop: 8, width: "100%" }}>Continue</button>
+          <p className="muted small" style={{ marginTop: 12 }}>{tx("By continuing you agree to the {terms} and the {privacy}.", {
+            terms: <Link key="t" to="/terms" target="_blank">{t("Terms of use")}</Link>,
+            privacy: <Link key="p" to="/privacy" target="_blank">{t("Privacy policy")}</Link> })}</p>
+          <button className="btn" style={{ marginTop: 8, width: "100%" }}>{t("Continue")}</button>
         </form>
       ) : (
         <form onSubmit={verify}>
-          <div className="success">OTP sent to {form.mobile_number}.{demo_otp && " Demo mode: use 123456."}</div>
-          <label>Enter OTP</label>
-          <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" required />
-          <button className="btn" style={{ marginTop: 16, width: "100%" }}>Verify & create CareMyBit ID</button>
+          <div className="success">{t("OTP sent to {mobile}.", { mobile: form.mobile_number })}{demo_otp && ` ${t("Demo mode: use 123456.")}`}</div>
+          <label>{t("Enter OTP")}</label>
+          <input value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={t("6-digit code")} inputMode="numeric" autoComplete="one-time-code" required />
+          <button className="btn" style={{ marginTop: 16, width: "100%" }}>{t("Verify & create CareMyBit ID")}</button>
         </form>
       )}
-      <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">Back to login</Link></p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">{t("Back to login")}</Link></p>
     </AuthShell>
   );
 }

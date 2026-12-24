@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
+import { t, locale } from "../i18n";
 import { Badge, PageTitle, Empty, Modal, BrandMark, ActivityFeed, GettingStarted, PageLoader } from "../components";
 
 function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
@@ -12,7 +13,7 @@ const KIND_LABEL = { visit: "Visit", prescription: "Prescription", surgery: "Sur
 
 function greeting() {
   const h = new Date().getHours();
-  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  return h < 12 ? t("Good morning") : h < 17 ? t("Good afternoon") : t("Good evening");
 }
 
 export function CitizenDashboard() {
@@ -36,26 +37,26 @@ export function CitizenDashboard() {
       <div className="dash-head">
         <div>
           <h1>{greeting()}, {first}</h1>
-          <p className="muted">{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</p>
+          <p className="muted">{new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</p>
         </div>
       </div>
 
       {del.data?.scheduled && (
         <div className="alert-strip danger-strip">
-          <div><b>Your account is closed</b>{del.data.keep_forever ? ". Your records are kept permanently." : ` and will be deleted on ${new Date(del.data.delete_on).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" })}.`}</div>
-          <Link className="btn" to="/my-data">Keep my account</Link>
+          <div><b>{t("Your account is closed")}</b>{del.data.keep_forever ? `. ${t("Your records are kept permanently.")}` : ` ${t("and will be deleted on {date}.", { date: new Date(del.data.delete_on).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" }) })}`}</div>
+          <Link className="btn" to="/my-data">{t("Keep my account")}</Link>
         </div>
       )}
       {pending.map((g) => (
         <div key={g.id} className="alert-strip">
-          <div><b>{g.hospital_name}</b> wants to see your full medical history{g.reason ? ` (${g.reason})` : ""}.</div>
-          <Link className="btn" to="/sharing">Review</Link>
+          <div><b>{g.hospital_name}</b> {t("wants to see your full medical history")}{g.reason ? ` (${g.reason})` : ""}.</div>
+          <Link className="btn" to="/sharing">{t("Review")}</Link>
         </div>
       ))}
       {!d.emergency_profile_complete && (
         <div className="alert-strip soft">
-          <div><b>Finish your emergency profile.</b> Add an emergency contact so doctors can reach your family.</div>
-          <Link className="btn secondary" to="/emergency">Complete</Link>
+          <div><b>{t("Finish your emergency profile.")}</b> {t("Add an emergency contact so doctors can reach your family.")}</div>
+          <Link className="btn secondary" to="/emergency">{t("Complete")}</Link>
         </div>
       )}
 
@@ -63,41 +64,41 @@ export function CitizenDashboard() {
 
       <div className="dash-top">
         <div className="hcard">
-          <div className="hcard-top"><span className="hcard-brand"><BrandMark size={15} /> CareMyBit</span><span className="hcard-chip">Health card</span></div>
+          <div className="hcard-top"><span className="hcard-brand"><BrandMark size={15} /> CareMyBit</span><span className="hcard-chip">{t("Health card")}</span></div>
           <div className="hcard-body">
             <div>
               <div className="hcard-name">{d.profile.name}</div>
               <div className="hcard-id">{d.profile.healthpass_id}</div>
               <div className="hcard-meta">
-                <div><small>Blood group</small><b>{d.profile.blood_group || "—"}</b></div>
-                <div><small>Age</small><b>{d.profile.age ?? "—"}</b></div>
-                <div><small>Gender</small><b>{d.profile.gender || "—"}</b></div>
+                <div><small>{t("Blood group")}</small><b>{d.profile.blood_group || "—"}</b></div>
+                <div><small>{t("Age")}</small><b>{d.profile.age ?? "—"}</b></div>
+                <div><small>{t("Gender")}</small><b>{d.profile.gender ? t(d.profile.gender) : "—"}</b></div>
               </div>
             </div>
             {qr.data?.qr_image && <img className="hcard-qr" src={qr.data.qr_image} alt="CareMyBit QR code" />}
           </div>
-          <button className="hcard-dl" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>Download card (PDF)</button>
+          <button className="hcard-dl" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>{t("Download card (PDF)")}</button>
         </div>
 
         <div className="tiles">
-          <Link to="/diseases" className="tile"><b>{d.active_diseases.length}</b><span>Active conditions</span></Link>
-          <Link to="/prescriptions" className="tile"><b>{d.recent_prescriptions.length}</b><span>Prescriptions</span></Link>
-          <Link to="/sharing" className="tile"><b>{withAccess.length}</b><span>Hospitals with access</span></Link>
-          <Link to="/notifications" className="tile"><b>{unread}</b><span>Unread notifications</span></Link>
+          <Link to="/diseases" className="tile"><b>{d.active_diseases.length}</b><span>{t("Active conditions")}</span></Link>
+          <Link to="/prescriptions" className="tile"><b>{d.recent_prescriptions.length}</b><span>{t("Prescriptions")}</span></Link>
+          <Link to="/sharing" className="tile"><b>{withAccess.length}</b><span>{t("Hospitals with access")}</span></Link>
+          <Link to="/notifications" className="tile"><b>{unread}</b><span>{t("Unread notifications")}</span></Link>
         </div>
       </div>
 
       <div className="overview-grid" style={{ marginTop: 16 }}>
         <div className="card">
-          <div className="card-head"><h3>Recent activity</h3><Link to="/history" className="small">View all →</Link></div>
+          <div className="card-head"><h3>{t("Recent activity")}</h3><Link to="/history" className="small">{t("View all")} →</Link></div>
           {recent.length ? (
             <ul className="timeline">
               {recent.map((e, i) => (
                 <li key={i}>
                   <span className={`tl-dot k-${e.kind}`} />
                   <div className="tl-body">
-                    <div className="tl-top"><span className="tl-kind">{KIND_LABEL[e.kind] || e.kind}</span>
-                      <span className="tl-date">{new Date(e.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span></div>
+                    <div className="tl-top"><span className="tl-kind">{t(KIND_LABEL[e.kind] || e.kind)}</span>
+                      <span className="tl-date">{new Date(e.date).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" })}</span></div>
                     <div className="tl-title">{e.kind === "scan" && e.ref_id ? <Link to={`/scans/${e.ref_id}`}>{e.title}</Link> : e.title}</div>
                     {e.description && <div className="tl-sub">{e.description}</div>}
                   </div>
@@ -110,20 +111,16 @@ export function CitizenDashboard() {
         <div className="side-stack">
           <UpcomingCard data={ap.data} reload={ap.reload} />
           <div className="card">
-            <h3>Active conditions</h3>
+            <h3>{t("Active conditions")}</h3>
             {d.active_diseases.length
               ? <div className="pill-list">{d.active_diseases.map((n) => <span key={n}>{n}</span>)}</div>
-              : <p className="muted small">None recorded.</p>}
+              : <p className="muted small">{t("None recorded.")}</p>}
           </div>
           <div className="card">
-            <h3>Quick links</h3>
+            <h3>{t("Quick links")}</h3>
             <div className="quick-links">
-              <Link to="/documents">Documents</Link>
-              <Link to="/certificates">Certificates</Link>
-              <Link to="/family">Family</Link>
-              <Link to="/emergency">Emergency profile</Link>
-              <Link to="/sharing">Sharing</Link>
-              <Link to="/access-logs">Access log</Link>
+              {[["/documents", "Documents"], ["/certificates", "Certificates"], ["/family", "Family"], ["/emergency", "Emergency profile"],
+                ["/sharing", "Sharing"], ["/access-logs", "Access log"]].map(([to, l]) => <Link key={to} to={to}>{t(l)}</Link>)}
             </div>
           </div>
         </div>
@@ -487,23 +484,23 @@ function UpcomingCard({ data, reload }) {
   const follow = data.follow_ups || [];
   if (!upcoming.length && !follow.length) return null;
   const cancel = async (a) => {
-    if (!window.confirm("Cancel this appointment? The hospital is told.")) return;
+    if (!window.confirm(t("Cancel this appointment? The hospital is told."))) return;
     try { await api.post(`/appointments/mine/${a.id}/cancel`, {}); reload(); } catch (e) { alert(e.message); }
   };
   return (
     <div className="card">
-      <h3>Coming up</h3>
+      <h3>{t("Coming up")}</h3>
       <ul className="mini-list">
         {upcoming.slice(0, 4).map((a) => (
           <li key={a.id}>
-            <b>{when(a.scheduled_at).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</b>
-            <small>{[a.hospital_name, a.doctor?.name, a.token_number && a.status === "waiting" && `Token ${a.token_number}`].filter(Boolean).join(" · ")}</small>
-            {a.status === "scheduled" && <button className="linkbtn small" onClick={() => cancel(a)}>Cancel</button>}
+            <b>{when(a.scheduled_at).toLocaleString(locale(), { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</b>
+            <small>{[a.hospital_name, a.doctor?.name, a.token_number && a.status === "waiting" && t("Token {n}", { n: a.token_number })].filter(Boolean).join(" · ")}</small>
+            {a.status === "scheduled" && <button className="linkbtn small" onClick={() => cancel(a)}>{t("Cancel")}</button>}
           </li>
         ))}
         {follow.slice(0, 3).map((f, i) => (
           <li key={`f${i}`}>
-            <b>Follow-up · {new Date(`${f.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</b>
+            <b>{t("Follow-up")} · {new Date(`${f.date}T00:00:00`).toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" })}</b>
             <small>{[f.hospital_name, f.doctor].filter(Boolean).join(" · ")}</small>
           </li>
         ))}

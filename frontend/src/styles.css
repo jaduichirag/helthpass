@@ -17,7 +17,7 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  font-family: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: Inter, "Noto Sans Devanagari", "Noto Sans Gujarati", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi", "Noto Sans Oriya", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   background: var(--bg);
   color: var(--text);
@@ -554,7 +554,7 @@ td.row > * { flex: 0 0 auto; min-width: 0; }
 /* ---------- Waiting-room token screen (TV) ---------- */
 .tv { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 1.6vh; padding: 2.6vh 2.4vw;
   background: radial-gradient(1200px 700px at 20% 0%, #173f74 0%, #0d2547 55%, #081a33 100%); color: #fff;
-  font-family: Inter, system-ui, sans-serif; overflow: hidden; cursor: none; user-select: none; }
+  font-family: Inter, "Noto Sans Devanagari", "Noto Sans Gujarati", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", "Noto Sans Kannada", "Noto Sans Malayalam", "Noto Sans Gurmukhi", "Noto Sans Oriya", system-ui, sans-serif; overflow: hidden; cursor: none; user-select: none; }
 .tv.tv-cursor { cursor: pointer; }
 .tv-msg { align-items: center; justify-content: center; text-align: center; cursor: default; }
 .tv-msg h1 { font-size: 4vh; margin: 2vh 0 1vh; } .tv-msg p { font-size: 2.4vh; color: #9fb3cc; }
@@ -899,3 +899,12 @@ button.tab.active { background: #fff; color: var(--blue-dark); }
 .ok-text { color: #1e8e4e; }
 @media (max-width: 640px) { .perm-table td, .perm-table th { padding-left: 10px; padding-right: 10px; } .perm-table .c { width: 64px; } .locked-list li { flex-direction: column; gap: 2px; } .locked-list li span { text-align: left; } }
 .cb-called { font-weight: 700; color: #8a5300; }
+
+/* ---------------------------------------------------------------- language picker */
+.lang-pick { position: relative; display: inline-flex; align-items: center; }
+.lang-pick select { appearance: none; -webkit-appearance: none; width: auto; margin: 0; padding: 7px 28px 7px 32px; border-radius: 10px; border: 1px solid #dde4ee; background: #fff; font: inherit; font-size: 14px; color: inherit; cursor: pointer; }
+.lang-pick::before { content: "🌐"; position: absolute; left: 10px; font-size: 14px; pointer-events: none; }
+.lang-pick::after { content: "▾"; position: absolute; right: 10px; font-size: 11px; color: var(--muted); pointer-events: none; }
+.auth-lang { display: flex; justify-content: flex-end; margin-bottom: 6px; }
+@media (max-width: 640px) { .topbar .lang-pick select { padding-left: 28px; padding-right: 22px; font-size: 13px; } .topbar .lang-pick::before { left: 8px; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

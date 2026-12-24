@@ -9,6 +9,7 @@ import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal, PageLoader } from "../components";
 import { NewBillModal, BillModal, inr } from "./billing";
 import { useSetup } from "../setup";
+import { t, lang, langInfo } from "../i18n";
 
 export const CLINICAL = ["hospital_admin", "doctor", "nurse"];
 const utc = (v) => (v ? new Date(String(v).match(/Z|[+-]\d\d:\d\d$/) ? v : `${v}Z`) : null);
@@ -198,7 +199,7 @@ export function Queue() {
     <>
       <PageTitle title={isDoctor ? "My queue" : "Queue & appointments"}>
         {role === "hospital_admin" && has("tv") && <Link className="btn ghost" to="/h/tv-screens">TV screens</Link>}
-        {today && <button className={`btn ghost ${board ? "on" : ""}`} onClick={toggleBoard} aria-pressed={board}>📢 Calling panel</button>}
+        {today && <button className={`btn ghost ${board ? "on" : ""}`} onClick={toggleBoard} aria-pressed={board}>📢 {t("Calling panel")}</button>}
         {manage && <button className="btn ghost" onClick={() => setModal({ kind: "book" })}>+ Book</button>}
         {manage && today && <button className="btn" onClick={() => setModal({ kind: "walkin" })}>+ Walk-in</button>}
       </PageTitle>
@@ -280,11 +281,20 @@ export function Queue() {
 // ------------------------------------------------------------------ calling panel (no TV needed)
 // Speaks through the computer's speakers. Only the token number and the doctor are
 // said aloud, never the patient's name.
-export function announce(text, lang = "en-IN") {
+// In the screen's language when this computer has a voice for it, else in English.
+// make(tr) builds the sentence with the translate function it is given.
+export function announce(make) {
   if (!("speechSynthesis" in window)) return false;
+  const voices = window.speechSynthesis.getVoices();
+  const norm = (x) => (x.lang || "").replace("_", "-");
+  const find = (code) => voices.find((x) => norm(x) === code) || voices.find((x) => norm(x).startsWith(`${code.slice(0, 2)}-`));
+  const plain = (str, vars) => str.replace(/\{(\w+)\}/g, (m, k) => vars?.[k] ?? m);
+  const want = langInfo().speech;
+  let v = lang() === "en" ? null : find(want), text, code;
+  if (v) { text = make(t); code = want; }
+  else { v = find("en-IN") || find("en-GB") || find("en-US"); text = make(plain); code = "en-IN"; }
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang; u.rate = 0.9;
-  const v = window.speechSynthesis.getVoices().find((x) => x.lang === lang) || window.speechSynthesis.getVoices().find((x) => x.lang?.startsWith(lang.slice(0, 2)));
+  u.lang = code; u.rate = 0.9;
   if (v) u.voice = v;
   window.speechSynthesis.cancel();
   window.speechSynthesis.speak(u);
@@ -303,7 +313,7 @@ export function CallingBoard({ rows, doctors }) {
     for (const a of rows) {
       if (!["waiting", "in_consultation"].includes(a.status)) continue;
       const k = a.doctor?.id || "none";
-      if (!m.has(k)) m.set(k, { id: k, name: a.doctor?.name || "Any doctor", now: null, waiting: [] });
+      if (!m.has(k)) m.set(k, { id: k, name: a.doctor?.name || t("Any doctor"), now: null, waiting: [] });
       const g = m.get(k);
       if (a.status === "in_consultation") g.now = g.now || a; else g.waiting.push(a);
     }
@@ -312,8 +322,9 @@ export function CallingBoard({ rows, doctors }) {
   }, [rows, doctors]);
   const say = (g, a) => {
     if (!a?.token_number) return;
-    const room = g.id === "none" ? "the doctor" : g.name.replace(/^Dr\. /, "Doctor ");
-    if (!muted) announce(`Token number ${a.token_number}. Token number ${a.token_number}, please go to ${room}.`);
+    const doc = g.id === "none" ? null : g.name.replace(/^Dr\. /, "");
+    if (!muted) announce((tr) => tr("Token number {n}. Token number {n}, please go to {room}.", {
+      n: a.token_number, room: doc ? tr("Doctor {name}", { name: doc }) : tr("the doctor") }));
     const prev = called[g.id]?.tokens || [];
     setCalled({ ...called, [g.id]: { token: a.token_number, at: new Date().toISOString(),
       tokens: prev.includes(a.token_number) ? prev : [...prev, a.token_number] } });
@@ -322,10 +333,10 @@ export function CallingBoard({ rows, doctors }) {
   return (
     <aside className="calling-board" aria-label="Calling panel">
       <div className="cb-head">
-        <h3>Calling panel</h3>
-        <button className="linkbtn small" onClick={() => setMuted(!muted)}>{muted ? "🔇 Sound off" : "🔊 Sound on"}</button>
+        <h3>{t("Calling panel")}</h3>
+        <button className="linkbtn small" onClick={() => setMuted(!muted)}>{muted ? `🔇 ${t("Sound off")}` : `🔊 ${t("Sound on")}`}</button>
       </div>
-      <p className="muted small">{waiting} waiting. Call a token and it is said aloud on this computer, like a TV screen would show it.</p>
+      <p className="muted small">{t("{n} waiting. Call a token and it is said aloud on this computer, like a TV screen would show it.", { n: waiting })}</p>
       {cards.map((g) => {
         const last = called[g.id];
         const done = last?.tokens || [];
@@ -333,21 +344,21 @@ export function CallingBoard({ rows, doctors }) {
         const calledWaiting = g.waiting.filter((a) => done.includes(a.token_number));
         return (
           <div key={g.id} className={`cb-card ${g.now ? "busy" : "free"}`}>
-            <div className="cb-doc"><b>{g.name}</b><span className={`badge ${g.now ? "blue" : "green"}`}>{g.now ? "With patient" : "Free"}</span></div>
-            <div className="cb-row"><small>Now</small>{g.now ? <span><b className="cb-token">{g.now.token_number || "—"}</b> {g.now.patient?.name}</span> : <span className="muted">—</span>}</div>
-            <div className="cb-row"><small>Next</small>{next ? <span><b className="cb-token">{next.token_number || "—"}</b> {next.patient?.name}</span> : <span className="muted">No one waiting</span>}</div>
-            {calledWaiting.length > 0 && <div className="cb-row"><small>Called</small><span className="cb-called">{calledWaiting.map((a) => a.token_number).join(", ")} <span className="muted small">(on the way in)</span></span></div>}
+            <div className="cb-doc"><b>{g.name}</b><span className={`badge ${g.now ? "blue" : "green"}`}>{g.now ? t("With patient") : t("Free")}</span></div>
+            <div className="cb-row"><small>{t("Now")}</small>{g.now ? <span><b className="cb-token">{g.now.token_number || "—"}</b> {g.now.patient?.name}</span> : <span className="muted">—</span>}</div>
+            <div className="cb-row"><small>{t("Next")}</small>{next ? <span><b className="cb-token">{next.token_number || "—"}</b> {next.patient?.name}</span> : <span className="muted">{t("No one waiting")}</span>}</div>
+            {calledWaiting.length > 0 && <div className="cb-row"><small>{t("Called")}</small><span className="cb-called">{calledWaiting.map((a) => a.token_number).join(", ")} <span className="muted small">({t("on the way in")})</span></span></div>}
             {(() => { const rest = g.waiting.filter((a) => a !== next && !done.includes(a.token_number)); return rest.length > 0 &&
-              <div className="cb-more">+{rest.length} more waiting{rest.some((a) => a.token_number) ? `: ${rest.slice(0, 6).map((a) => a.token_number).filter(Boolean).join(", ")}` : ""}</div>; })()}
+              <div className="cb-more">{t("+{n} more waiting", { n: rest.length })}{rest.some((a) => a.token_number) ? `: ${rest.slice(0, 6).map((a) => a.token_number).filter(Boolean).join(", ")}` : ""}</div>; })()}
             <div className="cb-actions">
-              <button className="btn sm" disabled={!next?.token_number} onClick={() => say(g, next)}>📢 Call {next?.token_number ? `token ${next.token_number}` : "next"}</button>
-              {last && <button className="btn sm ghost" onClick={() => say(g, { token_number: last.token })}>Repeat {last.token}</button>}
+              <button className="btn sm" disabled={!next?.token_number} onClick={() => say(g, next)}>📢 {next?.token_number ? t("Call token {n}", { n: next.token_number }) : t("Call next")}</button>
+              {last && <button className="btn sm ghost" onClick={() => say(g, { token_number: last.token })}>{t("Repeat {n}", { n: last.token })}</button>}
             </div>
-            {last && <small className="muted">Called token {last.token} at {new Date(last.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</small>}
+            {last && <small className="muted">{t("Called token {n} at {time}", { n: last.token, time: new Date(last.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) })}</small>}
           </div>
         );
       })}
-      {!cards.length && <p className="muted">No doctors yet.</p>}
+      {!cards.length && <p className="muted">{t("No doctors yet.")}</p>}
     </aside>
   );
 }
