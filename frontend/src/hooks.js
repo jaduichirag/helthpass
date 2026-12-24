@@ -16,7 +16,7 @@ export function useData(path) {
   useEffect(() => { reload(); }, [reload]);
   // Offline changes were just sent: show the server's version.
   useEffect(() => onSynced(reload), [reload]);
-  return { data, loading, error, reload };
+  return { data, loading, error, reload, setData };
 }
 
 // Public, non-secret server flags (e.g. whether the fixed demo OTP is active).
