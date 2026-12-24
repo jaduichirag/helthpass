@@ -8,6 +8,7 @@ import { useAuth } from "../auth";
 import { useData } from "../hooks";
 import { PageTitle, Empty, Modal, PageLoader } from "../components";
 import { PatientPicker, useDoctors, fmtDay, fmtTime } from "./operations";
+import { useSetup } from "../setup";
 
 const B = "/hospitals/billing";
 export const inr = (v) => `₹${Number(v || 0).toLocaleString("en-IN", { minimumFractionDigits: Number(v) % 1 ? 2 : 0, maximumFractionDigits: 2 })}`;
@@ -151,7 +152,7 @@ export function NewBillModal({ patient, appointment, onClose }) {
         </select>
         <button type="button" className="btn ghost" onClick={() => setLines([...lines, { fee_item_id: null, description: "", quantity: 1, unit_price: "" }])}>+ Other item</button>
       </div>
-      {fees.data && !active.length && <p className="muted small">The price list is empty. The hospital admin can fill it under Billing → Price list; you can still type items.</p>}
+      {fees.data && !active.length && <p className="muted small">The price list is empty. It can be filled under Billing → Price list; you can still type items.</p>}
 
       <div className="row section-gap-sm">
         <div style={{ flex: 1 }}><label>Discount ₹</label><input type="number" min="0" step="0.01" value={discount} onChange={(e) => setDiscount(e.target.value)} placeholder="0" /></div>
@@ -187,8 +188,8 @@ export function NewBillModal({ patient, appointment, onClose }) {
 
 // ------------------------------------------------------------------ one bill: pay, print, cancel, refund
 export function BillModal({ id, onClose }) {
-  const { session } = useAuth();
-  const admin = session?.role === "hospital_admin";
+  const { can } = useSetup();
+  const admin = can("billing.refund");
   const q = useData(`${B}/bills/${id}`);
   const [mode, setMode] = useState(null); // pay | refund | cancel
   const [amount, setAmount] = useState("");
@@ -353,7 +354,7 @@ export function DayTotals({ day, s }) {
 }
 
 export function BillingDesk() {
-  const { session } = useAuth();
+  const { can } = useSetup();
   const [day, setDay] = useState(localDay());
   const [tab, setTab] = useState("bills");
   const [search, setSearch] = useState("");
@@ -370,7 +371,7 @@ export function BillingDesk() {
   return (
     <>
       <PageTitle title="Billing">
-        {session?.role === "hospital_admin" && <Link className="btn ghost" to="/h/billing/prices">Price list</Link>}
+        {can("prices.edit") && <Link className="btn ghost" to="/h/billing/prices">Price list</Link>}
         <button className="btn" onClick={() => setMaking(true)}>+ New bill</button>
       </PageTitle>
       <div className="queue-bar">
@@ -431,8 +432,8 @@ function FeeModal({ fee, onClose }) {
 }
 
 export function PriceList() {
-  const { session } = useAuth();
-  const admin = session?.role === "hospital_admin";
+  const { can } = useSetup();
+  const admin = can("prices.edit");
   const q = useData(`${B}/fees`);
   const [edit, setEdit] = useState(null);
   const [err, setErr] = useState("");

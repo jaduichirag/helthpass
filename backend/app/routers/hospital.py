@@ -17,6 +17,7 @@ from .. import care_access, ratelimit, schemas, services
 from ..database import get_db
 from ..deps import (CLINICAL_ROLES, HOSPITAL_ROLES, actor_names, require_active_staff, staff_hospital, staff_member,
                     CurrentUser, get_current_hospital, get_current_user, require_roles, write_audit)
+from ..hospital_setup import allowed
 from ..models import (
     ImagingStudy,
     Admission,
@@ -204,7 +205,7 @@ def search_patients(
 @router.post("/patients/register", response_model=schemas.PatientSearchResult)
 def register_patient(
     body: schemas.CitizenRegisterRequest,
-    current: CurrentUser = Depends(HospitalStaff),
+    current: CurrentUser = Depends(allowed("patients.register")),
     db: Session = Depends(get_db),
     request: Request = None,
 ):

@@ -20,12 +20,14 @@ from sqlalchemy.orm import Session
 from .. import ratelimit
 from ..database import get_db
 from ..deps import CurrentUser, get_current_hospital, require_active_staff, require_roles, write_audit
+from ..hospital_setup import needs_feature
 from ..models import DisplayScreen, Doctor, ScreenPairing
 from .display import build_board
 from .queue import _check_doctor, _doc_name
 
 public_router = APIRouter(prefix="/api/v1/tv", tags=["tv"])
-admin_router = APIRouter(prefix="/api/v1/hospitals/screens", tags=["tv"], dependencies=[Depends(require_active_staff)])
+admin_router = APIRouter(prefix="/api/v1/hospitals/screens", tags=["tv"],
+                         dependencies=[Depends(require_active_staff), Depends(needs_feature("tv"))])
 Admin = require_roles("hospital_admin")
 
 CODE_TTL = timedelta(minutes=10)

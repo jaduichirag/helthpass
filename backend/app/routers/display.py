@@ -16,11 +16,12 @@ from sqlalchemy.orm import Session
 from .. import ratelimit
 from ..database import get_db
 from ..deps import CurrentUser, get_current_hospital, require_active_staff, require_roles, write_audit
+from ..hospital_setup import needs_feature
 from ..models import Appointment, Doctor, Hospital
 from .queue import _doc_name, _local_day_bounds, _today_local
 
 admin_router = APIRouter(prefix="/api/v1/hospitals/display-link", tags=["display"],
-                         dependencies=[Depends(require_active_staff)])
+                         dependencies=[Depends(require_active_staff), Depends(needs_feature("tv"))])
 public_router = APIRouter(prefix="/api/v1/display", tags=["display"])
 Admin = require_roles("hospital_admin")
 

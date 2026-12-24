@@ -26,6 +26,7 @@ import { ScanViewer } from "./pages/imaging";
 import { TokenScreen, PairedTV, TvScreens } from "./pages/display";
 import { Privacy, Terms } from "./pages/legal";
 import { MyData, RecordKeeping } from "./pages/mydata";
+import { HospitalSetup } from "./pages/setup";
 import { BillingDesk, PriceList, PrintBill, PrintDayTotals, MyBills } from "./pages/billing";
 import { AppStart, UpdateReady } from "./install";
 import { VerifierVerify, VerifierRequests, VerifierHistory } from "./pages/verifier";
@@ -34,7 +35,6 @@ import {
   AdminAudit, AdminPermissions,
 } from "./pages/admin";
 
-const DESK = ["hospital_admin", "receptionist"];
 const C = ["citizen"], H = ["hospital_admin", "doctor", "nurse", "receptionist"], CL = ["hospital_admin", "doctor", "nurse"], V = ["verifier"], A = ["admin", "government"];
 
 ReactDOM.createRoot(document.getElementById("root")).render(
@@ -94,8 +94,9 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/scans/:id" element={<Protected roles={[...C, ...CL]} bare><ScanViewer /></Protected>} />
           <Route path="/h/departments" element={<Protected roles={H}><Departments /></Protected>} />
           <Route path="/h/appointments" element={<Protected roles={H}><Queue /></Protected>} />
-          <Route path="/h/billing" element={<Protected roles={DESK}><BillingDesk /></Protected>} />
-          <Route path="/h/billing/prices" element={<Protected roles={DESK}><PriceList /></Protected>} />
+          <Route path="/h/billing" element={<Protected roles={H}><BillingDesk /></Protected>} />
+          <Route path="/h/setup" element={<Protected roles={["hospital_admin"]}><HospitalSetup /></Protected>} />
+          <Route path="/h/billing/prices" element={<Protected roles={H}><PriceList /></Protected>} />
           <Route path="/print/bill/:id" element={<PrintBill />} />
           <Route path="/print/my-bill/:id" element={<PrintBill />} />
           <Route path="/print/day-totals" element={<PrintDayTotals />} />

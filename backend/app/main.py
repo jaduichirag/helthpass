@@ -38,6 +38,7 @@ from .routers import (
     hospital,
     medical,
     queue,
+    setup,
     staff,
     verification,
     visits,
@@ -229,5 +230,6 @@ app.include_router(tv.public_router)
 app.include_router(tv.admin_router)
 app.include_router(mydata.router)
 app.include_router(mydata.hospital_router)
+app.include_router(setup.router)
 app.include_router(billing.router)
 app.include_router(billing.citizen_router)

@@ -8,6 +8,7 @@ import { useAuth } from "../auth";
 import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal, PageLoader } from "../components";
 import { NewBillModal, BillModal, inr } from "./billing";
+import { useSetup } from "../setup";
 
 export const CLINICAL = ["hospital_admin", "doctor", "nurse"];
 const utc = (v) => (v ? new Date(String(v).match(/Z|[+-]\d\d:\d\d$/) ? v : `${v}Z`) : null);
@@ -184,15 +185,22 @@ export function Queue() {
     } catch (x) { setErr(x.message); }
   };
   const clinical = CLINICAL.includes(role);
-  const desk = ["hospital_admin", "receptionist"].includes(role);
+  const { has, can } = useSetup();
+  const manage = can("queue.manage");
+  const desk = has("billing") && can("billing.make");
   useData(desk ? "/hospitals/billing/fees" : null); // kept on this device, so bills can be made offline
+  // The calling panel: open by default at the desk of a hospital without a TV screen.
+  const [boardPref, setBoardPref] = useState(() => localStorage.getItem("cmb_board"));
+  const board = boardPref ? boardPref === "1" : (!has("tv") && manage && !isDoctor);
+  const toggleBoard = () => { const v = board ? "0" : "1"; localStorage.setItem("cmb_board", v); setBoardPref(v); };
   const today = day === localDay();
   return (
     <>
       <PageTitle title={isDoctor ? "My queue" : "Queue & appointments"}>
-        {role === "hospital_admin" && <Link className="btn ghost" to="/h/tv-screens">TV screens</Link>}
-        <button className="btn ghost" onClick={() => setModal({ kind: "book" })}>+ Book</button>
-        {today && <button className="btn" onClick={() => setModal({ kind: "walkin" })}>+ Walk-in</button>}
+        {role === "hospital_admin" && has("tv") && <Link className="btn ghost" to="/h/tv-screens">TV screens</Link>}
+        {today && <button className={`btn ghost ${board ? "on" : ""}`} onClick={toggleBoard} aria-pressed={board}>📢 Calling panel</button>}
+        {manage && <button className="btn ghost" onClick={() => setModal({ kind: "book" })}>+ Book</button>}
+        {manage && today && <button className="btn" onClick={() => setModal({ kind: "walkin" })}>+ Walk-in</button>}
       </PageTitle>
       <div className="queue-bar">
         <input type="date" value={day} onChange={(e) => setDay(e.target.value || localDay())} />
@@ -209,7 +217,8 @@ export function Queue() {
       </div>
       {err && <div className="error">{err}</div>}
       <Loading q={q} />
-      {q.data && !rows.length && <Empty text={today ? "No one in the queue yet. Add a walk-in or book an appointment." : "No appointments on this day."} />}
+      <div className={board && today ? "queue-layout" : ""}><div className="queue-main">
+      {q.data && !rows.length && <Empty text={today ? (manage ? "No one in the queue yet. Add a walk-in or book an appointment." : "No one in the queue yet.") : "No appointments on this day."} />}
       {groups.map(([title, list]) => list.length > 0 && (
         <div key={title} className="card section-gap-sm queue-group">
           <h3>{title} <span className="count">{list.length}</span></h3>
@@ -235,7 +244,7 @@ export function Queue() {
                     </div>
                   </div>
                   {String(a.id).startsWith("pending-") ? <div className="q-actions muted small">Saved offline</div> : <div className="q-actions">
-                    {a.status === "scheduled" && today && <button className="btn sm" onClick={() => act(a, "check_in")}>Check in</button>}
+                    {a.status === "scheduled" && today && manage && <button className="btn sm" onClick={() => act(a, "check_in")}>Check in</button>}
                     {["scheduled", "waiting"].includes(a.status) && clinical && today && <button className={`btn sm ${a.status === "waiting" ? "" : "ghost"}`} onClick={() => act(a, "start")}>Start</button>}
                     {a.status === "in_consultation" && clinical && <>
                       <Link className="btn sm" to={`/h/patients/${a.patient?.citizen_id}?appt=${a.id}`}>Open</Link>
@@ -243,10 +252,12 @@ export function Queue() {
                     {desk && (a.bill
                       ? <button className={`btn sm ${a.bill.balance > 0 ? "warn" : "ghost"}`} onClick={() => setModal({ kind: "bill", id: a.bill.id })}>{a.bill.balance > 0 ? `${inr(a.bill.balance)} due` : "Paid ✓"}</button>
                       : !["cancelled", "no_show"].includes(a.status) && <button className="btn sm ghost" onClick={() => setModal({ kind: "newbill", appt: a })}>Bill</button>)}
+                    {manage && <>
                     {!closed && <button className="btn sm ghost" onClick={() => setModal({ kind: "change", appt: a })}>Change</button>}
                     {["scheduled", "waiting"].includes(a.status) && <button className="btn sm ghost" onClick={() => act(a, "no_show")} title="Patient didn't come">No-show</button>}
                     {!closed && <button className="btn sm ghost danger-text" onClick={() => act(a, "cancel")}>Cancel</button>}
                     {closed && <button className="btn sm ghost" onClick={() => act(a, "reopen")}>Reopen</button>}
+                    </>}
                   </div>}
                 </li>
               );
@@ -256,10 +267,88 @@ export function Queue() {
       ))}
       {modal?.kind === "book" && <BookModal onClose={(r) => { setModal(null); if (r) q.reload(); }} />}
       {modal?.kind === "walkin" && <BookModal walkIn onClose={(r) => { setModal(null); if (r) q.reload(); }} />}
+      </div>
+      {board && today && <CallingBoard rows={rows} doctors={doctors} />}
+      </div>
       {modal?.kind === "newbill" && <NewBillModal patient={modal.appt.patient} appointment={modal.appt} onClose={(r) => { setModal(r ? { kind: "bill", id: r.id } : null); q.reload(); }} />}
       {modal?.kind === "bill" && <BillModal id={modal.id} onClose={(changed) => { setModal(null); if (changed) q.reload(); }} />}
       {modal?.kind === "change" && <ChangeModal appt={modal.appt} onClose={(ok) => { setModal(null); if (ok) q.reload(); }} />}
     </>
+  );
+}
+
+// ------------------------------------------------------------------ calling panel (no TV needed)
+// Speaks through the computer's speakers. Only the token number and the doctor are
+// said aloud, never the patient's name.
+export function announce(text, lang = "en-IN") {
+  if (!("speechSynthesis" in window)) return false;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang; u.rate = 0.9;
+  const v = window.speechSynthesis.getVoices().find((x) => x.lang === lang) || window.speechSynthesis.getVoices().find((x) => x.lang?.startsWith(lang.slice(0, 2)));
+  if (v) u.voice = v;
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(u);
+  return true;
+}
+
+export function CallingBoard({ rows, doctors }) {
+  // Tokens already called today, per doctor (kept if the page is reloaded).
+  const store = `cmb_called_${new Date().toDateString()}`;
+  const [called, setCalled] = useState(() => { try { return JSON.parse(sessionStorage.getItem(store) || "{}"); } catch { return {}; } });
+  useEffect(() => { sessionStorage.setItem(store, JSON.stringify(called)); }, [called, store]);
+  const [muted, setMuted] = useState(false);
+  const cards = useMemo(() => {
+    const m = new Map();
+    for (const d of doctors) m.set(d.id, { id: d.id, name: `Dr. ${d.first_name} ${d.last_name || ""}`.trim(), now: null, waiting: [] });
+    for (const a of rows) {
+      if (!["waiting", "in_consultation"].includes(a.status)) continue;
+      const k = a.doctor?.id || "none";
+      if (!m.has(k)) m.set(k, { id: k, name: a.doctor?.name || "Any doctor", now: null, waiting: [] });
+      const g = m.get(k);
+      if (a.status === "in_consultation") g.now = g.now || a; else g.waiting.push(a);
+    }
+    for (const g of m.values()) g.waiting.sort((x, y) => (x.token_number || 1e9) - (y.token_number || 1e9));
+    return [...m.values()].sort((x, y) => (y.waiting.length + (y.now ? 1 : 0)) - (x.waiting.length + (x.now ? 1 : 0)));
+  }, [rows, doctors]);
+  const say = (g, a) => {
+    if (!a?.token_number) return;
+    const room = g.id === "none" ? "the doctor" : g.name.replace(/^Dr\. /, "Doctor ");
+    if (!muted) announce(`Token number ${a.token_number}. Token number ${a.token_number}, please go to ${room}.`);
+    const prev = called[g.id]?.tokens || [];
+    setCalled({ ...called, [g.id]: { token: a.token_number, at: new Date().toISOString(),
+      tokens: prev.includes(a.token_number) ? prev : [...prev, a.token_number] } });
+  };
+  const waiting = cards.reduce((s, g) => s + g.waiting.length, 0);
+  return (
+    <aside className="calling-board" aria-label="Calling panel">
+      <div className="cb-head">
+        <h3>Calling panel</h3>
+        <button className="linkbtn small" onClick={() => setMuted(!muted)}>{muted ? "🔇 Sound off" : "🔊 Sound on"}</button>
+      </div>
+      <p className="muted small">{waiting} waiting. Call a token and it is said aloud on this computer, like a TV screen would show it.</p>
+      {cards.map((g) => {
+        const last = called[g.id];
+        const done = last?.tokens || [];
+        const next = g.waiting.find((a) => a.token_number && !done.includes(a.token_number));
+        const calledWaiting = g.waiting.filter((a) => done.includes(a.token_number));
+        return (
+          <div key={g.id} className={`cb-card ${g.now ? "busy" : "free"}`}>
+            <div className="cb-doc"><b>{g.name}</b><span className={`badge ${g.now ? "blue" : "green"}`}>{g.now ? "With patient" : "Free"}</span></div>
+            <div className="cb-row"><small>Now</small>{g.now ? <span><b className="cb-token">{g.now.token_number || "—"}</b> {g.now.patient?.name}</span> : <span className="muted">—</span>}</div>
+            <div className="cb-row"><small>Next</small>{next ? <span><b className="cb-token">{next.token_number || "—"}</b> {next.patient?.name}</span> : <span className="muted">No one waiting</span>}</div>
+            {calledWaiting.length > 0 && <div className="cb-row"><small>Called</small><span className="cb-called">{calledWaiting.map((a) => a.token_number).join(", ")} <span className="muted small">(on the way in)</span></span></div>}
+            {(() => { const rest = g.waiting.filter((a) => a !== next && !done.includes(a.token_number)); return rest.length > 0 &&
+              <div className="cb-more">+{rest.length} more waiting{rest.some((a) => a.token_number) ? `: ${rest.slice(0, 6).map((a) => a.token_number).filter(Boolean).join(", ")}` : ""}</div>; })()}
+            <div className="cb-actions">
+              <button className="btn sm" disabled={!next?.token_number} onClick={() => say(g, next)}>📢 Call {next?.token_number ? `token ${next.token_number}` : "next"}</button>
+              {last && <button className="btn sm ghost" onClick={() => say(g, { token_number: last.token })}>Repeat {last.token}</button>}
+            </div>
+            {last && <small className="muted">Called token {last.token} at {new Date(last.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</small>}
+          </div>
+        );
+      })}
+      {!cards.length && <p className="muted">No doctors yet.</p>}
+    </aside>
   );
 }
 
@@ -875,12 +964,16 @@ export function VisitForm({ citizenId, appointmentId, onDone }) {
 export function FrontDeskPanel({ citizenId, patient }) {
   const q = useData(`/hospitals/appointments/patient/${citizenId}`);
   const [modal, setModal] = useState(null);
+  const { has, can } = useSetup();
   return (
     <div className="card section-gap-sm">
       <div className="card-head"><h3>Appointments here</h3>
         <div className="row" style={{ gap: 6 }}>
-          <button className="btn sm ghost" onClick={() => setModal("book")}>Book</button>
-          <button className="btn sm" onClick={() => setModal("walkin")}>Walk-in</button>
+          {can("records.vitals") && <button className="btn sm ghost" onClick={() => setModal("vitals")}>Record vitals</button>}
+          {has("billing") && can("billing.make") && <button className="btn sm ghost" onClick={() => setModal("bill")}>New bill</button>}
+          {can("queue.manage") && <>
+            <button className="btn sm ghost" onClick={() => setModal("book")}>Book</button>
+            <button className="btn sm" onClick={() => setModal("walkin")}>Walk-in</button></>}
         </div></div>
       {q.data?.length ? (
         <ul className="mini-list">{q.data.slice(0, 8).map((a) => (
@@ -889,7 +982,10 @@ export function FrontDeskPanel({ citizenId, patient }) {
         ))}</ul>
       ) : <p className="muted small">No appointments at your hospital yet.</p>}
       <p className="muted small" style={{ marginBottom: 0 }}>Medical records are shown to doctors and nurses only.</p>
-      {modal && <BookModal walkIn={modal === "walkin"} patient={patient} onClose={(r) => { setModal(null); if (r) q.reload(); }} />}
+      {(modal === "book" || modal === "walkin") && <BookModal walkIn={modal === "walkin"} patient={patient} onClose={(r) => { setModal(null); if (r) q.reload(); }} />}
+      {modal === "vitals" && <Modal title="Record vitals" onClose={() => setModal(null)}><VitalsForm citizenId={citizenId} onDone={() => setModal(null)} /></Modal>}
+      {modal === "bill" && <NewBillModal patient={patient} onClose={(r) => setModal(r ? { bill: r.id } : null)} />}
+      {modal?.bill && <BillModal id={modal.bill} onClose={() => setModal(null)} />}
     </div>
   );
 }

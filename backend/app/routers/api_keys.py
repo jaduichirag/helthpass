@@ -15,9 +15,10 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..deps import CurrentUser, get_current_hospital, require_roles, write_audit
+from ..hospital_setup import needs_feature
 from ..models import Hospital, HospitalApiKey
 
-router = APIRouter(prefix="/api/v1/hospitals/api-keys", tags=["integration"])
+router = APIRouter(prefix="/api/v1/hospitals/api-keys", tags=["integration"], dependencies=[Depends(needs_feature("api"))])
 
 KEY_PREFIX = "hp_live_"
 VALID_SCOPES = ("read", "write")

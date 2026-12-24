@@ -156,6 +156,17 @@ signing + signature verification, QR generation, Aadhaar field encryption + mask
 - Browsers can't search the local network for TVs, so pairing by code is how TVs are added.
   The older single secret link still works (*TV screens → Use a single link instead*).
 
+**Hospital setup (fits a one-doctor clinic or a big hospital):**
+
+- Templates: *One doctor* (the doctor does everything), *Doctor + reception*, *Small hospital*, *Full hospital*.
+- Features on/off per hospital: billing, TV screens, in-patients, referrals, scans, visit-note formats, API access.
+  Turned off = gone from every menu and refused by the server (`app/hospital_setup.py`).
+- Who may do what, per role (doctor / nurse / reception): the queue, registering patients, vitals, bills,
+  refunds, prices. Fixed rules stay: medical records for doctors and nurses only, prescriptions for doctors only,
+  staff and setup for the hospital admin. Hospitals that never open setup keep the full template.
+- *Calling panel* on the queue (opens by itself when there's no TV): each doctor's current and next token, and
+  *Call* says "Token number 8, please go to Doctor Sharma" aloud on the desk computer (never the patient's name).
+
 **Billing at reception:**
 
 - Price list per hospital (consultations, tests, scans, procedures, medicines, beds) with a one-click starter list;

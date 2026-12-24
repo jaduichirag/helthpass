@@ -17,6 +17,7 @@ from .. import schemas
 from ..database import get_db
 from ..deps import (action_time, CLINICAL_ROLES, HOSPITAL_ROLES, CurrentUser, get_current_citizen, get_current_hospital,
                     require_active_staff, require_roles, staff_hospital, write_audit)
+from ..hospital_setup import allowed, can
 from ..models import Appointment, Admission, Citizen, Doctor, DoctorAffiliation, Hospital, Notification, Visit
 
 router = APIRouter(prefix="/api/v1/hospitals/appointments", tags=["appointments"],
@@ -24,6 +25,7 @@ router = APIRouter(prefix="/api/v1/hospitals/appointments", tags=["appointments"
 citizen_router = APIRouter(prefix="/api/v1/appointments", tags=["appointments"])
 
 AnyStaff = require_roles(*HOSPITAL_ROLES)
+QueueDesk = allowed("queue.manage")
 # Days and tokens follow Indian time: the platform serves Indian hospitals.
 LOCAL_TZ = timezone(timedelta(hours=5, minutes=30))
 OPEN = ("scheduled", "waiting", "in_consultation")
@@ -134,7 +136,7 @@ def list_appointments(
         q = q.filter(Appointment.doctor_id == doctor_id)
     cache: dict = {}
     rows = [_row(db, a, cache) for a in q.all()]
-    if current.role in ("hospital_admin", "receptionist"):
+    if can(hospital, current.role, "billing.make"):
         from .billing import bills_for_appointments
         bills = bills_for_appointments(db, [r["id"] for r in rows])
         for r in rows:
@@ -147,7 +149,7 @@ def list_appointments(
 def book(
     body: schemas.AppointmentCreate,
     request: Request,
-    current: CurrentUser = Depends(AnyStaff),
+    current: CurrentUser = Depends(QueueDesk),
     hospital: Hospital = Depends(get_current_hospital),
     db: Session = Depends(get_db),
 ):
@@ -193,7 +195,7 @@ def change(
     appt_id: str,
     body: schemas.AppointmentUpdate,
     request: Request,
-    current: CurrentUser = Depends(AnyStaff),
+    current: CurrentUser = Depends(QueueDesk),
     hospital: Hospital = Depends(get_current_hospital),
     db: Session = Depends(get_db),
 ):
@@ -246,6 +248,8 @@ def set_status(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Can't do this while the appointment is {a.status.replace('_', ' ')}")
     if act in ("start", "complete") and current.role not in CLINICAL_ROLES:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only doctors and nurses start or finish consultations")
+    if act not in ("start", "complete") and not can(hospital, current.role, "queue.manage"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Your hospital hasn't allowed your role to change the queue. Ask your hospital admin (Hospital setup).")
     if act == "check_in":
         a.status, a.checked_in_at = "waiting", now
         a.token_number = _next_token(db, hospital.id)
