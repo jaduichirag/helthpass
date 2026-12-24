@@ -13,7 +13,7 @@ export function Badge({ status }) {
   const map = {
     active: "green", approved: "green", valid: "green", issued: "green", completed: "green", read: "gray",
     pending: "amber", scheduled: "amber", draft: "gray", unread: "blue", waiting: "amber", invited: "amber",
-    admitted: "amber", discharged: "green", sent: "blue", seen: "green", closed: "gray", cancelled: "gray", no_show: "red",
+    admitted: "amber", discharged: "green", paid: "green", unpaid: "red", partly_paid: "amber", refunded: "gray", sent: "blue", seen: "green", closed: "gray", cancelled: "gray", no_show: "red",
     rejected: "red", suspended: "red", revoked: "red", expired: "red", invalid: "red", blacklisted: "red", inactive: "gray",
   };
   return <span className={`badge ${map[status] || "blue"}`}>{status}</span>;
@@ -21,7 +21,7 @@ export function Badge({ status }) {
 
 const NAV = {
   citizen: [
-    ["Overview", [["/dashboard", "Dashboard"], ["/history", "Medical history"], ["/documents", "Documents"]]],
+    ["Overview", [["/dashboard", "Dashboard"], ["/history", "Medical history"], ["/documents", "Documents"], ["/bills", "Bills"]]],
     ["My records", [
       ["/diseases", "Conditions"], ["/prescriptions", "Prescriptions"], ["/surgeries", "Surgeries"],
       ["/reports", "Reports"], ["/vaccinations", "Vaccinations"], ["/certificates", "Certificates"],
@@ -38,6 +38,7 @@ const NAV = {
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
+    ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
@@ -57,6 +58,7 @@ const NAV = {
   receptionist: [
     ["Front desk", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
+    ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
   verifier: [
@@ -175,7 +177,7 @@ export function Layout({ children }) {
             <div key={title} className="navgroup">
               <div className="navsection">{title}</div>
               {links.map(([to, label]) => (
-                <NavLink key={to} to={to} className={({ isActive }) => "navlink" + (isActive ? " active" : "")}>
+                <NavLink key={to} to={to} end={to === "/h/billing"} className={({ isActive }) => "navlink" + (isActive ? " active" : "")}>
                   {label}
                 </NavLink>
               ))}

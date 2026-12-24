@@ -50,6 +50,7 @@ FIRST_STEPS.nurse = [
 FIRST_STEPS.receptionist = [
   ["password", "Change your one-time password", "Use a password only you know.", "/security"],
   ["queue", "Open the queue", "Walk-ins, bookings and tokens for the day.", "/h/appointments"],
+  ["billing", "Make a bill", "Click Bill next to a patient in the queue.", "/h/billing"],
   ["patient", "Find or register a patient", "By CareMyBit ID, mobile or Aadhaar.", "/h/patients"],
   ["consent", "Learn how to ask for consent", "The patient reads out an OTP at the desk.", "/help#consent"],
 ];
@@ -244,6 +245,15 @@ GUIDES.nurse = [
     "You see the patient's other hospitals' records only while the patient has given your hospital access.",
   ]],
 ];
+// Billing at reception, for the front desk and the hospital admin.
+const BILLING_GUIDE = ["billing", "Bills and payments", [
+    "From the queue: click Bill next to the patient. Their doctor's consultation fee is already added; add tests or other items from the price list, or + Other item for anything not on it.",
+    "Or open Billing desk → + New bill. A patient without a CareMyBit account? Type their name instead.",
+    "Give a discount if needed (say why), then take payment: Cash, UPI, Card or Other. Part payments are fine; the rest stays due.",
+    "Print receipt gives a receipt on your letterhead. The patient also sees the bill and receipt in their app.",
+    "Made a mistake? Cancel the bill (only before any money is taken). Money already taken is refunded by the hospital admin.",
+    "Day totals shows what was billed and collected, by payment method and by staff member: use it to close the cash drawer.",
+  ], "No internet? Bills and payments are saved on the computer and sent when it's back. The bill number comes then."];
 GUIDES.receptionist = [
   ["start", "Your first login", [
     "Log in with the email and one-time password from your hospital admin, then change it under Security.",
@@ -274,6 +284,19 @@ export const FAQ = [
   ["I think someone else used my account.", "Go to Security → Sign out of all devices, then change your password (staff) and contact support."],
 ];
 
+for (const r of ["hospital_admin", "receptionist"]) {
+  if (GUIDES[r]) GUIDES[r].push(BILLING_GUIDE);
+}
+GUIDES.hospital_admin.push(["prices", "Set up your price list", [
+  "Billing → Price list → Add a starter list gives 17 common items with typical prices. Click any item to change its price or name.",
+  "For a doctor's own consultation fee, add a Consultation item and choose the doctor: it is used first when billing from that doctor's queue.",
+  "Uncheck In use to hide an item from new bills. Changing a price never changes bills already made.",
+  "Only the hospital admin can change prices and give refunds.",
+]]);
+GUIDES.citizen.push(["bills", "Your bills and receipts", [
+  "Bills shows every bill a hospital made for you on CareMyBit, what you paid and anything still due.",
+  "Open Receipt to see or print it. You also get a notification when a bill is made or a payment is received.",
+]]);
 // Offline mode, for everyone who works at a hospital.
 for (const r of ["hospital_admin", "doctor", "nurse", "receptionist"]) {
   if (GUIDES[r]) GUIDES[r].push(OFFLINE_GUIDE);

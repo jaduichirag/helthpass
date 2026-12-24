@@ -166,6 +166,11 @@ def seed_demo_extras():
             for i, (name, dept, fields) in enumerate(STARTERS):
                 db.add(NoteTemplate(hospital_id=city.id, name=name, department=dept, fields=json.dumps(fields),
                                     is_default=(i == 0)))
+        from app.models import FeeItem
+        from app.routers.billing import STARTER_FEES
+        if not db.query(FeeItem).filter(FeeItem.hospital_id == city.id).first():
+            for name, cat, price in STARTER_FEES:
+                db.add(FeeItem(hospital_id=city.id, name=name, category=cat, price_paise=price * 100))
         sharma = db.query(Doctor).filter(Doctor.email == "dr.sharma@cityhospital.in").first()
         sunrise = db.query(Hospital).filter(Hospital.email == "sunrise.clinic@healthpass.in").first()
         if sharma and sunrise and not db.query(DoctorAffiliation).filter(

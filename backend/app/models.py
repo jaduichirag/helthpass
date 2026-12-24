@@ -17,6 +17,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -754,3 +755,75 @@ class ScreenPairing(Base):
     screen_id: Mapped[str | None] = mapped_column(String(36))
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
     expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+# --------------------------------------------------------------------------- #
+# Billing at reception
+# --------------------------------------------------------------------------- #
+# Money is stored in paise (whole numbers) so totals never drift by a fraction.
+class FeeItem(Base):
+    """The hospital's price list: consultation fees, tests, scans, procedures."""
+    __tablename__ = "fee_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    name: Mapped[str] = mapped_column(String(120))
+    category: Mapped[str] = mapped_column(String(30), default="other")
+    price_paise: Mapped[int] = mapped_column(Integer, default=0)
+    doctor_id: Mapped[str | None] = mapped_column(String(36))  # a doctor's own consultation fee
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class Bill(Base):
+    """A bill (invoice) for a patient. Kept when the patient deletes their account:
+    hospitals must keep their financial records, so only the link to the account goes."""
+    __tablename__ = "bills"
+    __table_args__ = (UniqueConstraint("hospital_id", "bill_number", name="uq_bill_number"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    citizen_id: Mapped[str | None] = mapped_column(ForeignKey("citizens.id"), index=True)
+    appointment_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    doctor_id: Mapped[str | None] = mapped_column(String(36))
+    bill_number: Mapped[str] = mapped_column(String(40))
+    patient_name: Mapped[str] = mapped_column(String(200))
+    patient_ref: Mapped[str | None] = mapped_column(String(60))  # CareMyBit ID or mobile, as billed
+    subtotal_paise: Mapped[int] = mapped_column(Integer, default=0)
+    discount_paise: Mapped[int] = mapped_column(Integer, default=0)
+    discount_reason: Mapped[str | None] = mapped_column(String(200))
+    total_paise: Mapped[int] = mapped_column(Integer, default=0)
+    paid_paise: Mapped[int] = mapped_column(Integer, default=0)      # payments minus refunds
+    status: Mapped[str] = mapped_column(String(20), default="unpaid")  # unpaid/partly_paid/paid/refunded/cancelled
+    note: Mapped[str | None] = mapped_column(Text)
+    created_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    created_by_name: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime)
+    cancel_reason: Mapped[str | None] = mapped_column(String(255))
+
+
+class BillItem(Base):
+    __tablename__ = "bill_items"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    bill_id: Mapped[str] = mapped_column(ForeignKey("bills.id"), index=True)
+    fee_item_id: Mapped[str | None] = mapped_column(String(36))
+    description: Mapped[str] = mapped_column(String(200))
+    category: Mapped[str | None] = mapped_column(String(30))
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    unit_price_paise: Mapped[int] = mapped_column(Integer, default=0)
+    amount_paise: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class Payment(Base):
+    """Money received for a bill, or given back (a refund has kind 'refund')."""
+    __tablename__ = "payments"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    bill_id: Mapped[str] = mapped_column(ForeignKey("bills.id"), index=True)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(10), default="payment")  # payment / refund
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    method: Mapped[str] = mapped_column(String(20), default="cash")  # cash / upi / card / other
+    reference: Mapped[str | None] = mapped_column(String(100))
+    note: Mapped[str | None] = mapped_column(String(255))
+    received_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    received_by_name: Mapped[str | None] = mapped_column(String(200))
+    paid_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)

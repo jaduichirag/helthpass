@@ -22,6 +22,7 @@ from .routers import (
     admin,
     api_keys,
     auth,
+    billing,
     care_access,
     certificates,
     clinical,
@@ -228,3 +229,5 @@ app.include_router(tv.public_router)
 app.include_router(tv.admin_router)
 app.include_router(mydata.router)
 app.include_router(mydata.hospital_router)
+app.include_router(billing.router)
+app.include_router(billing.citizen_router)

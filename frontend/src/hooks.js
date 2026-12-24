@@ -7,6 +7,7 @@ export function useData(path) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const reload = useCallback(() => {
+    if (!path) { setLoading(false); return; }
     setLoading(true);
     api.get(path)
       .then((d) => { setData(d); setError(""); })

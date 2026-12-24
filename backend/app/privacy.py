@@ -22,9 +22,9 @@ from sqlalchemy.orm import Session
 from . import services
 from .database import Base
 from .models import (
-    AuditLog, CareAccess, Certificate, Citizen, Doctor, Document, FamilyMember, Hospital,
+    AuditLog, Bill, BillItem, CareAccess, Certificate, Citizen, Doctor, Document, FamilyMember, Hospital,
     IdempotencyRecord, ImagingInstance, ImagingStudy, Implant, Notification, Prescription,
-    PrescriptionItem, Report, Surgery, User, VerificationLog, VerificationRequest,
+    Payment, PrescriptionItem, Report, Surgery, User, VerificationLog, VerificationRequest,
 )
 
 log = logging.getLogger("caremybit.privacy")
@@ -52,6 +52,7 @@ SECTIONS = [
     ("admissions", "Admission", "Hospital stays"),
     ("referrals", "Referral", "Referrals"),
     ("appointments", "Appointment", "Appointments"),
+    ("bills", "Bill", "Bills and payments"),
     ("documents", "Document", "Uploaded files"),
     ("scans", "ImagingStudy", "Scans (DICOM)"),
     ("sharing_consents", "ConsentRecord", "Sharing and consents"),
@@ -136,6 +137,9 @@ def collect(db: Session, citizen: Citizen) -> tuple[dict, list[tuple[str, str]]]
                 d["medicines"] = [_row(i, names) for i in db.query(PrescriptionItem).filter(PrescriptionItem.prescription_id == r.id)]
             elif isinstance(r, Surgery):
                 d["implants"] = [_row(i, names) for i in db.query(Implant).filter(Implant.surgery_id == r.id)]
+            elif isinstance(r, Bill):
+                d["items"] = [_row(i, names) for i in db.query(BillItem).filter(BillItem.bill_id == r.id)]
+                d["payments"] = [_row(i, names) for i in db.query(Payment).filter(Payment.bill_id == r.id)]
             elif isinstance(r, ImagingStudy):
                 d["note"] = "Scan images are not in this download (they can be very large). View them in the CareMyBit app."
             if isinstance(r, Document) and r.file_path:
@@ -303,6 +307,8 @@ def erase(db: Session, user: User) -> None:
         vx = db.query(VerificationRequest.id).filter(VerificationRequest.citizen_id == cid).subquery()
         db.query(VerificationLog).filter((VerificationLog.certificate_id.in_(cx.select())) |
                                          (VerificationLog.request_id.in_(vx.select()))).delete(synchronize_session=False)
+        # Hospitals must keep their bills (tax law): the bill stays, without the link to this account.
+        db.query(Bill).filter(Bill.citizen_id == cid).update({Bill.citizen_id: None}, synchronize_session=False)
         # Other people's family lists keep their entry, without the link to this account.
         db.query(FamilyMember).filter(FamilyMember.member_citizen_id == cid).update(
             {FamilyMember.member_citizen_id: None}, synchronize_session=False)
