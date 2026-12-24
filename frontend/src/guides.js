@@ -293,6 +293,19 @@ GUIDES.hospital_admin.push(["prices", "Set up your price list", [
   "Uncheck In use to hide an item from new bills. Changing a price never changes bills already made.",
   "Only the hospital admin can change prices and give refunds.",
 ]]);
+GUIDES.hospital_admin.unshift(["setup", "Set up CareMyBit for your hospital", [
+  "Hospital → Hospital setup. Pick a template: One doctor, Doctor + reception, Small hospital or Full hospital.",
+  "Turn off what you don't use (TV screens, billing, in-patients, referrals, scans, visit-note formats, API access). It disappears from everyone's menu.",
+  "Tick what doctors, nurses and reception may do: the queue, registering patients, vitals, bills, refunds and prices. In a one-doctor clinic the doctor gets everything.",
+  "Some rules never change: only doctors and nurses see medical records, and only doctors prescribe.",
+], "No TV? Reception opens Queue → Calling panel: it shows each doctor's current and next token and says \"Token 5, please go to Doctor Sharma\" aloud."]);
+for (const r of ["receptionist", "nurse"]) {
+  GUIDES[r]?.push(["calling", "Call patients without a TV", [
+    "Queue & appointments → 📢 Calling panel. Each doctor shows who is with them now and the next token.",
+    "Click Call token 8: the computer says \"Token number 8, please go to Doctor Sharma\". Repeat says it again.",
+    "Only the token number and doctor are said aloud, never the patient's name. Turn the sound off with 🔊.",
+  ]]);
+}
 GUIDES.citizen.push(["bills", "Your bills and receipts", [
   "Bills shows every bill a hospital made for you on CareMyBit, what you paid and anything still due.",
   "Open Receipt to see or print it. You also get a notification when a bill is made or a payment is received.",

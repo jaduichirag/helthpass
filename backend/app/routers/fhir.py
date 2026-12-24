@@ -103,6 +103,9 @@ def client(request: Request, db: Session = Depends(get_db)) -> Client:
     hospital = db.get(Hospital, key.hospital_id)
     if not hospital or hospital.status != "approved":
         raise FhirError(403, "Hospital is not approved or is suspended", "forbidden")
+    from ..hospital_setup import feature_on
+    if not feature_on(hospital, "api"):
+        raise FhirError(403, "API access is turned off for this hospital (Hospital setup)", "forbidden")
     if not ratelimit._allow(f"fhir-key:{key.id}", *KEY_RATE):
         raise FhirError(429, f"Rate limit: {KEY_RATE[0]} requests per minute per key", "throttled")
     now = datetime.now(timezone.utc)

@@ -22,6 +22,7 @@ from ..config import settings
 from ..database import get_db
 from ..deps import (CLINICAL_ROLES, CurrentUser, get_current_user, require_active_staff, require_roles,
                     staff_hospital, write_audit)
+from ..hospital_setup import needs_feature
 from ..models import Citizen, Hospital, ImagingInstance, ImagingStudy, Notification
 from .clinical import _actor_name
 
@@ -136,7 +137,7 @@ def _own_uploading(db: Session, current: CurrentUser, study_id: str) -> tuple[Im
 
 
 # ----------------------------------------------------------------- upload (staff)
-@router.post("/studies", dependencies=[Depends(require_active_staff)])
+@router.post("/studies", dependencies=[Depends(require_active_staff), Depends(needs_feature("scans"))])
 def create_study(body: StudyCreate, request: Request, current: CurrentUser = Depends(Clinical),
                  db: Session = Depends(get_db)):
     ratelimit.check(request, "imaging-create", current.id, per_ip=(60, 3600), per_id=(60, 3600))
@@ -154,7 +155,7 @@ def create_study(body: StudyCreate, request: Request, current: CurrentUser = Dep
     return study_row(db, s, hospital.id)
 
 
-@router.post("/studies/{study_id}/files", dependencies=[Depends(require_active_staff)])
+@router.post("/studies/{study_id}/files", dependencies=[Depends(require_active_staff), Depends(needs_feature("scans"))])
 async def upload_files(study_id: str, request: Request, files: list[UploadFile] = File(...),
                        current: CurrentUser = Depends(Clinical), db: Session = Depends(get_db)):
     """Add a batch of DICOM files. Safe to retry: files already received are skipped."""
@@ -215,7 +216,7 @@ async def upload_files(study_id: str, request: Request, files: list[UploadFile] 
     return {"added": added, "already_received": dupes, "skipped": skipped, "study": study_row(db, s, s.hospital_id)}
 
 
-@router.post("/studies/{study_id}/complete", dependencies=[Depends(require_active_staff)])
+@router.post("/studies/{study_id}/complete", dependencies=[Depends(require_active_staff), Depends(needs_feature("scans"))])
 def complete_study(study_id: str, request: Request, current: CurrentUser = Depends(Clinical),
                    db: Session = Depends(get_db)):
     s, hid = _own_uploading(db, current, study_id)

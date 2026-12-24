@@ -7,6 +7,7 @@ import { FIRST_STEPS } from "./guides";
 import { HospitalSwitcher } from "./pages/operations";
 import { OfflineBar } from "./offlinebar";
 import { InstallButton } from "./install";
+import { useSetup } from "./setup";
 import * as offline from "./offline";
 
 export function Badge({ status }) {
@@ -39,7 +40,7 @@ const NAV = {
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
-    ["Hospital", [["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
+    ["Hospital", [["/h/setup", "Hospital setup"], ["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
@@ -47,12 +48,14 @@ const NAV = {
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "My queue"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
+    ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/departments", "Departments"], ["/h/activity", "Activity"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
   nurse: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue"], ["/h/patients", "Find a patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
+    ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
   receptionist: [
@@ -75,6 +78,14 @@ const NAV = {
     ["Oversight", [["/a/dashboard", "Dashboard"], ["/a/hospitals", "Hospitals"], ["/a/audit", "Audit log"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
+};
+
+// Menu items that depend on the hospital's setup: [feature, permission].
+const NEEDS = {
+  "/h/tv-screens": ["tv"], "/h/inpatients": ["inpatients"], "/h/referrals": ["referrals"],
+  "/h/note-formats": ["note_formats"], "/h/api-keys": ["api"], "/developers": ["api"],
+  "/h/billing": ["billing", "billing.make"], "/h/billing/prices": ["billing", "billing.make"],
+  "/h/register-patient": [null, "patients.register"],
 };
 
 export const ROLE_LABEL = {
@@ -145,7 +156,13 @@ export function Layout({ children }) {
   const loc = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [loc.pathname]);
-  const sections = NAV[session?.role] || [];
+  const { has, can } = useSetup();
+  const sections = (NAV[session?.role] || [])
+    .map(([title, links]) => [title, links.filter(([to]) => {
+      const [f, p] = NEEDS[to] || [];
+      return (!f || has(f)) && (!p || can(p));
+    })])
+    .filter(([, links]) => links.length);
   const doLogout = async (reason) => {
     // Changes made offline and not yet sent: ask before throwing them away. An automatic
     // (idle) log-out keeps them, and they are sent after this user logs in again.

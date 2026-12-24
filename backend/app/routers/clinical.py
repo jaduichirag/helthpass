@@ -17,6 +17,7 @@ from .. import schemas
 from ..database import get_db
 from ..deps import (action_time, CLINICAL_ROLES, HOSPITAL_ROLES, STAFF_TITLES, CurrentUser, get_current_hospital,
                     require_active_staff, require_roles, staff_hospital, staff_member, write_audit)
+from ..hospital_setup import allowed, needs_feature
 from ..models import (Admission, Citizen, Doctor, DoctorAffiliation, Hospital, NoteTemplate, Notification,
                       Referral, VitalSigns)
 
@@ -69,7 +70,7 @@ def _patient(db: Session, cid: str) -> dict | None:
 def record_vitals(
     body: schemas.VitalsCreate,
     request: Request,
-    current: CurrentUser = Depends(Clinical),
+    current: CurrentUser = Depends(allowed("records.vitals")),
     hospital: Hospital = Depends(get_current_hospital),
     db: Session = Depends(get_db),
 ):
@@ -96,7 +97,7 @@ def _adm_row(db: Session, a: Admission) -> dict:
             "doctor_name": _doc_name(db, a.doctor_id)}
 
 
-@router.post("/admissions", response_model=dict)
+@router.post("/admissions", dependencies=[Depends(needs_feature("inpatients"))], response_model=dict)
 def admit(
     body: schemas.AdmissionCreate,
     request: Request,
@@ -122,7 +123,7 @@ def admit(
     return _adm_row(db, a)
 
 
-@router.put("/admissions/{admission_id}/discharge", response_model=dict)
+@router.put("/admissions/{admission_id}/discharge", dependencies=[Depends(needs_feature("inpatients"))], response_model=dict)
 def discharge(
     admission_id: str,
     body: schemas.DischargeBody,
@@ -149,7 +150,7 @@ def discharge(
     return _adm_row(db, a)
 
 
-@router.get("/admissions", response_model=list[dict])
+@router.get("/admissions", dependencies=[Depends(needs_feature("inpatients"))], response_model=list[dict])
 def list_admissions(
     state: str = "admitted",
     current: CurrentUser = Depends(Clinical),
@@ -173,7 +174,7 @@ def _ref_row(db: Session, r: Referral, viewer: Hospital) -> dict:
             "direction": "out" if r.hospital_id == viewer.id else "in"}
 
 
-@router.get("/referral-targets", response_model=list[dict])
+@router.get("/referral-targets", dependencies=[Depends(needs_feature("referrals"))], response_model=list[dict])
 def referral_targets(
     q: str = "",
     current: CurrentUser = Depends(Clinical),
@@ -190,7 +191,7 @@ def referral_targets(
     return [{"id": h.id, "name": h.hospital_name, "city": h.city} for h in rows]
 
 
-@router.post("/referrals", response_model=dict)
+@router.post("/referrals", dependencies=[Depends(needs_feature("referrals"))], response_model=dict)
 def refer(
     body: schemas.ReferralCreate,
     request: Request,
@@ -220,7 +221,7 @@ def refer(
     return _ref_row(db, r, hospital)
 
 
-@router.get("/referrals", response_model=list[dict])
+@router.get("/referrals", dependencies=[Depends(needs_feature("referrals"))], response_model=list[dict])
 def list_referrals(
     direction: str = "out",
     current: CurrentUser = Depends(Clinical),
@@ -232,7 +233,7 @@ def list_referrals(
     return [_ref_row(db, r, hospital) for r in rows]
 
 
-@router.put("/referrals/{referral_id}/{state}", response_model=dict)
+@router.put("/referrals/{referral_id}/{state}", dependencies=[Depends(needs_feature("referrals"))], response_model=dict)
 def referral_state(
     referral_id: str,
     state: str,
@@ -308,7 +309,7 @@ def list_templates(
     return [_tpl_row(t) for t in rows]
 
 
-@router.post("/note-templates", response_model=dict)
+@router.post("/note-templates", dependencies=[Depends(needs_feature("note_formats"))], response_model=dict)
 def create_template(
     body: schemas.NoteTemplateBody,
     request: Request,
@@ -328,7 +329,7 @@ def create_template(
     return _tpl_row(t)
 
 
-@router.post("/note-templates/starters", response_model=list[dict])
+@router.post("/note-templates/starters", dependencies=[Depends(needs_feature("note_formats"))], response_model=list[dict])
 def add_starters(
     request: Request,
     current: CurrentUser = Depends(Admin),
@@ -349,7 +350,7 @@ def add_starters(
     return list_templates(current, hospital, db)
 
 
-@router.put("/note-templates/{template_id}", response_model=dict)
+@router.put("/note-templates/{template_id}", dependencies=[Depends(needs_feature("note_formats"))], response_model=dict)
 def update_template(
     template_id: str,
     body: schemas.NoteTemplateBody,
@@ -371,7 +372,7 @@ def update_template(
     return _tpl_row(t)
 
 
-@router.delete("/note-templates/{template_id}", response_model=schemas.MessageResponse)
+@router.delete("/note-templates/{template_id}", dependencies=[Depends(needs_feature("note_formats"))], response_model=schemas.MessageResponse)
 def archive_template(
     template_id: str,
     request: Request,

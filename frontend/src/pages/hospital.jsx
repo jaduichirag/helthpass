@@ -7,6 +7,7 @@ import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted, PageLoade
 import { AccessPanel, SourceTag } from "./interop";
 import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDeskPanel, fmtTime } from "./operations";
 import { ScanList, ScanUploadForm } from "./imaging";
+import { useSetup } from "../setup";
 
 function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
 
@@ -21,6 +22,7 @@ const QSTATUS = { scheduled: "Booked", waiting: "Waiting", in_consultation: "Wit
 
 export function HospitalDashboard() {
   const q = useData("/hospitals/dashboard");
+  const { has, can } = useSetup();
   if (q.loading || q.error) return <><PageTitle title="Dashboard" /><Loading q={q} /></>;
   const d = q.data;
   const role = d.role;
@@ -48,8 +50,10 @@ export function HospitalDashboard() {
       tile("/h/staff?tab=nurse", d.staff_count, "Nurses and reception"), tile("/h/inpatients", d.inpatients, "In-patients")],
   }[role] || [];
   const quick = role === "receptionist"
-    ? [["/h/appointments", "Open the queue"], ["/h/patients", "Find a patient"], ["/h/register-patient", "Register a patient"], ["/help", "How-to guides"]]
-    : [["/h/appointments", isDoctor ? "My queue" : "Queue"], ["/h/patients", "Find a patient"], ["/h/inpatients", "In-patients"],
+    ? [["/h/appointments", "Open the queue"], ["/h/patients", "Find a patient"],
+      ...(can("billing.make") ? [["/h/billing", "Billing desk"]] : []), ["/h/register-patient", "Register a patient"], ["/help", "How-to guides"]]
+    : [["/h/appointments", isDoctor ? "My queue" : "Queue"], ["/h/patients", "Find a patient"],
+      ...(has("inpatients") ? [["/h/inpatients", "In-patients"]] : []), ...(can("billing.make") && role !== "hospital_admin" ? [["/h/billing", "Billing desk"]] : []),
       ...(d.referrals_in ? [["/h/referrals", `Referrals received (${d.referrals_in} new)`]] : [["/h/access", "Patient access"]]), ["/help", "How-to guides"]];
   return (
     <>
@@ -228,8 +232,12 @@ const ADD_BY_ROLE = {
 const dateOf = (v) => (v ? new Date(v) : null);
 const fmtD = (v) => (v ? new Date(v).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
 
+// Kinds that belong to a feature the hospital can turn off.
+const ADD_FEATURE = { scan: "scans", admission: "inpatients", referral: "referrals" };
+
 function AddRecordMenu({ onPick, role }) {
   const [open, setOpen] = useState(false);
+  const { has, can } = useSetup();
   const allowed = ADD_BY_ROLE[role];
   return (
     <div className="menu-wrap">
@@ -237,7 +245,8 @@ function AddRecordMenu({ onPick, role }) {
       {open && (<>
         <div className="menu-scrim" onClick={() => setOpen(false)} />
         <div className="menu">
-          {ADD_ACTIONS.filter(([k]) => !allowed || allowed.includes(k)).map(([k, t, d]) => (
+          {ADD_ACTIONS.filter(([k]) => (!allowed || allowed.includes(k)) && (!ADD_FEATURE[k] || has(ADD_FEATURE[k]))
+            && (k !== "vitals" || can("records.vitals"))).map(([k, t, d]) => (
             <button key={k} onClick={() => { setOpen(false); onPick(k); }}>
               <b>{t}</b><small>{d}</small>
             </button>
@@ -286,6 +295,7 @@ export function PatientProfile() {
   const q = useData(`/hospitals/patients/${id}`);
   const [modal, setModal] = useState(null);
   const [tab, setTab] = useState(params.get("tab") || "overview");
+  const { has: hasFeature } = useSetup();
   if (q.loading || q.error) return <><PageTitle title="Patient" /><Loading q={q} /></>;
   const d = q.data;
   const p = d.profile;
@@ -443,7 +453,7 @@ export function PatientProfile() {
       {tab === "scans" && (
         <div className="card section-gap-sm">
           <div className="card-head"><h3>Scans</h3>
-            {session?.role !== "receptionist" && <button className="btn sm" onClick={() => setModal("scan")}>Upload scan</button>}</div>
+            {session?.role !== "receptionist" && hasFeature("scans") && <button className="btn sm" onClick={() => setModal("scan")}>Upload scan</button>}</div>
           <ScanList rows={d.scans} empty="No scans yet. Upload X-ray, CT or MRI images from a CD or folder." />
         </div>
       )}

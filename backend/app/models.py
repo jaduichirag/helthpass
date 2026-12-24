@@ -192,6 +192,8 @@ class Hospital(Base):
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
     # SHA-256 of the secret in the waiting-room screen's link; empty when the screen is off.
     display_key_hash: Mapped[str | None] = mapped_column(String(64))
+    # Features on/off and what each staff role may do (JSON; see hospital_setup.py).
+    setup: Mapped[str | None] = mapped_column(Text)
 
 
 class HospitalDocument(Base):

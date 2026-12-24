@@ -23,13 +23,17 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from ..deps import (CurrentUser, action_time, get_current_citizen, get_current_hospital, require_active_staff,
                     require_roles, staff_member, write_audit)
+from ..hospital_setup import allowed, needs_feature
 from ..models import Appointment, Bill, BillItem, Citizen, Doctor, FeeItem, Hospital, Notification, Payment, User
 
-router = APIRouter(prefix="/api/v1/hospitals/billing", tags=["billing"], dependencies=[Depends(require_active_staff)])
+router = APIRouter(prefix="/api/v1/hospitals/billing", tags=["billing"],
+                   dependencies=[Depends(require_active_staff), Depends(needs_feature("billing"))])
 citizen_router = APIRouter(prefix="/api/v1/billing", tags=["billing"])
 
-Desk = require_roles("hospital_admin", "receptionist")
-Admin = require_roles("hospital_admin")
+# What each role may do is the hospital's choice (Hospital setup).
+Desk = allowed("billing.make")
+Refunder = allowed("billing.refund")
+PriceEditor = allowed("prices.edit")
 LOCAL_TZ = timezone(timedelta(hours=5, minutes=30))  # Indian time, as in the queue
 CATEGORIES = ("consultation", "lab", "scan", "procedure", "medicine", "room", "other")
 CATEGORY_LABEL = {"consultation": "Consultation", "lab": "Lab test", "scan": "Scan / X-ray", "procedure": "Procedure",
@@ -180,7 +184,7 @@ def list_fees(current: CurrentUser = Depends(require_roles("hospital_admin", "re
 
 
 @router.post("/fees", response_model=dict)
-def add_fee(body: FeeIn, request: Request, current: CurrentUser = Depends(Admin),
+def add_fee(body: FeeIn, request: Request, current: CurrentUser = Depends(PriceEditor),
             hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
     f = FeeItem(hospital_id=hospital.id, name=body.name.strip(), category=body.category, price_paise=_p(body.price),
                 doctor_id=body.doctor_id or None, active=body.active)
@@ -191,7 +195,7 @@ def add_fee(body: FeeIn, request: Request, current: CurrentUser = Depends(Admin)
 
 
 @router.post("/fees/starter", response_model=list[dict])
-def add_starter_fees(request: Request, current: CurrentUser = Depends(Admin),
+def add_starter_fees(request: Request, current: CurrentUser = Depends(PriceEditor),
                      hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
     """Add a typical starter price list (skips names already on the list)."""
     have = {f.name.lower() for f in db.query(FeeItem).filter(FeeItem.hospital_id == hospital.id)}
@@ -204,7 +208,7 @@ def add_starter_fees(request: Request, current: CurrentUser = Depends(Admin),
 
 
 @router.put("/fees/{fee_id}", response_model=dict)
-def edit_fee(fee_id: str, body: FeeIn, request: Request, current: CurrentUser = Depends(Admin),
+def edit_fee(fee_id: str, body: FeeIn, request: Request, current: CurrentUser = Depends(PriceEditor),
              hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
     f = db.get(FeeItem, fee_id)
     if not f or f.hospital_id != hospital.id:
@@ -399,9 +403,9 @@ class RefundIn(BaseModel):
 
 
 @router.post("/bills/{bill_id}/refund", response_model=dict)
-def refund(bill_id: str, body: RefundIn, request: Request, current: CurrentUser = Depends(Admin),
+def refund(bill_id: str, body: RefundIn, request: Request, current: CurrentUser = Depends(Refunder),
            hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
-    """Give money back. Only the hospital admin can, and a reason is required."""
+    """Give money back (the hospital admin, or a role the hospital allows). A reason is required."""
     b = _get_bill(db, hospital, bill_id)
     _recount(db, b)
     amt = _p(body.amount)
