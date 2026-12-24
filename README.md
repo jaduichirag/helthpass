@@ -2,7 +2,7 @@
 
 > *Every bit of your health, in one place.*
 
-A production‑structured, runnable implementation of the **HealthPass SRS** (the app's original name), built to
+A production‑structured, runnable implementation of the **CareMyBit** health record platform, built to
 the document's specified stack (**FastAPI + PostgreSQL + React**, JWT auth, RBAC,
 consent‑driven access, QR/certificate verification).
 
@@ -55,14 +55,14 @@ production**, where startup creates only your own admin account (§5.4).
 
 | Role | Login | Password / OTP |
 |------|-------|----------------|
-| Platform Admin | `admin@healthpass.in` | `Admin@12345` |
-| Government | `gov@healthpass.in` | `Gov@12345` |
-| Hospital Admin | `city.hospital@healthpass.in` | `Hospital@123` |
+| Platform Admin | `admin@caremybit.in` | `Admin@12345` |
+| Government | `gov@caremybit.in` | `Gov@12345` |
+| Hospital Admin | `city.hospital@caremybit.in` | `Hospital@123` |
 | Doctor | `dr.sharma@cityhospital.in` | `Doctor@123` (doctors added later get a random one-time password) |
 | Nurse (City General) | `nurse.asha@cityhospital.in` | `Doctor@123` |
 | Receptionist (City General) | `reception@cityhospital.in` | `Doctor@123` |
-| Verifier (Airport) | `airport@healthpass.in` | `Verify@123` |
-| Citizen — Ravi Patel | CareMyBit ID printed by seed, e.g. `HP-IND-GJ-2026-00000001` | OTP **`123456`** |
+| Verifier (Airport) | `airport@caremybit.in` | `Verify@123` |
+| Citizen — Ravi Patel | CareMyBit ID printed by seed, e.g. `CMB-IND-GJ-2026-00000001` | OTP **`123456`** |
 | Citizen — Meera Shah | second printed CareMyBit ID | OTP **`123456`** |
 
 > Citizens log in with **mobile number or CareMyBit ID + OTP**. In development the
@@ -416,7 +416,7 @@ when running more than one backend instance.
 `SEED_DEMO_DATA=true` and `DEMO_PASSWORD` (12+ characters) and deploy. Startup
 loads the same sample hospital, doctor, verifiers and citizens as in §2, but
 every staff account uses `DEMO_PASSWORD` (the §2 passwords are never used in
-production), and **no demo platform admin is created**: `gov@healthpass.in` is a
+production), and **no demo platform admin is created**: `gov@caremybit.in` is a
 read-only regulator that can view the admin pages but cannot approve, suspend or
 change settings. Citizens log in with the demo OTP. Your real admin from
 `ADMIN_EMAIL` is still created. Remove `SEED_DEMO_DATA` to stop it re-adding

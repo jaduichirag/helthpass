@@ -46,7 +46,7 @@ def _cleanup(ravi_id):
 
 def test_child_without_phone_gets_an_id_and_the_parent_opens_it(client, ravi, ravi_id):
     kid = _add(client, ravi, "Aarav", 8, share_history=True)
-    assert kid["stage"] == "looked_after" and kid["can_open"] and kid["healthpass_id"].startswith("HP-")
+    assert kid["stage"] == "looked_after" and kid["can_open"] and kid["healthpass_id"].startswith("CMB-")
     assert not kid["can_add_phone"], "under 14: no own login yet"
 
     # Nobody can log in to the child's account directly: it has no phone.

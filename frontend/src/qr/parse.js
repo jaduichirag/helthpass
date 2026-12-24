@@ -1,11 +1,13 @@
 // What a scanned or typed QR text means. CareMyBit health cards hold
-// "HEALTHPASS:<id>"; certificates hold a small JSON object or a verify link.
+// "CAREMYBIT:CMB-..." (cards printed before the rename: "HEALTHPASS:HP-...");
+// certificates hold a small JSON object or a verify link.
+const cmb = (id) => id.toUpperCase().replace(/^HP-/, "CMB-");
 export function parseScan(raw) {
   const text = String(raw || "").trim();
   if (!text) return { kind: "empty" };
-  const card = text.match(/^HEALTHPASS:\s*(HP-[A-Z0-9-]+)$/i);
-  if (card) return { kind: "patient", id: card[1].toUpperCase() };
-  if (/^HP-[A-Z]{3}-[A-Z0-9-]+$/i.test(text)) return { kind: "patient", id: text.toUpperCase() };
+  const card = text.match(/^(?:CAREMYBIT|HEALTHPASS):\s*((?:CMB|HP)-[A-Z0-9-]+)$/i);
+  if (card) return { kind: "patient", id: cmb(card[1]) };
+  if (/^(CMB|HP)-[A-Z]{3}-[A-Z0-9-]+$/i.test(text)) return { kind: "patient", id: cmb(text) };
   if (text.startsWith("{")) {
     try { const j = JSON.parse(text); if (j && j.cert) return { kind: "certificate", payload: text, number: String(j.cert) }; } catch { /* not JSON */ }
   }

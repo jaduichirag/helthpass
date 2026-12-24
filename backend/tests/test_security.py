@@ -96,7 +96,7 @@ def test_tampered_token_is_rejected(client):
 def test_suspension_ends_sessions(client):
     _make_staff_user("suspend.me@test.in", "Suspend-me-123")
     victim = _login(client, "suspend.me@test.in", "Suspend-me-123")
-    admin = _login(client, "admin@healthpass.in", "Admin@12345")
+    admin = _login(client, "admin@caremybit.in", "Admin@12345")
     uid = client.get("/api/v1/auth/me", headers=victim).json()["user_id"]
     assert client.post(f"/api/v1/admin/users/{uid}/suspend", headers=admin).status_code == 200
     assert client.get("/api/v1/auth/me", headers=victim).status_code in (401, 403)
@@ -226,7 +226,17 @@ def test_security_overview_lists_sign_ins(client):
 
 def test_patient_search_accepts_a_scanned_health_card(client, city):
     hp = client.get("/api/v1/hospitals/patients/search", params={"q": "9990000001"}, headers=city).json()[0]["healthpass_id"]
-    for q in (f"HEALTHPASS:{hp}", f"healthpass: {hp.lower()}"):
+    assert hp.startswith("CMB-")
+    old = "HP-" + hp[4:]   # cards printed before the rename
+    for q in (f"CAREMYBIT:{hp}", f"caremybit: {hp.lower()}", f"HEALTHPASS:{old}", old):
         hits = client.get("/api/v1/hospitals/patients/search", params={"q": q}, headers=city).json()
         assert [h["healthpass_id"] for h in hits] == [hp]
     assert client.get("/api/v1/hospitals/patients/search", params={"q": "HEALTHPASS:"}, headers=city).status_code == 400
+
+
+def test_new_cards_say_caremybit_and_old_ids_still_log_in(client, ravi):
+    qr = client.get("/api/v1/citizens/qr", headers=ravi).json()
+    assert qr["payload"].startswith("CAREMYBIT:CMB-")
+    hid = qr["payload"].split(":", 1)[1]
+    r = client.post("/api/v1/auth/login", json={"identifier": "HP-" + hid[4:], "otp": "123456"})
+    assert r.status_code == 200 and r.json()["healthpass_id"] == hid

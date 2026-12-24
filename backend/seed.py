@@ -149,7 +149,7 @@ def seed_demo_extras():
         return
     db = SessionLocal()
     try:
-        city = db.query(Hospital).filter(Hospital.email == "city.hospital@healthpass.in").first()
+        city = db.query(Hospital).filter(Hospital.email == "city.hospital@caremybit.in").first()
         if not city:
             return
         for role, email, first, last, dept, shift in (
@@ -172,7 +172,7 @@ def seed_demo_extras():
             for name, cat, price in STARTER_FEES:
                 db.add(FeeItem(hospital_id=city.id, name=name, category=cat, price_paise=price * 100))
         sharma = db.query(Doctor).filter(Doctor.email == "dr.sharma@cityhospital.in").first()
-        sunrise = db.query(Hospital).filter(Hospital.email == "sunrise.clinic@healthpass.in").first()
+        sunrise = db.query(Hospital).filter(Hospital.email == "sunrise.clinic@caremybit.in").first()
         if sharma and sunrise and not db.query(DoctorAffiliation).filter(
                 DoctorAffiliation.doctor_id == sharma.id, DoctorAffiliation.hospital_id == sunrise.id).first():
             db.add(DoctorAffiliation(doctor_id=sharma.id, hospital_id=sunrise.id, schedule="Saturdays, 10 am – 1 pm",
@@ -190,7 +190,7 @@ def seed_demo_scan():
     from app.models import ImagingInstance, ImagingStudy
     db = SessionLocal()
     try:
-        city = db.query(Hospital).filter(Hospital.email == "city.hospital@healthpass.in").first()
+        city = db.query(Hospital).filter(Hospital.email == "city.hospital@caremybit.in").first()
         ravi = (db.query(Citizen).join(User, User.id == Citizen.user_id)
                 .filter(User.mobile_number == "9990000001").first())
         if not city or not ravi or db.query(ImagingStudy).filter(ImagingStudy.citizen_id == ravi.id).first():
@@ -236,7 +236,7 @@ def seed_demo():
         return
     db = SessionLocal()
     try:
-        if db.query(User).filter(User.email == "city.hospital@healthpass.in").first():
+        if db.query(User).filter(User.email == "city.hospital@caremybit.in").first():
             print("Seed data already present. Skipping. (Use an empty database to reseed.)")
             return
 
@@ -245,13 +245,13 @@ def seed_demo():
                 db.add(Role(role_name=name))
 
         if pw["admin"]:  # development only: no shared platform admin in production
-            db.add(User(user_type="admin", email="admin@healthpass.in",
+            db.add(User(user_type="admin", email="admin@caremybit.in",
                         password_hash=hash_password(pw["admin"]), status="active"))
-        db.add(User(user_type="government", email="gov@healthpass.in",
+        db.add(User(user_type="government", email="gov@caremybit.in",
                     password_hash=hash_password(pw["gov"]), status="active"))
 
         # Approved hospital + admin
-        hosp_user = User(user_type="hospital_admin", email="city.hospital@healthpass.in",
+        hosp_user = User(user_type="hospital_admin", email="city.hospital@caremybit.in",
                          mobile_number="9876500001", password_hash=hash_password(pw["hospital"]),
                          status="active")
         db.add(hosp_user)
@@ -261,7 +261,7 @@ def seed_demo():
             registration_number="GJ-REG-1001", gst_number="24ABCDE1234F1Z5", pan_number="ABCDE1234F",
             nabh_number="NABH-2026-001", state="Gujarat", city="Ahmedabad",
             address="Civil Road, Ahmedabad", contact_number="9876500001",
-            email="city.hospital@healthpass.in", admin_user_id=hosp_user.id, status="approved",
+            email="city.hospital@caremybit.in", admin_user_id=hosp_user.id, status="approved",
         )
         db.add(hospital)
         db.flush()
@@ -274,13 +274,13 @@ def seed_demo():
                      department="Cardiology", mobile="9876500077", shift="Day", status="active"))
 
         # PENDING hospital
-        ph_user = User(user_type="hospital_admin", email="sunrise.clinic@healthpass.in",
+        ph_user = User(user_type="hospital_admin", email="sunrise.clinic@caremybit.in",
                        mobile_number="9876500002", password_hash=hash_password(pw["hospital"]),
                        status="active")
         db.add(ph_user)
         db.flush()
         db.add(Hospital(hospital_name="Sunrise Clinic", registration_number="GJ-REG-2002",
-                        state="Gujarat", city="Surat", email="sunrise.clinic@healthpass.in",
+                        state="Gujarat", city="Surat", email="sunrise.clinic@caremybit.in",
                         contact_number="9876500002", admin_user_id=ph_user.id, status="pending"))
 
         # Approved doctor
@@ -304,12 +304,12 @@ def seed_demo():
                       email="dr.verma@cityhospital.in", mobile="9876500011", status="pending"))
 
         # Approved verifier (airport)
-        ver_user = User(user_type="verifier", email="airport@healthpass.in",
+        ver_user = User(user_type="verifier", email="airport@caremybit.in",
                         password_hash=hash_password(pw["verifier"]), status="active")
         db.add(ver_user)
         db.flush()
         org = Organization(name="Ahmedabad International Airport", org_type="airport",
-                           registration_number="AAI-001", email="airport@healthpass.in",
+                           registration_number="AAI-001", email="airport@caremybit.in",
                            admin_user_id=ver_user.id, status="approved")
         db.add(org)
         db.flush()
@@ -484,24 +484,24 @@ def seed_demo():
         print("\n=== CareMyBit demo data seeded ===")
         if settings.is_production:
             print("Demo staff accounts use DEMO_PASSWORD (not printed). No demo platform admin.")
-            for line in ["Government (read-only): gov@healthpass.in",
-                         "Hospital Admin : city.hospital@healthpass.in  (approved)",
-                         "Hospital (2)   : sunrise.clinic@healthpass.in (PENDING approval)",
+            for line in ["Government (read-only): gov@caremybit.in",
+                         "Hospital Admin : city.hospital@caremybit.in  (approved)",
+                         "Hospital (2)   : sunrise.clinic@caremybit.in (PENDING approval)",
                          "Doctor         : dr.sharma@cityhospital.in    (approved)",
                          "Nurse          : nurse.asha@cityhospital.in",
                          "Reception      : reception@cityhospital.in",
-                         "Verifier       : airport@healthpass.in        (approved)",
+                         "Verifier       : airport@caremybit.in        (approved)",
                          "Verifier (2)   : claims@acmeinsure.in         (PENDING approval)"]:
                 print(line)
         else:
-            print("Platform Admin : admin@healthpass.in / Admin@12345")
-            print("Government     : gov@healthpass.in / Gov@12345")
-            print("Hospital Admin : city.hospital@healthpass.in / Hospital@123   (approved)")
-            print("Hospital (2)   : sunrise.clinic@healthpass.in / Hospital@123  (PENDING approval)")
+            print("Platform Admin : admin@caremybit.in / Admin@12345")
+            print("Government     : gov@caremybit.in / Gov@12345")
+            print("Hospital Admin : city.hospital@caremybit.in / Hospital@123   (approved)")
+            print("Hospital (2)   : sunrise.clinic@caremybit.in / Hospital@123  (PENDING approval)")
             print("Doctor         : dr.sharma@cityhospital.in / Doctor@123       (approved; also visits Sunrise Clinic)")
             print("Nurse          : nurse.asha@cityhospital.in / Doctor@123")
             print("Reception      : reception@cityhospital.in / Doctor@123")
-            print("Verifier       : airport@healthpass.in / Verify@123           (approved)")
+            print("Verifier       : airport@caremybit.in / Verify@123           (approved)")
             print("Verifier (2)   : claims@acmeinsure.in / Verify@123            (PENDING approval)")
         print("Citizen login (OTP = 123456):")
         for c in created:

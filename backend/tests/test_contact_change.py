@@ -101,7 +101,7 @@ def test_stale_account_with_right_dob_logs_in(client):
 def test_email_change_and_email_code_login_when_phone_is_lost(client):
     me, uid = _register(client, "9811100008", "911100000008", "Farhan")
     assert client.post(f"{A}/email", headers=me, json={"email": "not-an-email"}).status_code == 400
-    assert client.post(f"{A}/email", headers=me, json={"email": "airport@healthpass.in"}).status_code == 409
+    assert client.post(f"{A}/email", headers=me, json={"email": "airport@caremybit.in"}).status_code == 409
     assert client.post(f"{A}/email", headers=me, json={"email": "Farhan@Example.in"}).json()["code_sent"]
     assert client.post(f"{A}/email", headers=me, json={"email": "farhan@example.in", "otp": "123456"}).json()["saved"]
     assert client.get(f"{A}/contact", headers=me).json()["email_login"] is True
@@ -126,7 +126,7 @@ def test_staff_need_their_password_to_change_login_email(client):
 
 def test_support_can_move_a_number_with_the_card(client):
     _, uid = _register(client, "9811100009", "911100000009", "Gita")
-    admin = _login(client, "admin@healthpass.in", "Admin@12345")
+    admin = _login(client, "admin@caremybit.in", "Admin@12345")
     db = SessionLocal()
     hid = db.query(Citizen).filter(Citizen.user_id == uid).first().healthpass_id
     db.close()

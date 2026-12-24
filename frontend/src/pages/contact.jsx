@@ -170,7 +170,7 @@ export function SupportPage() {
       <p className="muted" style={{ marginTop: -6 }}>{t("Help a patient who lost their phone or got a new number. Ask for their CareMyBit ID (on their card) and check their identity before changing anything.")}</p>
       <div className="card">
         <form className="find-row" onSubmit={(e) => { e.preventDefault(); find(); }}>
-          <input id="sp-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="HP-IND-GJ-2026-00000001" required />
+          <input id="sp-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="CMB-IND-GJ-2026-00000001" required />
           <button className="btn">{t("Find")}</button>
           <ScanButton onClick={() => setScan(true)} label={t("Scan card")} />
         </form>

@@ -7,7 +7,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     # Database
-    DATABASE_URL: str = "sqlite:///./healthpass.db"
+    DATABASE_URL: str = "sqlite:///./caremybit.db"
 
     # Security
     JWT_SECRET: str = "dev-insecure-change-me-please-0123456789abcdef"

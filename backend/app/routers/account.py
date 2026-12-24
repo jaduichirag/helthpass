@@ -146,7 +146,7 @@ def desk_change(db: Session, citizen: Citizen, body: DeskMobileChange, request: 
 def support_find(q: str, current: CurrentUser = Depends(require_roles("admin")), db: Session = Depends(get_db),
                  request: Request = None):
     """Support looks up a patient by the CareMyBit ID on their card."""
-    hid = q.strip().upper().removeprefix("HEALTHPASS:")
+    hid = services.card_id(q)
     c = db.query(Citizen).filter(Citizen.healthpass_id == hid).first()
     if not c:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No CareMyBit ID like that.")

@@ -17,7 +17,7 @@ def _new_doctor(client, admin_hdr, email, reg):
                                                               "email": email, "registration_number": reg})
     assert r.status_code == 200, r.text
     d = r.json()
-    admin = _login(client, "admin@healthpass.in", "Admin@12345")
+    admin = _login(client, "admin@caremybit.in", "Admin@12345")
     assert client.post(f"/api/v1/admin/doctors/{d['id']}/action", headers=admin,
                        json={"action": "approve"}).status_code == 200
     return d, _login(client, email, d["temporary_password"])
@@ -211,7 +211,7 @@ def test_waiting_room_screen_shows_tokens_not_names(client, city, ravi_id):
     r = client.get(f"/api/v1/display/{link['key']}")
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     body = r.text
-    assert "Ravi" not in body and "Patel" not in body and "Chest pain" not in body and "HP-IND" not in body
+    assert "Ravi" not in body and "Patel" not in body and "Chest pain" not in body and "CMB-IND" not in body
     g = next(x for x in r.json()["doctors"] if x["doctor_id"] == sharma["id"])
     assert {a["token_number"], b["token_number"]} <= set(g["waiting"]) and g["now_serving"] is None
     # the doctor starts: the token is called on screen

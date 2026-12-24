@@ -1,4 +1,4 @@
-# HealthPass backend launcher (Windows PowerShell)
+# CareMyBit backend launcher (Windows PowerShell)
 # Right-click > Run with PowerShell, or:  powershell -ExecutionPolicy Bypass -File start-backend.ps1
 $ErrorActionPreference = "Stop"
 Set-Location -Path (Join-Path $PSScriptRoot "backend")

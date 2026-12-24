@@ -239,7 +239,7 @@ def test_new_patient_via_fhir_and_read_only_key(client, metro):
     rw = {"Authorization": f"Bearer {_new_key(client, metro)['key']}"}
     r = client.post(f"{FHIR}/Patient", json=patient, headers=rw)
     assert r.status_code == 201
-    assert r.json()["identifier"][0]["value"].startswith("HP-")
+    assert r.json()["identifier"][0]["value"].startswith("CMB-")
     again = client.post(f"{FHIR}/Patient", json=patient, headers=rw)
     assert again.status_code == 200 and again.json()["id"] == r.json()["id"]
     found = client.get(f"{FHIR}/Patient", params={"phone": "9820012345"}, headers=ro).json()

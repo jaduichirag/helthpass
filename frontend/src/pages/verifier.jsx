@@ -68,7 +68,7 @@ export function VerifierVerify() {
           <p className="muted" style={{ fontSize: 13 }}>Returns only name, age, gender & status — no medical data.</p>
           <form onSubmit={verifyPatient}>
             <label>CareMyBit ID</label>
-            <input value={hp} onChange={(e) => setHp(e.target.value)} placeholder="HP-IND-GJ-2026-00000001" />
+            <input value={hp} onChange={(e) => setHp(e.target.value)} placeholder="CMB-IND-GJ-2026-00000001" />
             <button className="btn section-gap">Verify identity</button>
           </form>
           {patient && (
@@ -157,7 +157,7 @@ export function VerifierRequests() {
       <div className="card" style={{ maxWidth: 560 }}>
         <form onSubmit={submit}>
           <label>Citizen CareMyBit ID</label>
-          <input value={form.healthpass_id} onChange={(e) => setForm({ ...form, healthpass_id: e.target.value })} placeholder="HP-IND-GJ-..." required />
+          <input value={form.healthpass_id} onChange={(e) => setForm({ ...form, healthpass_id: e.target.value })} placeholder="CMB-IND-GJ-..." required />
           <label>Verification type</label>
           <select value={form.request_type} onChange={(e) => setForm({ ...form, request_type: e.target.value })}>
             {["Implant Certificate","Medical Fitness","Disability","Surgery Certificate","Vaccination Record"].map(t => <option key={t}>{t}</option>)}

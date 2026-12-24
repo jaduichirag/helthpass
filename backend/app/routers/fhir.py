@@ -280,7 +280,7 @@ def search_patient(identifier: str | None = None, phone: str | None = None, c: C
         system = identifier.split("|", 1)[0] if "|" in identifier else None
         if system and system not in (fhir.SID_HEALTHPASS, fhir.OLD_SID_HEALTHPASS):
             raise FhirError(400, f"Only identifier system {fhir.SID_HEALTHPASS} can be searched")
-        q = q.filter(Citizen.healthpass_id == value.strip())
+        q = q.filter(Citizen.healthpass_id == services.card_id(value))
     if phone:
         digits = "".join(ch for ch in phone if ch.isdigit())[-10:]
         if len(digits) < 10:

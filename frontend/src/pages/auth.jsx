@@ -66,7 +66,7 @@ function PatientLogin({ onDone, setNote }) {
       <form onSubmit={submit}>
         <label htmlFor="pl-id">{byEmail ? t("CareMyBit ID or email") : t("Mobile number or CareMyBit ID")}</label>
         <input id="pl-id" value={identifier} onChange={(e) => { setId(e.target.value); setOtpSent(false); setAskDob(false); }}
-          placeholder={byEmail ? "HP-IND-GJ-2026-00000001" : "99900 00001"} inputMode="text" autoComplete="username" required />
+          placeholder={byEmail ? "CMB-IND-GJ-2026-00000001" : "99900 00001"} inputMode="text" autoComplete="username" required />
         {otpSent && (<>
           <label htmlFor="pl-otp">{byEmail ? t("Code from your email") : t("OTP")}</label>
           <input id="pl-otp" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={t("6-digit code")}

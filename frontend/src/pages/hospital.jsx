@@ -160,7 +160,7 @@ export function PatientSearch() {
       <div className="card">
         <form onSubmit={search} className="find-row">
           <div><label htmlFor="ps-q">{t("CareMyBit ID, mobile number, full Aadhaar, or name (3+ letters)")}</label>
-            <input id="ps-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="HP-IND-GJ-…, 98765 43210 or Ravi" minLength={3} autoFocus /></div>
+            <input id="ps-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="CMB-IND-GJ-…, 98765 43210 or Ravi" minLength={3} autoFocus /></div>
           <button className="btn">{t("Search")}</button>
           <ScanButton onClick={() => setScan(true)} label={t("Scan health card")} />
         </form>

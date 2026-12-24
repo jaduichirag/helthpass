@@ -179,7 +179,7 @@ def request_login_otp(body: schemas.RequestOTPRequest, db: Session = Depends(get
 
 def _find_user_by_identifier(db: Session, identifier: str) -> User | None:
     # CareMyBit ID -> citizen
-    citizen = db.query(Citizen).filter(Citizen.healthpass_id == identifier).first()
+    citizen = db.query(Citizen).filter(Citizen.healthpass_id == services.card_id(identifier)).first()
     if citizen:
         return db.get(User, citizen.user_id)
     return (

@@ -18,7 +18,7 @@ def test_hospital_activity_is_work_not_sign_ins(client, city, ravi_id):
 
 def test_admin_audit_has_actor_and_patient_names(client, city, ravi_id):
     client.get(f"/api/v1/hospitals/patients/{ravi_id}", headers=city)
-    admin = _login(client, "admin@healthpass.in", "Admin@12345")
+    admin = _login(client, "admin@caremybit.in", "Admin@12345")
     rows = client.get("/api/v1/admin/audit", headers=admin).json()
     assert any(r["actor_name"] == "City General Hospital" and r["target_name"] == "Ravi Patel" for r in rows)
 
@@ -35,7 +35,7 @@ def test_dashboard_for_admin_and_doctor(client, city, ravi_id):
 
 
 def test_pending_hospital_can_set_up_but_not_see_patients(client, ravi_id):
-    sun = _login(client, "sunrise.clinic@healthpass.in", "Hospital@123")
+    sun = _login(client, "sunrise.clinic@caremybit.in", "Hospital@123")
     assert client.get("/api/v1/hospitals/departments", headers=sun).status_code == 200
     assert client.post("/api/v1/hospitals/departments", headers=sun, json={"department_name": "OPD"}).status_code == 200
     assert client.get("/api/v1/hospitals/doctors", headers=sun).status_code == 200
@@ -54,5 +54,5 @@ def test_hospital_admin_can_reset_doctor_password(client, city):
     assert client.get("/api/v1/hospitals/dashboard", headers=old).status_code == 401
     assert _login(client, "dr.sharma@cityhospital.in", temp)
     # another hospital cannot reset it
-    sun = _login(client, "sunrise.clinic@healthpass.in", "Hospital@123")
+    sun = _login(client, "sunrise.clinic@caremybit.in", "Hospital@123")
     assert client.post(f"/api/v1/hospitals/doctors/{sharma['id']}/reset-password", headers=sun).status_code in (403, 404)

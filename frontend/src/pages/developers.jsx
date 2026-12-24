@@ -194,7 +194,7 @@ curl $HP/metadata        # capability statement, no key needed`}</Code>
             <section id="patient">
               <h2>2. Find or register the patient</h2>
               <p>Search by CareMyBit ID or mobile number. Registering an Aadhaar that already exists returns the existing patient.</p>
-              <Code>{`curl ${H} "$HP/Patient?identifier=HP-IND-GJ-2026-00000001"
+              <Code>{`curl ${H} "$HP/Patient?identifier=CMB-IND-GJ-2026-00000001"
 curl ${H} "$HP/Patient?phone=9990000001"`}</Code>
               <Code label="new patient">{`curl -X POST $HP/Patient ${HJ} \\
   -d '{

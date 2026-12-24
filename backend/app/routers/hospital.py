@@ -168,7 +168,7 @@ def search_patients(
     # registry: exact CareMyBit ID, mobile or Aadhaar, or a name of 3+ letters.
     q = (q or "").strip()
     # A scanned health card (or a handheld scanner typing into the box) gives "HEALTHPASS:<id>".
-    if q.upper().startswith("HEALTHPASS:"):
+    if q.upper().startswith(("CAREMYBIT:", "HEALTHPASS:")):
         q = q.split(":", 1)[1].strip()
     if len(q) < 3:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Type at least 3 characters")
@@ -191,8 +191,8 @@ def search_patients(
                 w = db.get(Citizen, g.ward_citizen_id)
                 if w and w not in matches and not db.get(User, w.user_id).deletion_requested_at:
                     matches.append(w)
-    elif q.upper().startswith("HP-"):
-        matches = query.filter(func.upper(Citizen.healthpass_id) == q.upper()).limit(1).all()
+    elif q.upper().startswith(("CMB-", "HP-")):
+        matches = query.filter(func.upper(Citizen.healthpass_id) == services.card_id(q)).limit(1).all()
     else:
         like = q.replace("%", "").replace("_", "")
         matches = (

@@ -330,12 +330,27 @@ def _seq(db: Session, model, column) -> int:
     return (db.query(func.count(column)).scalar() or 0) + 1
 
 
+ID_PREFIX = "CMB"           # CareMyBit IDs: CMB-IND-GJ-2026-00000001
+CARD_QR_PREFIX = "CAREMYBIT:"
+
+
+def card_id(text: str | None) -> str:
+    """A CareMyBit ID as typed or scanned. Old cards (HEALTHPASS:HP-...) still work."""
+    t = (text or "").strip().upper()
+    for p in (CARD_QR_PREFIX, "HEALTHPASS:"):
+        if t.startswith(p):
+            t = t[len(p):].strip()
+    if t.startswith("HP-"):
+        t = ID_PREFIX + t[2:]
+    return t
+
+
 def gen_healthpass_id(db: Session, state_code: str = "GJ") -> str:
     from .models import Citizen
 
     n = _seq(db, Citizen, Citizen.id)
     year = datetime.now().year
-    return f"HP-{settings.COUNTRY_CODE}-{state_code}-{year}-{n:08d}"
+    return f"{ID_PREFIX}-{settings.COUNTRY_CODE}-{state_code}-{year}-{n:08d}"
 
 
 def gen_hospital_code(db: Session, state_code: str = "GUJ") -> str:
@@ -467,7 +482,7 @@ def health_card_pdf(citizen, address=None, emergency=None) -> bytes:
         c.drawString(x + 22, ty - 14, str(val)[:48])
         ty -= 30
 
-    c.drawImage(_qr_reader(f"HEALTHPASS:{citizen.healthpass_id}"),
+    c.drawImage(_qr_reader(f"{CARD_QR_PREFIX}{citizen.healthpass_id}"),
                 x + cw - 150, y + 30, width=120, height=120)
     c.setFillColorRGB(1, 1, 1)
     c.setFont("Helvetica", 7)
@@ -510,7 +525,7 @@ def doctor_card_pdf(doctor, hospital=None) -> bytes:
         c.setFont("Helvetica-Bold", 12)
         c.drawString(x + 22, ty - 14, str(val)[:46])
         ty -= 26
-    c.drawImage(_qr_reader(f"HP-DOCTOR:{doctor.doctor_code}"),
+    c.drawImage(_qr_reader(f"CMB-DOCTOR:{doctor.doctor_code}"),
                 x + cw - 140, y + 30, width=110, height=110)
     c.showPage()
     c.save()

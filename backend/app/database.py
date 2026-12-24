@@ -41,6 +41,24 @@ def init_db() -> None:
 
     Base.metadata.create_all(bind=engine)
     _add_missing_columns()
+    _rename_to_caremybit()
+
+
+def _rename_to_caremybit() -> None:
+    """HealthPass is now CareMyBit: IDs HP-... become CMB-..., and the demo accounts'
+    @healthpass.in emails become @caremybit.in. Runs at every start; does nothing once done.
+    Old cards and typed HP- IDs still work (services.card_id)."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table, col in (("citizens", "healthpass_id"), ("family_members", "member_healthpass_id")):
+            if insp.has_table(table):
+                conn.execute(text(f"UPDATE {table} SET {col} = 'CMB' || substr({col}, 3) WHERE {col} LIKE 'HP-%'"))
+        for table in insp.get_table_names():
+            if "email" in {c["name"] for c in insp.get_columns(table)}:
+                conn.execute(text(f"UPDATE \"{table}\" SET email = replace(email, '@healthpass.in', '@caremybit.in') "
+                                  "WHERE email LIKE '%@healthpass.in'"))
 
 
 def _add_missing_columns() -> None:

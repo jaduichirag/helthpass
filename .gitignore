@@ -5,6 +5,7 @@ __pycache__/
 venv/
 backend/.env
 backend/healthpass.db
+backend/caremybit.db
 backend/storage/
 
 # Node

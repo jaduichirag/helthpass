@@ -126,7 +126,7 @@ def verify_patient(
     db: Session = Depends(get_db),
     request: Request = None,
 ):
-    citizen = db.query(Citizen).filter(Citizen.healthpass_id == healthpass_id).first()
+    citizen = db.query(Citizen).filter(Citizen.healthpass_id == services.card_id(healthpass_id)).first()
     if not citizen:
         return schemas.PatientVerifyResult(result="invalid")
     write_audit(db, user_id=current.id, role=current.role, action="verify.patient",
@@ -165,7 +165,7 @@ def verify_patient_full(
     """Full citizen record for a verifier — ONLY when the citizen has granted
     active consent to this verifier's organization (SRS consent principle).
     Admins may always view."""
-    citizen = db.query(Citizen).filter(Citizen.healthpass_id == healthpass_id).first()
+    citizen = db.query(Citizen).filter(Citizen.healthpass_id == services.card_id(healthpass_id)).first()
     if not citizen:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Citizen not found")
 
@@ -252,7 +252,7 @@ def create_verification_request(
     if body.citizen_id:
         citizen = db.get(Citizen, body.citizen_id)
     elif body.healthpass_id:
-        citizen = db.query(Citizen).filter(Citizen.healthpass_id == body.healthpass_id).first()
+        citizen = db.query(Citizen).filter(Citizen.healthpass_id == services.card_id(body.healthpass_id)).first()
     if not citizen:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Citizen not found")
     org = db.query(Organization).filter(Organization.admin_user_id == current.id).first()

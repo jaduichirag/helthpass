@@ -1,4 +1,4 @@
-# HealthPass frontend launcher (Windows PowerShell)
+# CareMyBit frontend launcher (Windows PowerShell)
 # Right-click > Run with PowerShell, or:  powershell -ExecutionPolicy Bypass -File start-frontend.ps1
 $ErrorActionPreference = "Stop"
 Set-Location -Path (Join-Path $PSScriptRoot "frontend")

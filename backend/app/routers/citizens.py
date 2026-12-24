@@ -80,8 +80,8 @@ def get_healthpass_id(citizen: Citizen = Depends(get_current_citizen)):
 
 @router.get("/qr", response_model=dict)
 def get_citizen_qr(citizen: Citizen = Depends(get_current_citizen)):
-    payload = f"HEALTHPASS:{citizen.healthpass_id}"
-    return {"healthpass_id": citizen.healthpass_id, "qr_image": services.qr_png_base64(payload)}
+    payload = f"{services.CARD_QR_PREFIX}{citizen.healthpass_id}"
+    return {"healthpass_id": citizen.healthpass_id, "payload": payload, "qr_image": services.qr_png_base64(payload)}
 
 
 @router.get("/dashboard", response_model=dict)

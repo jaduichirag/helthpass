@@ -61,7 +61,7 @@ def _login(client, identifier, password=None, otp=None):
 
 @pytest.fixture
 def city(client):
-    return _login(client, "city.hospital@healthpass.in", "Hospital@123")
+    return _login(client, "city.hospital@caremybit.in", "Hospital@123")
 
 
 @pytest.fixture
@@ -76,7 +76,7 @@ def ravi(client):
 
 @pytest.fixture
 def ravi_id(client, city):
-    r = client.get("/api/v1/hospitals/patients/search", params={"q": "HP-IND-GJ-2026-00000001"}, headers=city)
+    r = client.get("/api/v1/hospitals/patients/search", params={"q": "CMB-IND-GJ-2026-00000001"}, headers=city)
     hits = r.json()
     if not hits:  # healthpass ids include the current year
         hits = client.get("/api/v1/hospitals/patients/search", params={"q": "9990000001"}, headers=city).json()

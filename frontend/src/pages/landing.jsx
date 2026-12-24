@@ -155,7 +155,7 @@ function HeroCard() {
           <div className="lp-hcard-body">
             <div>
               <div className="lp-hcard-name">Ananya Verma</div>
-              <div className="lp-hcard-id">HP-IND-GJ-2026-00004821</div>
+              <div className="lp-hcard-id">CMB-IND-GJ-2026-00004821</div>
               <div className="lp-hcard-meta">
                 <div><small>Blood group</small><b>B+</b></div>
                 <div><small>Age</small><b>34</b></div>
