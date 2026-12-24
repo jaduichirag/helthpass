@@ -7,6 +7,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal, PageLoader } from "../components";
+import { NewBillModal, BillModal, inr } from "./billing";
 
 export const CLINICAL = ["hospital_admin", "doctor", "nurse"];
 const utc = (v) => (v ? new Date(String(v).match(/Z|[+-]\d\d:\d\d$/) ? v : `${v}Z`) : null);
@@ -183,6 +184,8 @@ export function Queue() {
     } catch (x) { setErr(x.message); }
   };
   const clinical = CLINICAL.includes(role);
+  const desk = ["hospital_admin", "receptionist"].includes(role);
+  useData(desk ? "/hospitals/billing/fees" : null); // kept on this device, so bills can be made offline
   const today = day === localDay();
   return (
     <>
@@ -237,6 +240,9 @@ export function Queue() {
                     {a.status === "in_consultation" && clinical && <>
                       <Link className="btn sm" to={`/h/patients/${a.patient?.citizen_id}?appt=${a.id}`}>Open</Link>
                       <button className="btn sm ghost" onClick={() => act(a, "complete")}>Done</button></>}
+                    {desk && (a.bill
+                      ? <button className={`btn sm ${a.bill.balance > 0 ? "warn" : "ghost"}`} onClick={() => setModal({ kind: "bill", id: a.bill.id })}>{a.bill.balance > 0 ? `${inr(a.bill.balance)} due` : "Paid ✓"}</button>
+                      : !["cancelled", "no_show"].includes(a.status) && <button className="btn sm ghost" onClick={() => setModal({ kind: "newbill", appt: a })}>Bill</button>)}
                     {!closed && <button className="btn sm ghost" onClick={() => setModal({ kind: "change", appt: a })}>Change</button>}
                     {["scheduled", "waiting"].includes(a.status) && <button className="btn sm ghost" onClick={() => act(a, "no_show")} title="Patient didn't come">No-show</button>}
                     {!closed && <button className="btn sm ghost danger-text" onClick={() => act(a, "cancel")}>Cancel</button>}
@@ -250,6 +256,8 @@ export function Queue() {
       ))}
       {modal?.kind === "book" && <BookModal onClose={(r) => { setModal(null); if (r) q.reload(); }} />}
       {modal?.kind === "walkin" && <BookModal walkIn onClose={(r) => { setModal(null); if (r) q.reload(); }} />}
+      {modal?.kind === "newbill" && <NewBillModal patient={modal.appt.patient} appointment={modal.appt} onClose={(r) => { setModal(r ? { kind: "bill", id: r.id } : null); q.reload(); }} />}
+      {modal?.kind === "bill" && <BillModal id={modal.id} onClose={(changed) => { setModal(null); if (changed) q.reload(); }} />}
       {modal?.kind === "change" && <ChangeModal appt={modal.appt} onClose={(ok) => { setModal(null); if (ok) q.reload(); }} />}
     </>
   );

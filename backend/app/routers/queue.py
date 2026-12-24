@@ -134,6 +134,11 @@ def list_appointments(
         q = q.filter(Appointment.doctor_id == doctor_id)
     cache: dict = {}
     rows = [_row(db, a, cache) for a in q.all()]
+    if current.role in ("hospital_admin", "receptionist"):
+        from .billing import bills_for_appointments
+        bills = bills_for_appointments(db, [r["id"] for r in rows])
+        for r in rows:
+            r["bill"] = bills.get(r["id"])
     rows.sort(key=lambda r: (r["token_number"] is None, r["token_number"] or 0, r["scheduled_at"] or datetime.min))
     return rows
 

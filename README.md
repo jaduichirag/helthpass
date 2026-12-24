@@ -156,6 +156,20 @@ signing + signature verification, QR generation, Aadhaar field encryption + mask
 - Browsers can't search the local network for TVs, so pairing by code is how TVs are added.
   The older single secret link still works (*TV screens → Use a single link instead*).
 
+**Billing at reception:**
+
+- Price list per hospital (consultations, tests, scans, procedures, medicines, beds) with a one-click starter list;
+  a doctor can have their own consultation fee. Only the hospital admin changes prices.
+- Bills from the queue (*Bill* next to the patient, consultation fee pre-filled) or the billing desk, also for
+  people without a CareMyBit account. Discounts need a reason. Bill numbers per hospital and financial year
+  (`BILL-2627-000001`).
+- Payments by cash, UPI, card or other, part payments, refunds (admin only, with a reason) and cancelling
+  (before any money is taken). Printable receipt on the hospital's letterhead with its GSTIN.
+- Day totals by payment method, staff member (cash to hand over) and type; printable. Works offline: bills and
+  payments are queued and numbered when the internet is back.
+- Patients see their bills and receipts under *Bills*. Bills are kept when a patient deletes their account (tax
+  records), without the link to the account. Amounts are stored in paise.
+
 **Install as an app (PWA):**
 
 - `manifest.json`, app icons (normal, maskable, Apple) and home-screen shortcuts (health card, history, queue).

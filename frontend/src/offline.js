@@ -30,6 +30,8 @@ const OFFLINE_WRITES = [
   ["POST", /^\/hospitals\/admissions$/, "Admission"],
   ["PUT", /^\/hospitals\/admissions\/[\w-]+\/discharge$/, "Discharge"],
   ["POST", /^\/hospitals\/referrals$/, "Referral"],
+  ["POST", /^\/hospitals\/billing\/bills$/, "Bill"],
+  ["POST", /^\/hospitals\/billing\/bills\/[\w-]+\/payments$/, "Payment"],
 ];
 // Pages never kept on the device.
 const NO_CACHE = [/^\/auth\//, /^\/admin/, /^\/config/, /api-keys/, /\/download/, /display-link/];
@@ -299,7 +301,7 @@ const PATIENT_PAGES = [
   "/diseases", "/reports", "/certificates", "/vaccinations", "/documents", "/surgeries", "/citizens/profile",
   "/appointments/mine", "/care-access/mine", "/citizens/notifications", "/family", "/family/history",
   "/family/shared-with-me", "/consents", "/consents/verification-requests", "/citizens/access-logs",
-  "/citizens/me/deletion",
+  "/citizens/me/deletion", "/billing/mine",
 ];
 const READY_EVERY = 20 * 60 * 1000;
 

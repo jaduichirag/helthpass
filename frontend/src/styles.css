@@ -768,3 +768,82 @@ td.row > * { flex: 0 0 auto; min-width: 0; }
   display: flex; gap: 10px; align-items: center; background: #13324f; color: #fff; padding: 10px 12px 10px 16px; border-radius: 12px;
   font-size: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.22); max-width: 94vw; }
 .update-toast .btn.ghost { color: #cfe0ef; border-color: rgba(255,255,255,.3); background: transparent; }
+
+/* ---------------------------------------------------------------- billing */
+.bill-tiles { margin: 14px 0 4px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.bill-tiles .card { padding: 16px 18px; }
+.bill-tiles .stat { font-size: 24px; }
+.stat.due, .due { color: #c0392b; }
+.bill-search { flex: 1; flex-wrap: nowrap; min-width: 240px; }
+.bill-search input { flex: 1; }
+.table-card { padding: 6px 0; overflow-x: auto; }
+.table-card h3 { padding: 10px 18px 0; }
+.bill-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bill-table th { text-align: left; font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 10px 18px; border-bottom: 1px solid var(--line, #e6ebf2); }
+.bill-table td { padding: 11px 18px; border-bottom: 1px solid var(--line, #eef1f6); vertical-align: top; }
+.bill-table tbody tr:last-child td { border-bottom: 0; }
+.bill-table td small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+.bill-table tbody tr[tabindex], .bill-table tbody tr[class=""] { cursor: pointer; }
+.bill-table tbody tr[tabindex]:hover, .bill-table tbody tr[tabindex]:focus { background: #f5f8fc; outline: none; }
+.bill-table.plain td, .bill-table.plain th { padding: 8px 18px; }
+.bill-table tr.sum td { border-top: 2px solid #dfe5ee; font-weight: 600; }
+.bill-table tr.off td { color: var(--muted); }
+.num { text-align: right !important; white-space: nowrap; }
+.bill-lines { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 4px 0 8px; }
+.bill-lines th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); text-align: left; padding: 4px 4px; }
+.bill-lines td { padding: 4px; border-top: 1px solid #eef1f6; }
+.bill-lines td input { margin: 0; padding: 6px 8px; }
+.bill-lines td.num input { width: 84px; text-align: right; }
+.bill-lines.read td { padding: 7px 4px; }
+.bill-total { display: flex; justify-content: space-between; align-items: baseline; margin: 14px 0 8px; padding: 12px 14px; background: #f1f6fb; border-radius: 10px; }
+.bill-total b { font-size: 24px; color: var(--blue-dark); }
+.pay-box { border: 1px solid #e3e9f1; border-radius: 10px; padding: 12px 14px; margin: 10px 0; }
+.pay-methods { display: flex; gap: 6px; margin: 8px 0 4px; }
+.pay-method { flex: 1; padding: 9px 6px; border: 1px solid #d5dde8; border-radius: 8px; background: #fff; font-weight: 600; font-size: 14px; cursor: pointer; color: #34465c; }
+.pay-method.on { border-color: var(--blue, #1f6fd1); background: #eaf2fd; color: var(--blue-dark); box-shadow: inset 0 0 0 1px var(--blue, #1f6fd1); }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 0; }
+label.check input { width: auto; margin: 0; }
+.bill-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.bill-head small { display: block; color: var(--muted); font-size: 12.5px; }
+.bill-sums { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 8px 0; font-size: 14px; }
+.bill-sums dt, .bill-sums dd { margin: 0; }
+.bill-sums dd { text-align: right; }
+.pay-list { list-style: none; padding: 0; margin: 8px 0; font-size: 13.5px; }
+.pay-list li { display: grid; grid-template-columns: 1fr auto; padding: 7px 0; border-top: 1px solid #eef1f6; }
+.pay-list li small { grid-column: 1 / -1; color: var(--muted); font-size: 12px; }
+.pay-list li.refund span:last-of-type { color: #c0392b; }
+.bill-actions { flex-wrap: wrap; }
+.btn.warn { background: #fff4e0; color: #8a5300; border: 1px solid #f0c77a; }
+.btn.danger { background: #c0392b; border-color: #c0392b; color: #fff; }
+.empty-start { text-align: center; padding: 28px; }
+.due-strip { background: #fff4e0; border-color: #f0c77a; margin-bottom: 12px; }
+.my-bill p { margin: 4px 0 10px; }
+.receipt { position: relative; }
+.receipt-items { width: 100%; border-collapse: collapse; margin: 14px 0 6px; font-size: 13.5px; }
+.receipt-items th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: #666; border-bottom: 1px solid #333; padding: 6px 4px; }
+.receipt-items td { padding: 7px 4px; border-bottom: 1px solid #e3e3e3; }
+.receipt-sums { display: grid; grid-template-columns: 1fr 140px; gap: 4px 12px; margin: 10px 0 0 auto; max-width: 360px; font-size: 14px; }
+.receipt-sums dt, .receipt-sums dd { margin: 0; }
+.receipt-sums dd { text-align: right; }
+.receipt-sums .grand { font-size: 17px; font-weight: 800; border-top: 1px solid #333; padding-top: 6px; }
+.receipt-pays { margin-top: 16px; font-size: 12.5px; color: #333; }
+.receipt-pays h4 { margin: 0 0 4px; font-size: 12.5px; color: #0f2a4a; }
+.receipt-pays p { margin: 2px 0; }
+.receipt-bottom { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+.receipt-bottom .receipt-sums { flex: 1; }
+.stamp { transform: rotate(-12deg); margin-left: 24px; border: 3px solid currentColor; border-radius: 8px; padding: 4px 14px;
+  font-weight: 800; font-size: 22px; letter-spacing: .08em; text-transform: uppercase; opacity: .55; color: #1e8e4e; pointer-events: none; }
+.stamp.unpaid, .stamp.partly_paid { color: #c0392b; }
+.stamp.cancelled, .stamp.refunded { color: #777; }
+.sheet .day-totals .card { box-shadow: none; border: 0; padding: 0; margin-top: 14px; }
+.sheet .day-totals .btn { display: none; }
+@media (max-width: 720px) {
+  .bill-table th:nth-child(6), .bill-table td:nth-child(6) { display: none; }
+  .bill-table td, .bill-table th { padding-left: 12px; padding-right: 12px; }
+  .stamp { font-size: 16px; margin-left: 4px; }
+}
+button.tab { border: 0; background: transparent; cursor: pointer; font-family: inherit; color: var(--muted); }
+button.tab.active { background: #fff; color: var(--blue-dark); }
+.bill-search .btn { flex: 0 0 auto; }
+.bill-table.plain td { vertical-align: middle; }
+.bill-table .linkbtn { margin: 0; padding: 0; }
