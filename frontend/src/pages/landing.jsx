@@ -8,7 +8,7 @@ import {
 import "../landing.css";
 
 export const DASHBOARD_PATH = {
-  citizen: "/dashboard", hospital_admin: "/h/dashboard", doctor: "/h/dashboard", nurse: "/h/dashboard",
+  citizen: "/dashboard", hospital_admin: "/h/dashboard", doctor: "/h/dashboard", nurse: "/h/dashboard", receptionist: "/h/dashboard",
   verifier: "/v/verify", admin: "/a/dashboard", government: "/a/dashboard",
 };
 

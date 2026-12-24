@@ -447,12 +447,21 @@ class MessageResponse(BaseModel):
 
 
 # ----------------------------- Visits ----------------------------- #
+class NoteValue(BaseModel):
+    label: str = Field(max_length=200)
+    value: str | None = Field(default=None, max_length=5000)
+
+
 class VisitCreate(BaseModel):
     citizen_id: str
-    visit_type: str = "OPD"
-    reason: str
-    description: str | None = None
+    visit_type: str = Field(default="OPD", max_length=50)
+    reason: str | None = Field(default=None, max_length=255)
+    description: str | None = Field(default=None, max_length=10000)
     visit_date: datetime | None = None
+    follow_up_date: date | None = None
+    appointment_id: str | None = None
+    template_id: str | None = None
+    note: list[NoteValue] | None = None
 
 
 class VisitSchema(ORMModel):
@@ -464,9 +473,13 @@ class VisitSchema(ORMModel):
     reason: str
     description: str | None = None
     visit_date: datetime
+    follow_up_date: date | None = None
+    appointment_id: str | None = None
+    template_name: str | None = None
     # decorated at serialization time by the router:
     hospital_name: str | None = None
     doctor_name: str | None = None
+    note: list[dict] = []
 
 
 # ----------------------------- Documents ----------------------------- #
@@ -494,6 +507,9 @@ class TimelineEntry(BaseModel):
     hospital: str | None = None
     doctor: str | None = None
     ref_id: str | None = None
+    # Extra labelled lines (a visit note in the hospital's format, vitals readings...).
+    details: list[dict] | None = None
+    printable: bool = False
 
 
 class ActivityEntry(BaseModel):
@@ -548,3 +564,171 @@ class FamilyHistoryEntry(BaseModel):
     status: str = "living"
     notes: str | None = None
     created_date: datetime | None = None
+
+
+# ----------------------------- Hospital staff ----------------------------- #
+class StaffCreate(BaseModel):
+    role: str = Field(pattern="^(nurse|receptionist)$")
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str | None = Field(default=None, max_length=100)
+    email: EmailStr
+    mobile: str | None = Field(default=None, max_length=15)
+    department: str | None = Field(default=None, max_length=200)
+    shift: str | None = Field(default=None, max_length=50)
+    registration_number: str | None = Field(default=None, max_length=100)
+
+
+class StaffSchema(ORMModel):
+    id: str
+    role: str
+    first_name: str
+    last_name: str | None = None
+    email: str | None = None
+    mobile: str | None = None
+    department: str | None = None
+    shift: str | None = None
+    registration_number: str | None = None
+    status: str
+    temporary_password: str | None = None
+
+
+class VisitingInvite(BaseModel):
+    doctor_code: str = Field(min_length=3, max_length=50)
+    registration_number: str = Field(min_length=1, max_length=100)
+    schedule: str | None = Field(default=None, max_length=200)
+
+
+class SwitchHospital(BaseModel):
+    hospital_id: str
+
+
+# ----------------------------- Appointment queue ----------------------------- #
+class AppointmentCreate(BaseModel):
+    citizen_id: str
+    doctor_id: str | None = None
+    department: str | None = Field(default=None, max_length=100)
+    scheduled_at: datetime | None = None
+    reason: str | None = Field(default=None, max_length=255)
+    walk_in: bool = False
+
+
+class AppointmentUpdate(BaseModel):
+    doctor_id: str | None = None
+    department: str | None = Field(default=None, max_length=100)
+    scheduled_at: datetime | None = None
+    reason: str | None = Field(default=None, max_length=255)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class AppointmentStatus(BaseModel):
+    action: str = Field(pattern="^(check_in|start|complete|cancel|no_show|reopen)$")
+    note: str | None = Field(default=None, max_length=500)
+
+
+# ----------------------------- Clinical additions ----------------------------- #
+class VitalsCreate(BaseModel):
+    citizen_id: str
+    appointment_id: str | None = None
+    bp_systolic: int | None = Field(default=None, ge=40, le=300)
+    bp_diastolic: int | None = Field(default=None, ge=20, le=200)
+    pulse: int | None = Field(default=None, ge=20, le=250)
+    temperature_f: float | None = Field(default=None, ge=85, le=115)
+    spo2: int | None = Field(default=None, ge=40, le=100)
+    resp_rate: int | None = Field(default=None, ge=4, le=80)
+    weight_kg: float | None = Field(default=None, gt=0, le=400)
+    height_cm: float | None = Field(default=None, gt=20, le=260)
+    blood_sugar: int | None = Field(default=None, ge=10, le=1000)
+    sugar_type: str | None = Field(default=None, max_length=20)
+    notes: str | None = Field(default=None, max_length=2000)
+
+
+class VitalsSchema(ORMModel):
+    id: str
+    recorded_at: datetime
+    recorded_by_name: str | None = None
+    bp_systolic: int | None = None
+    bp_diastolic: int | None = None
+    pulse: int | None = None
+    temperature_f: float | None = None
+    spo2: int | None = None
+    resp_rate: int | None = None
+    weight_kg: float | None = None
+    height_cm: float | None = None
+    blood_sugar: int | None = None
+    sugar_type: str | None = None
+    notes: str | None = None
+    hospital_id: str | None = None
+
+
+class AdmissionCreate(BaseModel):
+    citizen_id: str
+    reason: str = Field(min_length=1, max_length=255)
+    ward: str | None = Field(default=None, max_length=100)
+    bed: str | None = Field(default=None, max_length=50)
+    admitted_at: datetime | None = None
+    doctor_id: str | None = None
+
+
+class DischargeBody(BaseModel):
+    discharge_condition: str | None = Field(default=None, max_length=100)
+    discharge_summary: str = Field(min_length=1, max_length=20000)
+    discharge_advice: str | None = Field(default=None, max_length=5000)
+    follow_up_date: date | None = None
+
+
+class AdmissionSchema(ORMModel):
+    id: str
+    citizen_id: str
+    hospital_id: str | None = None
+    doctor_id: str | None = None
+    admitted_at: datetime
+    ward: str | None = None
+    bed: str | None = None
+    reason: str
+    status: str
+    discharged_at: datetime | None = None
+    discharge_condition: str | None = None
+    discharge_summary: str | None = None
+    discharge_advice: str | None = None
+    follow_up_date: date | None = None
+
+
+class ReferralCreate(BaseModel):
+    citizen_id: str
+    to_hospital_id: str | None = None
+    to_name: str | None = Field(default=None, max_length=255)
+    to_department: str | None = Field(default=None, max_length=200)
+    to_doctor: str | None = Field(default=None, max_length=200)
+    reason: str = Field(min_length=1, max_length=5000)
+    urgency: str = Field(default="routine", pattern="^(routine|urgent|emergency)$")
+
+
+class ReferralSchema(ORMModel):
+    id: str
+    citizen_id: str
+    hospital_id: str | None = None
+    doctor_id: str | None = None
+    to_hospital_id: str | None = None
+    to_name: str
+    to_department: str | None = None
+    to_doctor: str | None = None
+    reason: str
+    urgency: str
+    status: str
+    created_date: datetime
+
+
+class TemplateField(BaseModel):
+    label: str = Field(min_length=1, max_length=120)
+    type: str = Field(default="textarea", pattern="^(text|textarea|number|select|checkbox|date)$")
+    options: list[str] | None = None
+    unit: str | None = Field(default=None, max_length=20)
+    required: bool = False
+    hint: str | None = Field(default=None, max_length=200)
+
+
+class NoteTemplateBody(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    department: str | None = Field(default=None, max_length=200)
+    fields: list[TemplateField] = Field(min_length=1, max_length=40)
+    is_default: bool = False

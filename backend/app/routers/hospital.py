@@ -14,8 +14,10 @@ from sqlalchemy.orm import Session
 
 from .. import care_access, ratelimit, schemas, services
 from ..database import get_db
-from ..deps import actor_names, require_active_staff, CurrentUser, get_current_hospital, get_current_user, require_roles, write_audit
+from ..deps import (CLINICAL_ROLES, HOSPITAL_ROLES, actor_names, require_active_staff, staff_hospital, staff_member,
+                    CurrentUser, get_current_hospital, get_current_user, require_roles, write_audit)
 from ..models import (
+    Admission,
     Allergy,
     Appointment,
     AuditLog,
@@ -27,21 +29,24 @@ from ..models import (
     Document,
     Hospital,
     Notification,
-    Nurse,
     Prescription,
     PrescriptionItem,
+    Referral,
     Report,
+    StaffMember,
     Surgery,
     Implant,
     User,
     Vaccination,
     Visit,
+    VitalSigns,
 )
 from ..security import hash_password, temporary_password
 
 router = APIRouter(prefix="/api/v1/hospitals", tags=["hospital-portal"], dependencies=[Depends(require_active_staff)])
 
-HospitalStaff = require_roles("hospital_admin", "doctor", "nurse")
+HospitalStaff = require_roles(*HOSPITAL_ROLES)
+Clinical = require_roles(*CLINICAL_ROLES)
 
 
 def _age(dob: date | None) -> int | None:
@@ -55,6 +60,17 @@ def _doctor_for_user(db: Session, user_id: str) -> Doctor | None:
     return db.query(Doctor).filter(Doctor.user_id == user_id).first()
 
 
+def _visit_row(db: Session, v: Visit, label, own_id: str) -> dict:
+    from .visits import note_rows
+    d = db.get(Doctor, v.doctor_id) if v.doctor_id else None
+    return {"id": v.id, "visit_type": v.visit_type, "reason": v.reason, "description": v.description,
+            "visit_date": v.visit_date.isoformat() if v.visit_date else None,
+            "follow_up_date": v.follow_up_date.isoformat() if v.follow_up_date else None,
+            "template_name": v.template_name, "note": note_rows(v), "appointment_id": v.appointment_id,
+            "doctor_name": f"Dr. {d.first_name} {d.last_name or ''}".strip() if d else None,
+            "hospital_name": label(v.hospital_id), "own_record": v.hospital_id == own_id}
+
+
 def _notify(db: Session, citizen: Citizen, title: str, message: str, category: str):
     db.add(Notification(user_id=citizen.user_id, title=title, message=message, category=category))
 
@@ -66,22 +82,30 @@ def dashboard(
     hospital: Hospital = Depends(get_current_hospital),
     db: Session = Depends(get_db),
 ):
-    today = datetime.now(timezone.utc).date()
-    appts = db.query(Appointment).filter(Appointment.hospital_id == hospital.id).all()
-    doctor = db.query(Doctor).filter(Doctor.user_id == current.id).first() if current.role != "hospital_admin" else None
+    from .queue import _local_day_bounds, _row as appt_row, _today_local
+    _, doctor = staff_hospital(db, current.id)
+    member = staff_member(db, current.id) if current.role in ("nurse", "receptionist") else None
+    start, end = _local_day_bounds(_today_local())
+    aq = db.query(Appointment).filter(Appointment.hospital_id == hospital.id,
+                                      Appointment.scheduled_at >= start, Appointment.scheduled_at < end)
+    if current.role == "doctor" and doctor:
+        aq = aq.filter(Appointment.doctor_id == doctor.id)
+    todays = aq.all()
+    counts = {k: sum(1 for a in todays if a.status == k)
+              for k in ("scheduled", "waiting", "in_consultation", "completed", "cancelled", "no_show")}
+    live = sorted((a for a in todays if a.status in ("waiting", "in_consultation", "scheduled")),
+                  key=lambda a: ({"in_consultation": 0, "waiting": 1}.get(a.status, 2), a.token_number or 0, a.scheduled_at))
+    cache: dict = {}
+    today_list = [appt_row(db, a, cache) for a in live[:10]]
+    invites = 0
+    if doctor:
+        from ..models import DoctorAffiliation
+        invites = db.query(DoctorAffiliation).filter(DoctorAffiliation.doctor_id == doctor.id,
+                                                     DoctorAffiliation.status == "invited").count()
 
     def _name(cid):
         c = db.get(Citizen, cid) if cid else None
         return (f"{c.first_name} {c.last_name or ''}".strip(), c.healthpass_id, c.id) if c else (None, None, None)
-
-    # Today's appointments: a doctor sees their own, the admin sees the hospital's.
-    todays = sorted((a for a in appts if a.scheduled_at and a.scheduled_at.date() == today
-                     and (doctor is None or a.doctor_id == doctor.id)), key=lambda a: a.scheduled_at)
-    today_list = []
-    for a in todays[:10]:
-        n, hp, cid = _name(a.citizen_id)
-        today_list.append({"time": a.scheduled_at, "patient_name": n, "healthpass_id": hp, "citizen_id": cid,
-                           "department": a.department, "status": a.status})
 
     # Patients this person worked with most recently (from their own audit trail).
     recent, seen = [], set()
@@ -106,12 +130,20 @@ def dashboard(
     return {
         "role": current.role,
         "me": ({"name": f"Dr. {doctor.first_name} {doctor.last_name or ''}".strip(), "status": doctor.status,
-                "specialization": doctor.specialization, "code": doctor.doctor_code} if doctor else None),
+                "specialization": doctor.specialization, "code": doctor.doctor_code,
+                "visiting": doctor.hospital_id != hospital.id} if doctor and current.role == "doctor" else None),
+        "staff": ({"name": f"{member.first_name} {member.last_name or ''}".strip(), "role": member.role,
+                   "department": member.department, "shift": member.shift, "status": member.status} if member else None),
+        "queue": counts,
+        "invites": invites,
+        "inpatients": db.query(Admission).filter(Admission.hospital_id == hospital.id, Admission.status == "admitted").count(),
+        "referrals_in": db.query(Referral).filter(Referral.to_hospital_id == hospital.id, Referral.status == "sent").count(),
+        "staff_count": db.query(StaffMember).filter(StaffMember.hospital_id == hospital.id, StaffMember.status == "active").count(),
         "hospital": {"id": hospital.id, "name": hospital.hospital_name, "code": hospital.hospital_code, "status": hospital.status},
         "active_doctors": db.query(Doctor).filter(Doctor.hospital_id == hospital.id, Doctor.status == "approved").count(),
         "pending_doctors": db.query(Doctor).filter(Doctor.hospital_id == hospital.id, Doctor.status == "pending").count(),
         "departments": db.query(Department).filter(Department.hospital_id == hospital.id).count(),
-        "todays_appointments": len(todays),
+        "todays_appointments": len([a for a in todays if a.status not in ("cancelled", "no_show")]),
         "surgeries": db.query(Surgery).filter(Surgery.hospital_id == hospital.id).count(),
         "certificates_issued": db.query(Certificate).filter(Certificate.hospital_id == hospital.id).count(),
         "records_added_30d": my_records,
@@ -224,6 +256,17 @@ def patient_profile(
     if not citizen:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Patient not found")
     grant = care_access.active_grant(db, citizen.id, hospital.id)
+    if current.role == "receptionist":
+        # The front desk sees who the patient is and their appointments here, never medical records.
+        write_audit(db, user_id=current.id, role=current.role, action="patient.profile.viewed:front-desk",
+                    request=request, target_citizen_id=citizen.id)
+        prof = schemas.CitizenProfile.model_validate(citizen).model_dump()
+        prof.pop("insurance_info", None)
+        empty = {k: [] for k in ("diseases", "prescriptions", "surgeries", "reports", "vaccinations", "certificates",
+                                 "allergies", "visits", "documents", "vitals", "admissions", "referrals")}
+        return {"profile": prof, "age": _age(citizen.dob), "front_desk": True, **empty,
+                "access": {"full_access": grant is not None, "grant": care_access.serialize(db, grant) if grant else None,
+                           "hidden_records": 0, "hospital_name": hospital.hospital_name}}
     full = grant is not None
     write_audit(db, user_id=current.id, role=current.role,
                 action="patient.profile.viewed:" + ("full" if full else "own-records"),
@@ -238,6 +281,10 @@ def patient_profile(
         return names[hid]
 
     hidden = {"count": 0}
+
+    def _doc_label(did):
+        d = db.get(Doctor, did) if did else None
+        return f"Dr. {d.first_name} {d.last_name or ''}".strip() if d else None
 
     def visible(rows):
         out = []
@@ -265,12 +312,14 @@ def patient_profile(
         "vaccinations": dump(schemas.VaccinationSchema, q(Vaccination)),
         "certificates": dump(schemas.CertificateSchema, q(Certificate)),
         "allergies": dump(schemas.AllergySchema, q(Allergy)) if full else [],
-        "visits": [
-            {"id": v.id, "visit_type": v.visit_type, "reason": v.reason, "description": v.description,
-             "visit_date": v.visit_date.isoformat() if v.visit_date else None,
-             "hospital_name": label(v.hospital_id), "own_record": v.hospital_id == hospital.id}
-            for v in visits
-        ],
+        "visits": [_visit_row(db, v, label, hospital.id) for v in visits],
+        "vitals": dump(schemas.VitalsSchema, q(VitalSigns).order_by(VitalSigns.recorded_at.desc())),
+        "admissions": [{**r, "doctor_name": _doc_label(r["doctor_id"])}
+                       for r in dump(schemas.AdmissionSchema, q(Admission).order_by(Admission.admitted_at.desc()))],
+        "referrals": [{**schemas.ReferralSchema.model_validate(r).model_dump(), "hospital_name": label(r.hospital_id),
+                       "own_record": r.hospital_id == hospital.id, "doctor_name": _doc_label(r.doctor_id)}
+                      for r in q(Referral).order_by(Referral.created_date.desc())
+                      if r.to_hospital_id == hospital.id or care_access.can_see(r.hospital_id, hospital.id, full)],
         "documents": [
             {"id": d.id, "category": d.category, "title": d.title, "filename": d.filename,
              "created_date": d.created_date.isoformat(), "hospital_name": label(d.hospital_id),
@@ -299,11 +348,17 @@ def hospital_activity(
     for d in db.query(Doctor).filter(Doctor.hospital_id == hospital.id):
         if d.user_id:
             staff_ids.add(d.user_id)
+    for m in db.query(StaffMember).filter(StaffMember.hospital_id == hospital.id):
+        if m.user_id:
+            staff_ids.add(m.user_id)
     staff_ids.discard(None)
-    # Work done, not sign-ins: those are on each person's Security page.
+    # Work done here, not sign-ins (those are on each person's Security page). Entries
+    # carry the hospital they were done at; older ones are matched by who did them.
     logs = (
         db.query(AuditLog)
-        .filter(AuditLog.user_id.in_(staff_ids), ~AuditLog.action.like("auth.%"))
+        .filter(or_(AuditLog.hospital_id == hospital.id,
+                    AuditLog.hospital_id.is_(None) & AuditLog.user_id.in_(staff_ids)),
+                ~AuditLog.action.like("auth.%"))
         .order_by(AuditLog.created_date.desc())
         .limit(200)
         .all()
@@ -338,11 +393,6 @@ def my_doctor_card(
 
 
 # --------------------------- Doctor management --------------------------- #
-@router.get("/doctors", response_model=list[schemas.DoctorSchema])
-def list_doctors(hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
-    return db.query(Doctor).filter(Doctor.hospital_id == hospital.id).all()
-
-
 @router.post("/doctors", response_model=schemas.DoctorSchema)
 def add_doctor(
     body: schemas.DoctorCreate,
@@ -421,7 +471,7 @@ def reset_doctor_password(
     return {"email": user.email, "first_name": doc.first_name, "last_name": doc.last_name, "temporary_password": temp}
 
 
-# --------------------------- Departments & nurses --------------------------- #
+# --------------------------- Departments --------------------------- #
 @router.get("/departments", response_model=list[schemas.DepartmentSchema])
 def list_departments(hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
     return db.query(Department).filter(Department.hospital_id == hospital.id).all()
@@ -442,53 +492,11 @@ def add_department(
     return dept
 
 
-@router.get("/nurses", response_model=list[schemas.NurseSchema])
-def list_nurses(hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
-    return db.query(Nurse).filter(Nurse.hospital_id == hospital.id).all()
-
-
-@router.post("/nurses", response_model=schemas.NurseSchema)
-def add_nurse(
-    body: schemas.NurseSchema,
-    current: CurrentUser = Depends(require_roles("hospital_admin")),
-    hospital: Hospital = Depends(get_current_hospital),
-    db: Session = Depends(get_db),
-):
-    nurse = Nurse(hospital_id=hospital.id, name=body.name, registration_number=body.registration_number,
-                  department=body.department, mobile=body.mobile, email=body.email,
-                  shift=body.shift, status=body.status)
-    db.add(nurse)
-    db.commit()
-    db.refresh(nurse)
-    return nurse
-
-
-# --------------------------- Appointments --------------------------- #
-@router.get("/appointments", response_model=list[schemas.AppointmentSchema])
-def list_appointments(hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
-    return db.query(Appointment).filter(Appointment.hospital_id == hospital.id).all()
-
-
-@router.post("/appointments", response_model=schemas.AppointmentSchema)
-def create_appointment(
-    body: schemas.AppointmentSchema,
-    current: CurrentUser = Depends(HospitalStaff),
-    hospital: Hospital = Depends(get_current_hospital),
-    db: Session = Depends(get_db),
-):
-    appt = Appointment(citizen_id=body.citizen_id, doctor_id=body.doctor_id, hospital_id=hospital.id,
-                       department=body.department, scheduled_at=body.scheduled_at, status=body.status)
-    db.add(appt)
-    db.commit()
-    db.refresh(appt)
-    return appt
-
-
 # --------------------------- Medical record creation --------------------------- #
 @router.post("/diseases", response_model=schemas.DiseaseSchema)
 def add_disease(
     body: schemas.DiseaseSchema,
-    current: CurrentUser = Depends(HospitalStaff),
+    current: CurrentUser = Depends(require_roles("doctor", "hospital_admin")),
     hospital: Hospital = Depends(get_current_hospital),
     db: Session = Depends(get_db),
     request: Request = None,
@@ -569,7 +577,7 @@ def create_surgery(
 @router.post("/reports", response_model=schemas.ReportSchema)
 def create_report(
     body: schemas.ReportCreate,
-    current: CurrentUser = Depends(HospitalStaff),
+    current: CurrentUser = Depends(Clinical),
     hospital: Hospital = Depends(get_current_hospital),
     db: Session = Depends(get_db),
     request: Request = None,
@@ -590,7 +598,7 @@ def create_report(
 @router.post("/vaccinations", response_model=schemas.VaccinationSchema)
 def create_vaccination(
     body: schemas.VaccinationSchema,
-    current: CurrentUser = Depends(HospitalStaff),
+    current: CurrentUser = Depends(Clinical),
     hospital: Hospital = Depends(get_current_hospital),
     db: Session = Depends(get_db),
 ):

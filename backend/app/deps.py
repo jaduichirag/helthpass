@@ -8,11 +8,14 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from datetime import datetime, timezone
 
-from .models import AuditLog, Citizen, Doctor, Hospital, Organization, RevokedToken, User
+from .models import AuditLog, Citizen, Doctor, DoctorAffiliation, Hospital, Organization, RevokedToken, StaffMember, User
 from .ratelimit import client_ip
 from .security import decode_token
 
-HOSPITAL_ROLES = ("hospital_admin", "doctor", "nurse")
+HOSPITAL_ROLES = ("hospital_admin", "doctor", "nurse", "receptionist")
+# Roles that may read and write clinical records (reception handles the front desk only).
+CLINICAL_ROLES = ("hospital_admin", "doctor", "nurse")
+STAFF_TITLES = {"nurse": "Nurse", "receptionist": "Reception"}
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/v1/auth/login", auto_error=False)
 
@@ -69,12 +72,43 @@ def end_all_sessions(db: Session, user: User) -> None:
     db.commit()
 
 
+def doctor_hospital_id(db: Session, doctor: Doctor | None) -> str | None:
+    """Where a doctor is working right now: a hospital they visit (if they switched
+    to it and the arrangement is still active), otherwise their home hospital."""
+    if not doctor:
+        return None
+    hid = doctor.active_hospital_id
+    if hid and hid != doctor.hospital_id:
+        aff = (db.query(DoctorAffiliation)
+               .filter(DoctorAffiliation.doctor_id == doctor.id, DoctorAffiliation.hospital_id == hid,
+                       DoctorAffiliation.status == "active").first())
+        if aff:
+            return hid
+    return doctor.hospital_id
+
+
+def staff_member(db: Session, user_id: str) -> StaffMember | None:
+    return db.query(StaffMember).filter(StaffMember.user_id == user_id).first()
+
+
 def staff_hospital(db: Session, user_id: str) -> tuple[Hospital | None, Doctor | None]:
+    """The hospital a staff user is acting for, and their doctor profile if any."""
     hospital = db.query(Hospital).filter(Hospital.admin_user_id == user_id).first()
     doctor = db.query(Doctor).filter(Doctor.user_id == user_id).first()
-    if doctor and not hospital and doctor.hospital_id:
-        hospital = db.get(Hospital, doctor.hospital_id)
-    return hospital, doctor
+    if hospital:
+        return hospital, doctor
+    if doctor:
+        hid = doctor_hospital_id(db, doctor)
+        return (db.get(Hospital, hid) if hid else None), doctor
+    member = staff_member(db, user_id)
+    if member:
+        return db.get(Hospital, member.hospital_id), None
+    return None, None
+
+
+def staff_hospital_id(db: Session, user_id: str) -> str | None:
+    hospital, _ = staff_hospital(db, user_id)
+    return hospital.id if hospital else None
 
 
 def require_active_staff(
@@ -91,7 +125,9 @@ def require_active_staff(
     if path.endswith("/hospitals/dashboard"):
         return
     setup = path.endswith("/hospitals/departments") or path.endswith("/hospitals/doctors") \
-        or "/hospitals/doctors/" in path and (path.endswith("/deactivate") or path.endswith("/reset-password"))
+        or "/hospitals/doctors/" in path and (path.endswith("/deactivate") or path.endswith("/reset-password")) \
+        or path.endswith("/hospitals/staff") or "/hospitals/staff/" in path \
+        or "/hospitals/note-templates" in path
     payload = decode_token(token) if token else None
     if not payload or payload.get("type") != "access" or payload.get("role") not in HOSPITAL_ROLES:
         return
@@ -105,6 +141,10 @@ def require_active_staff(
     if role == "doctor" and (not doctor or doctor.status != "approved"):
         raise HTTPException(status.HTTP_403_FORBIDDEN,
                             "Your doctor account is awaiting verification or is inactive.")
+    if role in STAFF_TITLES:
+        member = staff_member(db, user_id)
+        if not member or member.status != "active":
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Your staff account is inactive. Ask your hospital admin.")
 
 
 def require_roles(*roles: str):
@@ -136,13 +176,9 @@ def get_current_hospital(
     current: CurrentUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> Hospital:
-    if current.role not in ("hospital_admin", "doctor", "nurse"):
+    if current.role not in HOSPITAL_ROLES:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Hospital staff account required")
-    hospital = db.query(Hospital).filter(Hospital.admin_user_id == current.id).first()
-    if not hospital and current.role in ("doctor", "nurse"):
-        doc = db.query(Doctor).filter(Doctor.user_id == current.id).first()
-        if doc and doc.hospital_id:
-            hospital = db.get(Hospital, doc.hospital_id)
+    hospital, _ = staff_hospital(db, current.id)
     if not hospital:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Hospital not found for this user")
     return hospital
@@ -169,9 +205,11 @@ def write_audit(
     request: Request | None = None,
     target_citizen_id: str | None = None,
 ) -> None:
+    hospital_id = staff_hospital_id(db, user_id) if user_id and role in HOSPITAL_ROLES else None
     log = AuditLog(
         user_id=user_id,
         actor_role=role,
+        hospital_id=hospital_id,
         action=action,
         target_citizen_id=target_citizen_id,
         ip_address=(client_ip(request) if request else None),
@@ -193,6 +231,10 @@ def actor_names(db: Session, logs) -> dict[str, str]:
         if user.user_type == "hospital_admin":
             h = db.query(Hospital).filter(Hospital.admin_user_id == uid).first()
             name = h.hospital_name if h else None
+        elif user.user_type in STAFF_TITLES and staff_member(db, uid):
+            m = staff_member(db, uid)
+            h = db.get(Hospital, m.hospital_id)
+            name = f"{STAFF_TITLES[user.user_type]} {m.first_name} {m.last_name or ''}".strip() + (f", {h.hospital_name}" if h else "")
         elif user.user_type in ("doctor", "nurse"):
             d = db.query(Doctor).filter(Doctor.user_id == uid).first()
             if d:

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
+import { useAuth } from "../auth";
 import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal } from "../components";
 
@@ -113,6 +114,7 @@ export function AccessPanel({ citizenId, access, onChange }) {
 }
 
 function RequestAccessModal({ citizenId, onClose }) {
+  const role = useAuth().session?.role;
   const [method, setMethod] = useState("otp");
   const [reason, setReason] = useState("");
   const [days, setDays] = useState(30);
@@ -151,6 +153,7 @@ function RequestAccessModal({ citizenId, onClose }) {
           {[["otp", "Patient is here: send an OTP", "We text a code to the patient's mobile. They read it out and you type it in."],
             ["app", "Ask in the CareMyBit app", "The patient gets a notification and approves or declines from their phone."],
             ["break_glass", "Emergency (break-glass)", "Patient can't respond. Opens the history for 24 hours, logged and reported to the patient."]]
+            .filter(([k]) => k !== "break_glass" || role !== "receptionist")
             .map(([k, t, d]) => (
               <label key={k} className={`method ${method === k ? "on" : ""} ${k === "break_glass" ? "danger" : ""}`}>
                 <input type="radio" name="method" checked={method === k} onChange={() => setMethod(k)} />

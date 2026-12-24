@@ -435,3 +435,118 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 @media (max-width: 980px) { .help-grid { grid-template-columns: 1fr; } }
 .feed-times { margin-left: 8px; font-size: 12px; font-weight: 600; color: var(--muted); background: #eef2f7; border-radius: 999px; padding: 1px 7px; }
 .hist-src { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--blue-dark); }
+
+/* ---------- Hospital operations: queue, staff, care, formats, print ---------- */
+.danger-text { color: var(--red) !important; }
+label.check { display: flex; align-items: center; gap: 8px; font-weight: 500; margin: 10px 0 0; cursor: pointer; }
+label.check input { width: auto; margin: 0; }
+.alert-strip.info { background: var(--blue-light); border-color: #c9dbf6; }
+
+.queue-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.queue-bar input, .queue-bar select { width: auto; margin: 0; }
+.queue-counts { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; }
+.qc { background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: 13px; color: var(--muted); }
+.qc b { color: var(--text); margin-right: 3px; }
+.qc-waiting b { color: var(--amber); } .qc-in_consultation b { color: var(--blue); } .qc-completed b { color: var(--green); }
+.queue-group h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.queue-list { list-style: none; margin: 0; padding: 0; }
+.queue-list li { display: flex; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+.queue-list li:first-child { border-top: 0; }
+.q-token { flex: 0 0 64px; text-align: center; background: #f4f6fb; border-radius: 10px; padding: 6px 4px; }
+.q-token small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.q-token b { font-size: 22px; color: #0f2a4a; line-height: 1.15; }
+.q-token b.q-time { font-size: 14px; }
+.q-waiting .q-token { background: #fdf3df; } .q-in_consultation .q-token { background: var(--blue-light); }
+.q-main { flex: 1; min-width: 0; }
+.q-name { display: flex; align-items: center; gap: 8px; font-weight: 600; flex-wrap: wrap; }
+.q-name a { color: #0f2a4a; }
+.q-main > small { color: var(--muted); font-size: 12.5px; }
+.q-meta { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 13px; color: #3a4756; margin-top: 3px; }
+.q-wait { color: var(--amber); font-weight: 600; }
+.q-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 440px; }
+.q-cancelled, .q-no_show { opacity: .65; }
+@media (max-width: 720px) {
+  .queue-list li { flex-wrap: wrap; }
+  .q-actions { max-width: none; width: 100%; justify-content: flex-start; padding-left: 78px; }
+  .queue-counts { margin-left: 0; }
+}
+
+.picked { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 1px solid var(--blue);
+  background: var(--blue-light); border-radius: 10px; padding: 9px 12px; }
+.picked small, .pick-list small { display: block; color: var(--muted); font-size: 12.5px; }
+.pick-list { list-style: none; padding: 0; margin: 6px 0 0; border: 1px solid var(--border); border-radius: 10px; max-height: 220px; overflow: auto; }
+.pick-list li + li { border-top: 1px solid var(--border); }
+.pick-list button { display: block; width: 100%; text-align: left; background: #fff; border: 0; padding: 9px 12px; font: inherit; cursor: pointer; }
+.pick-list button:hover { background: var(--blue-light); }
+
+.hosp-switch { display: flex; align-items: center; gap: 8px; margin: 0 12px 0 0; font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.hosp-switch select { width: auto; margin: 0; padding: 6px 28px 6px 10px; font-size: 13px; font-weight: 600; color: #0f2a4a; }
+@media (max-width: 720px) { .hosp-switch span { display: none; } .hosp-switch select { max-width: 150px; } }
+.invite-card { border-color: #c9dbf6; background: #f7faff; }
+.invite-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.invite-row:first-of-type { border-top: 0; }
+
+.vitals-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 12px; }
+.bp { display: flex; align-items: center; gap: 6px; }
+.bp span { color: var(--muted); }
+.vitals-line { margin: 0; font-size: 14px; line-height: 1.6; }
+
+.note-dl { display: grid; gap: 8px; margin: 10px 0 4px; }
+.note-dl div { display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: 12px; }
+.note-dl dt { color: var(--muted); font-size: 13px; font-weight: 600; }
+.note-dl dd { margin: 0; font-size: 14px; white-space: pre-wrap; }
+@media (max-width: 600px) { .note-dl div { grid-template-columns: 1fr; gap: 2px; } }
+.visit-cards { display: grid; gap: 12px; }
+.visit-card .card-head { align-items: flex-start; }
+
+.format-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.format-card h3 { font-size: 16px; margin: 0; }
+.format-fields { margin: 6px 0 12px; padding-left: 18px; font-size: 13.5px; color: #3a4756; line-height: 1.7; }
+.format-editor { min-width: min(640px, 80vw); }
+.field-list { list-style: none; padding: 0; margin: 0 0 10px; display: grid; gap: 8px; }
+.field-list li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #f7f9fc; border: 1px solid var(--border); border-radius: 10px; padding: 8px; }
+.field-list li input, .field-list li select { margin: 0; width: auto; flex: 1 1 140px; }
+.field-list .check { margin: 0; white-space: nowrap; }
+.field-btns { display: flex; gap: 4px; margin-left: auto; }
+.field-btns button { border: 1px solid var(--border); background: #fff; border-radius: 6px; width: 28px; height: 28px; cursor: pointer; color: #3a4756; }
+.field-btns button:hover { background: var(--blue-light); }
+
+.tl-dot.k-vitals { background: #6b7787; box-shadow: 0 0 0 3px #eef1f5; }
+.tl-dot.k-admission, .tl-dot.k-discharge { background: #d99b1f; box-shadow: 0 0 0 3px #fdf3df; }
+.tl-dot.k-referral { background: #7a5af5; box-shadow: 0 0 0 3px #efeafe; }
+
+/* Printable visit note on the hospital's letterhead */
+.print-page { background: #eef1f5; min-height: 100vh; padding: 24px 12px 48px; }
+.print-tools { max-width: 800px; margin: 0 auto 14px; display: flex; justify-content: space-between; }
+.sheet { max-width: 800px; margin: 0 auto; background: #fff; padding: 40px 48px; box-shadow: var(--shadow); color: #111; font-size: 14px; line-height: 1.5; }
+.sheet-head { display: flex; justify-content: space-between; gap: 24px; border-bottom: 2px solid #0f2a4a; padding-bottom: 14px; }
+.sheet-head h1 { font-size: 24px; margin: 0 0 4px; color: #0f2a4a; }
+.sheet-head p { margin: 0; color: #444; font-size: 12.5px; }
+.sheet-doc { text-align: right; display: flex; flex-direction: column; font-size: 12.5px; color: #444; }
+.sheet-doc b { font-size: 15px; color: #111; }
+.sheet-patient { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 16px; padding: 14px 0; border-bottom: 1px solid #ddd; }
+.sheet-patient small, .sheet-vitals small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; color: #777; }
+.sheet-vitals { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 12px 0; border-bottom: 1px solid #ddd; }
+.sheet-body { padding: 8px 0; }
+.sheet-format { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #777; margin: 8px 0 4px; }
+.sheet-row { padding: 8px 0; }
+.sheet-row h4 { margin: 0 0 2px; font-size: 12.5px; color: #0f2a4a; }
+.sheet-row p { margin: 0; white-space: pre-wrap; }
+.sheet-rx { border-top: 1px solid #ddd; padding-top: 10px; }
+.sheet-rx h4 { margin: 0 0 6px; font-size: 15px; color: #0f2a4a; }
+.sheet-rx table { width: 100%; font-size: 13px; }
+.sheet-rx th { text-align: left; }
+.sheet-follow { margin: 14px 0 0; }
+.sheet-foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 48px; font-size: 11px; color: #777; }
+.sheet-foot .sign { border-top: 1px solid #333; padding-top: 4px; min-width: 180px; text-align: center; color: #111; font-size: 12.5px; }
+@media (max-width: 640px) { .sheet { padding: 22px 18px; } .sheet-head { flex-direction: column; } .sheet-doc { text-align: left; } .sheet-patient { grid-template-columns: 1fr 1fr; } }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body, .print-page { background: #fff; padding: 0; }
+  .no-print { display: none !important; }
+  .sheet { box-shadow: none; padding: 0; max-width: none; }
+}
+.visit-card .card-head .row > *, .q-actions > *, .invite-row .row > * { flex: 0 0 auto; min-width: 0; }
+.modal:has(.format-editor) { max-width: 760px; }
+td.row > * { flex: 0 0 auto; min-width: 0; }
+.format-card .row > * { flex: 0 0 auto; min-width: 0; }

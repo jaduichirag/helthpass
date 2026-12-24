@@ -4,11 +4,13 @@ import { useAuth } from "./auth";
 import { api, getRefreshToken } from "./api";
 import { describeAction, roleLabel, when } from "./activity";
 import { FIRST_STEPS } from "./guides";
+import { HospitalSwitcher } from "./pages/operations";
 
 export function Badge({ status }) {
   const map = {
     active: "green", approved: "green", valid: "green", issued: "green", completed: "green", read: "gray",
-    pending: "amber", scheduled: "amber", draft: "gray", unread: "blue",
+    pending: "amber", scheduled: "amber", draft: "gray", unread: "blue", waiting: "amber", invited: "amber",
+    admitted: "amber", discharged: "green", sent: "blue", seen: "green", closed: "gray", cancelled: "gray", no_show: "red",
     rejected: "red", suspended: "red", revoked: "red", expired: "red", invalid: "red", blacklisted: "red", inactive: "gray",
   };
   return <span className={`badge ${map[status] || "blue"}`}>{status}</span>;
@@ -30,14 +32,28 @@ const NAV = {
     ]],
   ],
   hospital_admin: [
-    ["Patients", [["/h/dashboard", "Dashboard"], ["/h/patients", "Find a patient"], ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
-    ["Hospital", [["/h/doctors", "Doctors"], ["/h/departments", "Departments"], ["/h/appointments", "Appointments"], ["/h/activity", "Activity"]]],
+    ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
+      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
+    ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
+    ["Hospital", [["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
   doctor: [
-    ["Patients", [["/h/dashboard", "Dashboard"], ["/h/patients", "Find a patient"], ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
-    ["Hospital", [["/h/departments", "Departments"], ["/h/appointments", "Appointments"], ["/h/activity", "Activity"]]],
+    ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "My queue"], ["/h/patients", "Find a patient"],
+      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
+    ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
+    ["Hospital", [["/h/departments", "Departments"], ["/h/activity", "Activity"]]],
+    ["Account", [["/security", "Security"], ["/help", "Help"]]],
+  ],
+  nurse: [
+    ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue"], ["/h/patients", "Find a patient"], ["/h/access", "Patient access"]]],
+    ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
+    ["Account", [["/security", "Security"], ["/help", "Help"]]],
+  ],
+  receptionist: [
+    ["Front desk", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
+      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
   verifier: [
@@ -55,15 +71,14 @@ const NAV = {
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
 };
-NAV.nurse = NAV.doctor;
 
 export const ROLE_LABEL = {
-  citizen: "Citizen", hospital_admin: "Hospital admin", doctor: "Doctor", nurse: "Nurse",
+  citizen: "Citizen", hospital_admin: "Hospital admin", doctor: "Doctor", nurse: "Nurse", receptionist: "Receptionist",
   verifier: "Verifier", admin: "Platform admin", government: "Government · read-only",
 };
 
 const PORTAL = {
-  citizen: "My health", hospital_admin: "Hospital portal", doctor: "Hospital portal", nurse: "Hospital portal",
+  citizen: "My health", hospital_admin: "Hospital portal", doctor: "Hospital portal", nurse: "Hospital portal", receptionist: "Front desk",
   verifier: "Verifier portal", admin: "Admin console", government: "Oversight console",
 };
 
@@ -158,6 +173,7 @@ export function Layout({ children }) {
         <header className="topbar">
           <button className="burger" aria-label="Open menu" onClick={() => setOpen(true)}><span /><span /><span /></button>
           <div className="topbar-spacer" />
+          {session?.role === "doctor" && <HospitalSwitcher />}
           <div className="user-chip">
             <span className="avatar">{initials(name)}</span>
             <span className="user-meta">

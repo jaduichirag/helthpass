@@ -38,6 +38,39 @@ const EXACT = {
   "family.added": ["Added a family member", "add"],
   "api_key.created": ["Created an API key", "account"],
   "doctor.password_reset": ["Reset a doctor's password", "account"],
+  "patient.profile.viewed:front-desk": ["Opened the patient at the front desk (no medical records)", "view"],
+  "record.vitals.created": ["Recorded vitals", "add"],
+  "record.admission.created": ["Admitted the patient", "add"],
+  "record.admission.discharged": ["Discharged the patient", "add"],
+  "record.referral.created": ["Referred the patient", "add"],
+  "referral.seen": ["Saw a referral", "view"],
+  "referral.closed": ["Closed a referral", "view"],
+  "visit.printed": ["Printed a visit note", "view"],
+  "appointment.booked": ["Booked an appointment", "add"],
+  "appointment.walk_in": ["Checked in a walk-in patient", "add"],
+  "appointment.check_in": ["Checked the patient in", "add"],
+  "appointment.start": ["Started the consultation", "view"],
+  "appointment.complete": ["Finished the consultation", "add"],
+  "appointment.cancel": ["Cancelled an appointment", "warn"],
+  "appointment.cancelled_by_patient": ["Cancelled their appointment", "warn"],
+  "appointment.no_show": ["Marked the patient as no-show", "warn"],
+  "appointment.reopen": ["Reopened an appointment", "view"],
+  "appointment.reassigned": ["Moved an appointment to another doctor", "share"],
+  "appointment.rescheduled": ["Moved an appointment to another time", "share"],
+  "appointment.updated": ["Edited an appointment", "view"],
+  "staff.added:nurse": ["Added a nurse", "account"],
+  "staff.added:receptionist": ["Added a receptionist", "account"],
+  "staff.password_reset": ["Reset a staff member's password", "account"],
+  "staff.activated": ["Reactivated a staff login", "account"],
+  "staff.deactivated": ["Deactivated a staff login", "account"],
+  "doctor.visiting_invited": ["Invited a visiting doctor", "account"],
+  "doctor.visiting_ended": ["Ended a visiting doctor's arrangement", "account"],
+  "doctor.visiting_accept": ["Accepted a visiting invitation", "account"],
+  "doctor.visiting_decline": ["Declined a visiting invitation", "account"],
+  "doctor.visiting_leave": ["Stopped visiting a hospital", "account"],
+  "doctor.switched_hospital": ["Switched to another hospital", "account"],
+  "note_template.saved": ["Saved a visit-note format", "account"],
+  "note_template.archived": ["Removed a visit-note format", "account"],
   "api_key.revoked": ["Revoked an API key", "account"],
 };
 
@@ -85,7 +118,7 @@ export function describeAction(code) {
 }
 
 const ROLE = {
-  hospital_admin: "Hospital", doctor: "Doctor", nurse: "Nurse", citizen: "Patient",
+  hospital_admin: "Hospital", doctor: "Doctor", nurse: "Nurse", receptionist: "Reception", citizen: "Patient",
   verifier: "Verifier", admin: "Admin", government: "Government", hospital_api: "Hospital software",
 };
 export const roleLabel = (r) => ROLE[r] || r || "";

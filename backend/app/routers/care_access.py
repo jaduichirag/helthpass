@@ -17,7 +17,7 @@ from ..models import CareAccess, Citizen, Hospital
 
 router = APIRouter(prefix="/api/v1/care-access", tags=["care-access"], dependencies=[Depends(require_active_staff)])
 
-HospitalStaff = require_roles("hospital_admin", "doctor", "nurse")
+HospitalStaff = require_roles("hospital_admin", "doctor", "nurse", "receptionist")
 
 
 class AccessRequestBody(BaseModel):
@@ -42,6 +42,8 @@ def request_access(
     citizen = db.get(Citizen, body.citizen_id)
     if not citizen:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Patient not found")
+    if body.method == "break_glass" and current.role == "receptionist":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Emergency access is for doctors and nurses.")
     grant = ca.request_access(db, citizen=citizen, hospital=hospital, method=body.method,
                               reason=body.reason, days=body.days, user_id=current.id)
     write_audit(db, user_id=current.id, role=current.role, action=f"care_access.requested:{body.method}",

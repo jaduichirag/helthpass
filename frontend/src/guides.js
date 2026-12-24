@@ -11,13 +11,16 @@ export const FIRST_STEPS = {
   ],
   hospital_admin: [
     ["departments", "Add your departments", "Cardiology, OPD, Emergency…", "/h/departments"],
-    ["doctors", "Add your doctors", "Each gets a one-time password; the platform verifies them.", "/h/doctors"],
+    ["doctors", "Add your doctors", "Each gets a one-time password; the platform verifies them.", "/h/staff"],
+    ["staff", "Add nurses and reception", "Each gets their own login with the right access.", "/h/staff?tab=nurse"],
+    ["formats", "Set up your visit-note format", "Start from a ready-made one or design your own.", "/h/note-formats"],
     ["patient", "Find or register a patient", "By CareMyBit ID, mobile or Aadhaar.", "/h/patients"],
     ["access", "Learn how patient access works", "OTP at the desk, app approval or emergency.", "/help#access"],
     ["api", "Connect your hospital software (optional)", "Create an API key for your HIS or EMR.", "/h/api-keys"],
   ],
   doctor: [
     ["password", "Change your one-time password", "Use a password only you know.", "/security"],
+    ["queue", "Open your queue", "Patients reception checked in for you, by token.", "/h/appointments"],
     ["patient", "Open a patient", "Search by CareMyBit ID or mobile number.", "/h/patients"],
     ["records", "Add a visit or record", "Use Add record on the patient's profile.", "/help#records"],
     ["access", "Ask for the full history", "The patient reads out an OTP or approves in the app.", "/help#access"],
@@ -39,7 +42,17 @@ export const FIRST_STEPS = {
     ["audit", "Read the audit log", "Every access to patient data is recorded.", "/a/audit"],
   ],
 };
-FIRST_STEPS.nurse = FIRST_STEPS.doctor;
+FIRST_STEPS.nurse = [
+  ["password", "Change your one-time password", "Use a password only you know.", "/security"],
+  ["queue", "Open the queue", "See who is waiting and for which doctor.", "/h/appointments"],
+  ["vitals", "Record vitals", "Open a patient → Add record → Vitals.", "/help#vitals"],
+];
+FIRST_STEPS.receptionist = [
+  ["password", "Change your one-time password", "Use a password only you know.", "/security"],
+  ["queue", "Open the queue", "Walk-ins, bookings and tokens for the day.", "/h/appointments"],
+  ["patient", "Find or register a patient", "By CareMyBit ID, mobile or Aadhaar.", "/h/patients"],
+  ["consent", "Learn how to ask for consent", "The patient reads out an OTP at the desk.", "/help#consent"],
+];
 
 // [id, title, steps[], tip?]
 export const GUIDES = {
@@ -106,8 +119,30 @@ export const GUIDES = {
       "Give it to your IT team with the Developer docs. Your HIS/EMR can then search patients, read history (with consent) and send records automatically.",
       "Revoke a key straight away if it may have leaked.",
     ]],
+    ["staff", "Add nurses, reception and visiting doctors", [
+      "Staff → Nurses or Reception → enter their name and email → Add. Give them the one-time password shown, in person.",
+      "Reception can find and register patients, run the queue and ask for consent, but never sees medical records. Nurses see records (with consent), record vitals and visit notes, but can't prescribe.",
+      "Visiting doctors: Staff → Visiting doctors → enter the doctor code and medical registration number they give you. They accept from their dashboard, then pick your hospital from the top bar when they work here.",
+      "Deactivate signs a person out at once. Reset password gives them a new one-time password.",
+    ]],
+    ["formats", "Use your own visit-note format", [
+      "Visit-note formats → Add ready-made formats (general OPD, follow-up, antenatal), or + New format.",
+      "Add the fields your doctors fill in, in order: short text, paragraph, number with unit, choice, yes/no or date. Mark the ones that must be filled.",
+      "Tick \"Use this format by default\". Doctors and nurses can still pick another when they record a visit.",
+      "Every visit note can be printed on your letterhead (hospital name, address, doctor and registration number) from the patient's Visits tab.",
+    ], "Changing a format later never changes notes already written."],
+    ["queue", "Run the queue", [
+      "Queue & appointments → + Walk-in for patients at the desk: they get the next token number. + Book for a later date and time.",
+      "Check in booked patients when they arrive. They join the doctor's waiting list by token.",
+      "Change moves an appointment to another doctor or time; the patient is told. Cancel, No-show and Reopen fix mistakes.",
+    ]],
+    ["care", "Admissions, discharge and referrals", [
+      "Admit from the patient's profile: Add record → Admission (ward and bed). In-patients lists everyone admitted.",
+      "Discharge from In-patients with a summary, advice and follow-up date. The patient sees it in their history.",
+      "Refer with Add record → Referral. A hospital on CareMyBit sees it under Referrals → Received.",
+    ]],
     ["activity", "See what your staff did", [
-      "Activity lists every search, record view and record added by your staff and connected software.",
+      "Activity lists every search, record view and record added by your staff, visiting doctors and connected software at your hospital.",
     ]],
   ],
   doctor: [
@@ -125,10 +160,25 @@ export const GUIDES = {
       "Easiest at the desk: choose \"Patient is here: send an OTP\", ask the patient to read out the code from their phone, and type it in.",
       "Emergency access is for patients who cannot consent. It lasts 24 hours and the patient is told.",
     ]],
+    ["queue", "See your patients one by one", [
+      "My queue lists patients checked in for you, by token, and later bookings.",
+      "Click Start to call the next patient in: their profile opens.",
+      "Write the visit note: saving it finishes the appointment. Or click Done in the queue.",
+    ]],
     ["records", "Add a visit, diagnosis or prescription", [
       "On the patient's profile click Add record and pick the type.",
+      "Visit note uses your hospital's format. Add a follow-up date if you want to see them again; the patient sees it on their dashboard.",
       "For a prescription, add each medicine with dosage, frequency and duration.",
-      "Save. It appears in the patient's history with your name and hospital.",
+      "Print the visit note on the hospital's letterhead from the Visits tab.",
+    ]],
+    ["visiting", "Work at more than one hospital", [
+      "A hospital invites you as a visiting doctor with your doctor code and registration number. Accept on your dashboard.",
+      "Choose where you are working from \"Working at\" in the top bar. Records you write are tagged with that hospital.",
+      "You see that hospital's queue and records, and the patient's other records only with their permission, as usual.",
+    ]],
+    ["care", "Admit, discharge and refer", [
+      "Add record → Admission to admit to a ward and bed. Discharge from In-patients with a summary and follow-up date.",
+      "Add record → Referral to send the patient to another doctor or hospital.",
     ]],
   ],
   verifier: [
@@ -164,7 +214,43 @@ export const GUIDES = {
     ]],
   ],
 };
-GUIDES.nurse = GUIDES.doctor;
+GUIDES.nurse = [
+  ["start", "Your first login", [
+    "Log in with the email and one-time password from your hospital admin, then change it under Security.",
+  ]],
+  ["vitals", "Record vitals", [
+    "Open the patient from the Queue or Find a patient → Add record → Vitals.",
+    "Enter what you measured: BP, pulse, temperature, SpO₂, breathing, weight, height, sugar. BMI is worked out for you.",
+    "The doctor sees the latest vitals at the top of the patient's profile.",
+  ]],
+  ["records", "What nurses can add", [
+    "Visit notes, vitals, lab reports, vaccinations and documents. Prescriptions, diagnoses, admissions and certificates are for doctors.",
+    "You see the patient's other hospitals' records only while the patient has given your hospital access.",
+  ]],
+];
+GUIDES.receptionist = [
+  ["start", "Your first login", [
+    "Log in with the email and one-time password from your hospital admin, then change it under Security.",
+  ]],
+  ["queue", "Walk-ins and bookings", [
+    "Queue & appointments → + Walk-in: find the patient, choose the doctor and reason. They get the next token number.",
+    "+ Book for later: pick the date and time. The patient gets a notification.",
+    "When a booked patient arrives, click Check in to give them a token.",
+  ]],
+  ["change", "Change an appointment by hand", [
+    "Change moves it to another doctor, time or department. The patient is told.",
+    "No-show if they didn't come, Cancel if they cancelled. Reopen undoes either.",
+  ]],
+  ["patient", "Find or register a patient", [
+    "Find a patient → CareMyBit ID, mobile number, full Aadhaar or 3+ letters of the name.",
+    "Not found? Register patient creates their CareMyBit ID.",
+    "You see the patient's identity and appointments. Medical records are for doctors and nurses only.",
+  ]],
+  ["consent", "Ask for the patient's consent", [
+    "On the patient's page click Request access → \"Patient is here: send an OTP\".",
+    "The patient reads out the code from their phone; type it in. The doctor then sees the full history for the days chosen.",
+  ], "Emergency access is only for doctors and nurses."],
+];
 
 export const FAQ = [
   ["Is my data safe?", "Records are only visible to hospitals you allow, Aadhaar is encrypted, and every view is logged. See Security for your sign-in history."],

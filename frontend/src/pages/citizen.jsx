@@ -7,7 +7,8 @@ import { Badge, PageTitle, Empty, Modal, BrandMark, ActivityFeed, GettingStarted
 function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
 
 const KIND_LABEL = { visit: "Visit", prescription: "Prescription", surgery: "Surgery", report: "Report",
-  diagnosis: "Diagnosis", certificate: "Certificate", vaccination: "Vaccination", document: "Document" };
+  diagnosis: "Diagnosis", certificate: "Certificate", vaccination: "Vaccination", document: "Document",
+  vitals: "Vitals", admission: "Admission", discharge: "Discharge", referral: "Referral" };
 
 function greeting() {
   const h = new Date().getHours();
@@ -20,6 +21,7 @@ export function CitizenDashboard() {
   const tl = useData("/citizens/timeline");
   const access = useData("/care-access/mine");
   const notes = useData("/citizens/notifications");
+  const ap = useData("/appointments/mine");
   if (q.loading || q.error) return <><PageTitle title="Dashboard" /><Loading q={q} /></>;
   const d = q.data;
   const first = (d.profile.name || "").split(" ")[0];
@@ -99,6 +101,7 @@ export function CitizenDashboard() {
           ) : <Empty text="Nothing recorded yet. When a hospital treats you, it shows up here." />}
         </div>
         <div className="side-stack">
+          <UpcomingCard data={ap.data} reload={ap.reload} />
           <div className="card">
             <h3>Active conditions</h3>
             {d.active_diseases.length
@@ -457,6 +460,7 @@ export function AccessLogs() {
 const KIND_BADGE = {
   visit: "blue", prescription: "green", surgery: "amber", report: "gray",
   diagnosis: "red", certificate: "green", document: "blue", vaccination: "green",
+  vitals: "gray", admission: "amber", discharge: "green", referral: "blue",
 };
 
 function histDate(v) {
@@ -464,6 +468,41 @@ function histDate(v) {
   const d = new Date(v);
   const day = d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
   return d.getHours() || d.getMinutes() ? `${day}, ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : day;
+}
+
+const when = (v) => new Date(String(v).match(/Z|[+-]\d\d:\d\d$/) ? v : `${v}Z`);
+
+function UpcomingCard({ data, reload }) {
+  if (!data) return null;
+  const now = Date.now();
+  const upcoming = data.appointments.filter((a) => ["scheduled", "waiting", "in_consultation"].includes(a.status)
+    && when(a.scheduled_at) > now - 12 * 3600e3).sort((a, b) => when(a.scheduled_at) - when(b.scheduled_at));
+  const follow = data.follow_ups || [];
+  if (!upcoming.length && !follow.length) return null;
+  const cancel = async (a) => {
+    if (!window.confirm("Cancel this appointment? The hospital is told.")) return;
+    try { await api.post(`/appointments/mine/${a.id}/cancel`, {}); reload(); } catch (e) { alert(e.message); }
+  };
+  return (
+    <div className="card">
+      <h3>Coming up</h3>
+      <ul className="mini-list">
+        {upcoming.slice(0, 4).map((a) => (
+          <li key={a.id}>
+            <b>{when(a.scheduled_at).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</b>
+            <small>{[a.hospital_name, a.doctor?.name, a.token_number && a.status === "waiting" && `Token ${a.token_number}`].filter(Boolean).join(" · ")}</small>
+            {a.status === "scheduled" && <button className="linkbtn small" onClick={() => cancel(a)}>Cancel</button>}
+          </li>
+        ))}
+        {follow.slice(0, 3).map((f, i) => (
+          <li key={`f${i}`}>
+            <b>Follow-up · {new Date(`${f.date}T00:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</b>
+            <small>{[f.hospital_name, f.doctor].filter(Boolean).join(" · ")}</small>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export function History() {
@@ -485,8 +524,12 @@ export function History() {
                 <span className="muted" style={{ fontSize: 13 }}>{histDate(e.date)}</span>
               </div>
               {e.description && <div style={{ fontSize: 14 }}>{e.description}</div>}
+              {e.details?.length > 0 && (
+                <dl className="note-dl">{e.details.map((r, k) => <div key={k}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}</dl>
+              )}
               {(e.hospital || e.doctor) && (
-                <div className="hist-src">Recorded by {[e.doctor, e.hospital].filter(Boolean).join(", ")}</div>
+                <div className="hist-src">Recorded by {[e.doctor, e.hospital].filter(Boolean).join(", ")}
+                  {e.printable && e.ref_id && <> · <Link to={`/print/visit/${e.ref_id}`}>Print</Link></>}</div>
               )}
             </div>
           ))}
