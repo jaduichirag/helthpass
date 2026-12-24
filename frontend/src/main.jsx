@@ -23,7 +23,7 @@ import {
 } from "./pages/hospital";
 import { Queue, Staff, Inpatients, Referrals, NoteFormats, PrintVisit } from "./pages/operations";
 import { ScanViewer } from "./pages/imaging";
-import { TokenScreen } from "./pages/display";
+import { TokenScreen, PairedTV, TvScreens } from "./pages/display";
 import { VerifierVerify, VerifierRequests, VerifierHistory } from "./pages/verifier";
 import {
   AdminDashboard, AdminHospitals, AdminDoctors, AdminVerifiers, AdminUsers,
@@ -74,9 +74,11 @@ ReactDOM.createRoot(document.getElementById("root")).render(
           <Route path="/h/staff" element={<Protected roles={["hospital_admin"]}><Staff /></Protected>} />
           <Route path="/h/inpatients" element={<Protected roles={CL}><Inpatients /></Protected>} />
           <Route path="/h/referrals" element={<Protected roles={CL}><Referrals /></Protected>} />
+          <Route path="/h/tv-screens" element={<Protected roles={["hospital_admin"]}><TvScreens /></Protected>} />
           <Route path="/h/note-formats" element={<Protected roles={["hospital_admin"]}><NoteFormats /></Protected>} />
           <Route path="/print/visit/:id" element={<PrintVisit />} />
           <Route path="/display/:key" element={<TokenScreen />} />
+          <Route path="/tv" element={<PairedTV />} />
           <Route path="/scans/:id" element={<Protected roles={[...C, ...CL]} bare><ScanViewer /></Protected>} />
           <Route path="/h/departments" element={<Protected roles={H}><Departments /></Protected>} />
           <Route path="/h/appointments" element={<Protected roles={H}><Queue /></Protected>} />

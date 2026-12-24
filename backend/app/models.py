@@ -721,3 +721,31 @@ class IdempotencyRecord(Base):
     status_code: Mapped[int] = mapped_column(Integer)
     body: Mapped[str | None] = mapped_column(Text)
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+
+
+class DisplayScreen(Base):
+    """A waiting-room TV paired with a code. Only a hash of its secret key is stored."""
+    __tablename__ = "display_screens"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    doctor_id: Mapped[str | None] = mapped_column(String(36))    # show one doctor only
+    department: Mapped[str | None] = mapped_column(String(100))  # or one department only
+    lang: Mapped[str | None] = mapped_column(String(5), default="en")
+    key_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active | removed
+    paired_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime)
+    hospital: Mapped[Hospital] = relationship()
+
+
+class ScreenPairing(Base):
+    """A TV showing a 6-digit code and waiting to be added by the hospital admin."""
+    __tablename__ = "screen_pairings"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    code: Mapped[str] = mapped_column(String(6), index=True)
+    poll_hash: Mapped[str] = mapped_column(String(64), index=True)
+    screen_id: Mapped[str | None] = mapped_column(String(36))
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)

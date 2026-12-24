@@ -27,6 +27,7 @@ from .routers import (
     clinical,
     display,
     imaging,
+    tv,
     citizens,
     consent,
     documents,
@@ -130,7 +131,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept", "Prefer", "If-Match", "If-None-Exist",
-                   "Idempotency-Key", "X-Offline-At"],
+                   "Idempotency-Key", "X-Offline-At", "X-Screen-Key"],
     max_age=600,
     # Lets the frontend (on another domain in production) read download filenames.
     expose_headers=["Content-Disposition", "Idempotent-Replay"],
@@ -191,3 +192,5 @@ app.include_router(queue.citizen_router)
 app.include_router(display.admin_router)
 app.include_router(display.public_router)
 app.include_router(imaging.router)
+app.include_router(tv.public_router)
+app.include_router(tv.admin_router)
