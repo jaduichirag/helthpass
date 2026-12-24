@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     ENV: str = "development"
     COUNTRY_CODE: str = "IND"
     FILE_STORAGE_DIR: str = "./storage"
+    # Scans (DICOM): largest single file, and largest whole upload, in MB.
+    # 50 MB is also Supabase Storage's per-file limit on the free plan.
+    IMAGING_MAX_FILE_MB: int = 50
+    IMAGING_MAX_STUDY_MB: int = 1024
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     # Supabase Storage (optional). When SUPABASE_URL and SUPABASE_SERVICE_KEY

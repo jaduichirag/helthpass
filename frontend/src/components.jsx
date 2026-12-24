@@ -191,13 +191,13 @@ export function Layout({ children }) {
   );
 }
 
-export function Protected({ roles, children }) {
+export function Protected({ roles, children, bare = false }) {
   const { session } = useAuth();
   const loc = useLocation();
   if (!session) return <Navigate to="/login" state={{ from: loc }} replace />;
   if (roles && !roles.includes(session.role))
     return <Layout><div className="card">Your role ({session.role}) cannot access this page.</div></Layout>;
-  return <Layout>{children}</Layout>;
+  return bare ? children : <Layout>{children}</Layout>;
 }
 
 export function PageTitle({ title, children }) {

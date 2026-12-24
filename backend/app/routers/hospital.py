@@ -12,11 +12,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from . import imaging as imaging_router
 from .. import care_access, ratelimit, schemas, services
 from ..database import get_db
 from ..deps import (CLINICAL_ROLES, HOSPITAL_ROLES, actor_names, require_active_staff, staff_hospital, staff_member,
                     CurrentUser, get_current_hospital, get_current_user, require_roles, write_audit)
 from ..models import (
+    ImagingStudy,
     Admission,
     Allergy,
     Appointment,
@@ -263,7 +265,7 @@ def patient_profile(
         prof = schemas.CitizenProfile.model_validate(citizen).model_dump()
         prof.pop("insurance_info", None)
         empty = {k: [] for k in ("diseases", "prescriptions", "surgeries", "reports", "vaccinations", "certificates",
-                                 "allergies", "visits", "documents", "vitals", "admissions", "referrals")}
+                                 "allergies", "visits", "documents", "vitals", "admissions", "referrals", "scans")}
         return {"profile": prof, "age": _age(citizen.dob), "front_desk": True, **empty,
                 "access": {"full_access": grant is not None, "grant": care_access.serialize(db, grant) if grant else None,
                            "hidden_records": 0, "hospital_name": hospital.hospital_name}}
@@ -320,6 +322,9 @@ def patient_profile(
                        "own_record": r.hospital_id == hospital.id, "doctor_name": _doc_label(r.doctor_id)}
                       for r in q(Referral).order_by(Referral.created_date.desc())
                       if r.to_hospital_id == hospital.id or care_access.can_see(r.hospital_id, hospital.id, full)],
+        "scans": [imaging_router.study_row(db, st, hospital.id)
+                  for st in q(ImagingStudy).filter(ImagingStudy.status == "ready").order_by(ImagingStudy.created_date.desc())
+                  if care_access.can_see(st.hospital_id, hospital.id, full)],
         "documents": [
             {"id": d.id, "category": d.category, "title": d.title, "filename": d.filename,
              "created_date": d.created_date.isoformat(), "hospital_name": label(d.hospital_id),

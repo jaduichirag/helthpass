@@ -6,6 +6,7 @@ import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted } from "../components";
 import { AccessPanel, SourceTag } from "./interop";
 import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDeskPanel, fmtTime } from "./operations";
+import { ScanList, ScanUploadForm } from "./imaging";
 
 function Loading({ q }) { return q.loading ? <div className="card">Loading…</div> : q.error ? <div className="error">{q.error}</div> : null; }
 
@@ -213,14 +214,15 @@ const ADD_ACTIONS = [
   ["surgery", "Surgery", "Procedure and outcome"],
   ["report", "Lab report", "Blood test, imaging…"],
   ["vaccination", "Vaccination", "Vaccine and dose"],
-  ["document", "Document", "Upload a file or scan"],
+  ["scan", "Scan images (DICOM)", "X-ray, CT, MRI: a whole folder or CD"],
+  ["document", "Document", "Upload a PDF, photo or file"],
   ["certificate", "Certificate", "Signed, QR-verifiable"],
   ["admission", "Admission", "Admit to a ward and bed"],
   ["referral", "Referral", "To another doctor or hospital"],
 ];
 // What each role may add (reception adds nothing clinical).
 const ADD_BY_ROLE = {
-  nurse: ["visit", "vitals", "report", "vaccination", "document"],
+  nurse: ["visit", "vitals", "report", "vaccination", "scan", "document"],
 };
 
 const dateOf = (v) => (v ? new Date(v) : null);
@@ -271,6 +273,7 @@ function buildTimeline(d) {
   (d.reports || []).forEach((x) => push("Report", x.report_date, x.report_type, x.report_number, x));
   (d.vaccinations || []).forEach((x) => push("Vaccination", x.vaccination_date, x.vaccine_name, x.dose_number ? `Dose ${x.dose_number}` : "", x));
   (d.documents || []).forEach((x) => push("Document", x.created_date, x.title || x.filename, x.category, x));
+  (d.scans || []).forEach((x) => push("Scan", x.completed_at || x.created_date, x.title, `${x.kind} · ${x.instance_count} images`, x));
   (d.certificates || []).forEach((x) => push("Certificate", x.issue_date || x.created_date, x.certificate_type, x.certificate_number, x));
   return items.sort((a, b) => (b.date || 0) - (a.date || 0));
 }
@@ -282,7 +285,7 @@ export function PatientProfile() {
   const { session } = useAuth();
   const q = useData(`/hospitals/patients/${id}`);
   const [modal, setModal] = useState(null);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(params.get("tab") || "overview");
   if (q.loading || q.error) return <><PageTitle title="Patient" /><Loading q={q} /></>;
   const d = q.data;
   const p = d.profile;
@@ -298,6 +301,7 @@ export function PatientProfile() {
     ["conditions", "Conditions", (d.diseases?.length || 0) + (d.allergies?.length || 0)],
     ["procedures", "Surgeries", d.surgeries?.length],
     ["results", "Reports & files", (d.reports?.length || 0) + (d.documents?.length || 0)],
+    ["scans", "Scans", d.scans?.length],
     ["immun", "Vaccinations", d.vaccinations?.length],
     ["certs", "Certificates", d.certificates?.length],
     ["stays", "Admissions & referrals", (d.admissions?.length || 0) + (d.referrals?.length || 0)],
@@ -349,7 +353,7 @@ export function PatientProfile() {
                     <span className={`tl-dot k-${e.kind.toLowerCase()}`} />
                     <div className="tl-body">
                       <div className="tl-top"><span className="tl-kind">{e.kind}</span><span className="tl-date">{fmtD(e.date)}</span></div>
-                      <div className="tl-title">{e.title}</div>
+                      <div className="tl-title">{e.kind === "Scan" ? <Link to={`/scans/${e.row.id}`}>{e.title}</Link> : e.title}</div>
                       {e.sub && <div className="tl-sub">{e.sub}</div>}
                     </div>
                     <SourceTag row={e.row} />
@@ -435,6 +439,13 @@ export function PatientProfile() {
           cols={[["Uploaded", (x) => fmtD(x.created_date)], ["Title", (x) => x.title || x.filename], ["Category", (x) => x.category],
             ["", (x) => <button className="btn ghost sm" onClick={() => api.download(`/documents/${x.id}/download`, x.filename).catch((e) => alert(e.message))}>Download</button>]]} />
       </>)}
+      {tab === "scans" && (
+        <div className="card section-gap-sm">
+          <div className="card-head"><h3>Scans</h3>
+            {session?.role !== "receptionist" && <button className="btn sm" onClick={() => setModal("scan")}>Upload scan</button>}</div>
+          <ScanList rows={d.scans} empty="No scans yet. Upload X-ray, CT or MRI images from a CD or folder." />
+        </div>
+      )}
       {tab === "immun" && <RecordTable rows={d.vaccinations} empty="No vaccinations."
         cols={[["Date", (x) => fmtD(x.vaccination_date)], ["Vaccine", (x) => x.vaccine_name], ["Dose", (x) => x.dose_number ?? "—"], ["Next due", (x) => fmtD(x.next_due_date)]]} />}
       {tab === "certs" && <RecordTable rows={d.certificates} empty="No certificates."
@@ -462,7 +473,7 @@ function RecordTable({ title, rows, cols, empty }) {
 }
 
 function RecordModal({ kind, citizenId, appointmentId, onClose }) {
-  const NEW = { visit: ["Visit note", VisitForm], vitals: ["Record vitals", VitalsForm], admission: ["Admit patient", AdmitForm], referral: ["Refer patient", ReferralForm] };
+  const NEW = { scan: ["Upload scan images", ScanUploadForm], visit: ["Visit note", VisitForm], vitals: ["Record vitals", VitalsForm], admission: ["Admit patient", AdmitForm], referral: ["Refer patient", ReferralForm] };
   if (NEW[kind]) {
     const [t, Form] = NEW[kind];
     return <Modal title={t} onClose={onClose}><Form citizenId={citizenId} appointmentId={appointmentId} onDone={onClose} /></Modal>;

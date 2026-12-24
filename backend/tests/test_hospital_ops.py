@@ -228,3 +228,59 @@ def test_waiting_room_screen_shows_tokens_not_names(client, city, ravi_id):
     assert client.delete(f"{H}/display-link", headers=city).json() == {"enabled": False}
     assert client.get(f"/api/v1/display/{link2['key']}").status_code == 404
     assert client.get(f"{H}/display-link", headers=city).json() == {"enabled": False}
+
+
+def test_scans_bulk_upload_view_and_consent(client, city, ravi_id, ravi):
+    import struct
+    from app.demo_scan import ct_series
+    I = "/api/v1/imaging"
+    files = ct_series(5)
+    files[3] = ct_series(1, compress=True)[0]  # a compressed slice from another series
+    _, desk = _add_staff(client, city, "receptionist", "desk11@cityhospital.in")
+    _, nurse = _add_staff(client, city, "nurse", "nurse11@cityhospital.in")
+    assert client.post(f"{I}/studies", headers=desk, json={"citizen_id": ravi_id}).status_code == 403
+    s = client.post(f"{I}/studies", headers=nurse, json={"citizen_id": ravi_id, "notes": "Rule out pneumonia"}).json()
+    assert s["status"] == "uploading"
+    up = lambda batch: client.post(f"{I}/studies/{s['id']}/files", headers=nurse,  # noqa: E731
+                                   files=[("files", (f"IM{i}", b, "application/dicom")) for i, b in batch])
+    r = up([(0, files[0]), (1, files[1]), (9, b"not a dicom file at all" * 10)]).json()
+    assert r["added"] == 2 and r["skipped"][0]["reason"] == "Not a DICOM file"
+    assert r["study"]["dicom_names"] == ["PATEL RAVI"]
+    # a retried batch only adds what is new
+    r = up([(1, files[1]), (2, files[2]), (3, files[3]), (4, files[4])]).json()
+    assert r["added"] == 3 and r["already_received"] == 1
+    # the patient doesn't see it before it is finished
+    assert s["id"] not in [e["ref_id"] for e in client.get("/api/v1/citizens/timeline", headers=ravi).json()]
+    done = client.post(f"{I}/studies/{s['id']}/complete", headers=nurse).json()
+    assert done["status"] == "ready" and done["instance_count"] == 5 and done["series_count"] == 2
+    assert done["title"] == "CT Chest" and done["kind"] == "CT scan" and done["study_date"] == "2026-12-24"
+    tl = [e for e in client.get("/api/v1/citizens/timeline", headers=ravi).json() if e["ref_id"] == s["id"]]
+    assert tl and tl[0]["kind"] == "scan" and tl[0]["title"] == "CT Chest" and "CT scan · 5 images in 2 series" in tl[0]["description"]
+    # the patient opens it, decodes a slice (Hounsfield units, int16), including the compressed one
+    d = client.get(f"{I}/studies/{s['id']}", headers=ravi).json()
+    assert d["patient"]["name"].startswith("Ravi") and sum(x["images"] for x in d["series"]) == 5
+    for series in d["series"]:
+        px = client.get(f"{I}/instances/{series['instances'][0]['id']}/pixels", headers=ravi)
+        assert px.status_code == 200 and px.content[:4] == b"CMBI"
+        n = struct.unpack("<I", px.content[4:8])[0]
+        import json as _j
+        meta = _j.loads(px.content[8:8 + n])
+        assert meta["dtype"] == "int16" and meta["rows"] == 128 and meta["wc"] == 40 and meta["min"] < -900
+        assert len(px.content) == 8 + n + 128 * 128 * 2
+    # reception never sees scans; another hospital only with the patient's consent
+    assert client.get(f"{I}/studies/{s['id']}", headers=desk).status_code == 403
+    metro = _login(client, "metro@test.in", "Metro@12345")
+    assert client.get(f"{I}/studies/{s['id']}", headers=metro).status_code == 403
+    assert s["id"] not in [x["id"] for x in client.get(f"{I}/studies?citizen_id={ravi_id}", headers=metro).json()]
+    assert client.get(f"{I}/instances/{d['series'][0]['instances'][0]['id']}/pixels", headers=metro).status_code == 403
+    prof = client.get(f"{H}/patients/{ravi_id}", headers=city).json()
+    assert s["id"] in [x["id"] for x in prof["scans"]]
+    assert client.get(f"{H}/patients/{ravi_id}", headers=desk).json()["scans"] == []
+    # finished scans can't be changed; an abandoned upload can be cancelled
+    assert client.post(f"{I}/studies/{s['id']}/files", headers=nurse,
+                       files=[("files", ("x", files[0], "application/dicom"))]).status_code == 409
+    s2 = client.post(f"{I}/studies", headers=nurse, json={"citizen_id": ravi_id}).json()
+    assert client.post(f"{I}/studies/{s2['id']}/complete", headers=nurse).status_code == 400
+    assert client.delete(f"{I}/studies/{s2['id']}", headers=nurse).status_code == 200
+    acts = client.get(f"{H}/activity", headers=city).json()
+    assert any(a["action"] == "record.imaging.created" for a in acts)

@@ -11,6 +11,7 @@ from .. import schemas, services
 from ..database import get_db
 from ..deps import actor_names, CurrentUser, get_current_citizen, get_current_user, write_audit
 from ..models import (
+    ImagingStudy,
     Address,
     Admission,
     Allergy,
@@ -329,6 +330,14 @@ def timeline(citizen: Citizen = Depends(get_current_citizen), db: Session = Depe
             kind="document", title=f"{doc.category}: {doc.title or doc.filename}",
             description=doc.description, date=doc.created_date,
             hospital=_hosp_name(db, doc.hospital_id), ref_id=doc.id))
+    from .imaging import kind_label, study_title
+    for st in db.query(ImagingStudy).filter(ImagingStudy.citizen_id == citizen.id, ImagingStudy.status == "ready"):
+        entries.append(schemas.TimelineEntry(
+            kind="scan", title=study_title(st),
+            description=f"{kind_label(st.modality)} · {st.instance_count} images in {st.series_count} series"
+                        + (f" · {st.notes}" if st.notes else ""),
+            date=st.completed_at or st.created_date, hospital=_hosp_name(db, st.hospital_id),
+            doctor=st.uploaded_by_name, ref_id=st.id))
     entries.sort(key=lambda e: e.date, reverse=True)
     return entries
 

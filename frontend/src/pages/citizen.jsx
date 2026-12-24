@@ -8,7 +8,7 @@ function Loading({ q }) { return q.loading ? <div className="card">Loading…</d
 
 const KIND_LABEL = { visit: "Visit", prescription: "Prescription", surgery: "Surgery", report: "Report",
   diagnosis: "Diagnosis", certificate: "Certificate", vaccination: "Vaccination", document: "Document",
-  vitals: "Vitals", admission: "Admission", discharge: "Discharge", referral: "Referral" };
+  vitals: "Vitals", admission: "Admission", discharge: "Discharge", referral: "Referral", scan: "Scan" };
 
 function greeting() {
   const h = new Date().getHours();
@@ -91,7 +91,7 @@ export function CitizenDashboard() {
                   <div className="tl-body">
                     <div className="tl-top"><span className="tl-kind">{KIND_LABEL[e.kind] || e.kind}</span>
                       <span className="tl-date">{new Date(e.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}</span></div>
-                    <div className="tl-title">{e.title}</div>
+                    <div className="tl-title">{e.kind === "scan" && e.ref_id ? <Link to={`/scans/${e.ref_id}`}>{e.title}</Link> : e.title}</div>
                     {e.description && <div className="tl-sub">{e.description}</div>}
                   </div>
                   {e.hospital && <span className="src-tag">{e.hospital}</span>}
@@ -460,7 +460,7 @@ export function AccessLogs() {
 const KIND_BADGE = {
   visit: "blue", prescription: "green", surgery: "amber", report: "gray",
   diagnosis: "red", certificate: "green", document: "blue", vaccination: "green",
-  vitals: "gray", admission: "amber", discharge: "green", referral: "blue",
+  vitals: "gray", admission: "amber", discharge: "green", referral: "blue", scan: "amber",
 };
 
 function histDate(v) {
@@ -524,6 +524,7 @@ export function History() {
                 <span className="muted" style={{ fontSize: 13 }}>{histDate(e.date)}</span>
               </div>
               {e.description && <div style={{ fontSize: 14 }}>{e.description}</div>}
+              {e.kind === "scan" && e.ref_id && <div style={{ margin: "10px 0 4px" }}><Link className="btn sm" to={`/scans/${e.ref_id}`}>View scan images</Link></div>}
               {e.details?.length > 0 && (
                 <dl className="note-dl">{e.details.map((r, k) => <div key={k}><dt>{r.label}</dt><dd>{r.value}</dd></div>)}</dl>
               )}

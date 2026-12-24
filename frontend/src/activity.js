@@ -43,6 +43,8 @@ const EXACT = {
   "record.admission.created": ["Admitted the patient", "add"],
   "record.admission.discharged": ["Discharged the patient", "add"],
   "record.referral.created": ["Referred the patient", "add"],
+  "record.imaging.created": ["Uploaded scan images", "add"],
+  "imaging.viewed": ["Opened scan images", "view"],
   "referral.seen": ["Saw a referral", "view"],
   "referral.closed": ["Closed a referral", "view"],
   "visit.printed": ["Printed a visit note", "view"],
