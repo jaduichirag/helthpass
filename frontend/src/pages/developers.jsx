@@ -199,7 +199,7 @@ curl ${H} "$HP/Patient?phone=9990000001"`}</Code>
               <Code label="new patient">{`curl -X POST $HP/Patient ${HJ} \\
   -d '{
   "resourceType": "Patient",
-  "identifier": [{ "system": "https://healthpass.in/fhir/sid/aadhaar", "value": "123412341234" }],
+  "identifier": [{ "system": "https://caremybit.in/fhir/sid/aadhaar", "value": "123412341234" }],
   "name": [{ "given": ["Asha"], "family": "Kumar" }],
   "gender": "female", "birthDate": "1990-01-02",
   "telecom": [{ "system": "phone", "value": "9820012345" }]

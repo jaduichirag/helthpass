@@ -45,12 +45,15 @@ from .models import (
     Visit,
 )
 
-SID_HEALTHPASS = "https://healthpass.in/fhir/sid/healthpass-id"
-SID_AADHAAR = "https://healthpass.in/fhir/sid/aadhaar"
-SID_PRESCRIPTION = "https://healthpass.in/fhir/sid/prescription-number"
-SID_REPORT = "https://healthpass.in/fhir/sid/report-number"
-SID_HOSPITAL = "https://healthpass.in/fhir/sid/hospital-code"
-EXT = "https://healthpass.in/fhir/StructureDefinition/"
+SID_HEALTHPASS = "https://caremybit.in/fhir/sid/healthpass-id"
+SID_AADHAAR = "https://caremybit.in/fhir/sid/aadhaar"
+SID_PRESCRIPTION = "https://caremybit.in/fhir/sid/prescription-number"
+SID_REPORT = "https://caremybit.in/fhir/sid/report-number"
+SID_HOSPITAL = "https://caremybit.in/fhir/sid/hospital-code"
+EXT = "https://caremybit.in/fhir/StructureDefinition/"
+# The same identifiers under the app's earlier name, still accepted in searches.
+OLD_SID_HEALTHPASS = "https://healthpass.in/fhir/sid/healthpass-id"
+OLD_SID_AADHAAR = "https://healthpass.in/fhir/sid/aadhaar"
 EXT_RECORDED_BY = EXT + "recorded-by"
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 
@@ -238,7 +241,7 @@ def patient(c: Citizen) -> dict:
 def patient_input(res: dict) -> dict:
     """Fields to register a patient from a FHIR Patient."""
     aadhaar = next((i.get("value") for i in res.get("identifier") or []
-                    if i.get("system") == SID_AADHAAR), None)
+                    if i.get("system") in (SID_AADHAAR, OLD_SID_AADHAAR)), None)
     name = (res.get("name") or [{}])[0]
     given = " ".join(name.get("given") or []) or None
     phone = next((t.get("value") for t in res.get("telecom") or []

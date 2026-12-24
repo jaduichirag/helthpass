@@ -2,6 +2,13 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import "./styles.css";
+
+// The app's address is caremybit.in. Anyone opening the old Render address is sent
+// there, to the same page, so the old address never shows in links, QR codes or TV steps.
+const OLD_HOSTS = ["healthpass-app.onrender.com"];
+if (OLD_HOSTS.includes(window.location.hostname)) {
+  window.location.replace("https://caremybit.in" + window.location.pathname + window.location.search + window.location.hash);
+}
 import { AuthProvider, useAuth } from "./auth";
 import { Protected, BusyBar } from "./components";
 
