@@ -12,7 +12,7 @@ from jose import jwt
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
-from .. import ratelimit, schemas, services
+from .. import contact, ratelimit, schemas, services
 from ..config import settings
 from ..database import get_db
 from ..deps import CurrentUser, oauth2_scheme, end_all_sessions, get_current_user, revoke_token, session_user, write_audit
@@ -73,8 +73,17 @@ def register_citizen(body: schemas.CitizenRegisterRequest, db: Session = Depends
     for c in existing:
         if services.aadhaar.matches(c.aadhaar_encrypted, body.aadhaar_number):
             raise HTTPException(status.HTTP_409_CONFLICT, "Aadhaar already registered")
-    if db.query(User).filter(User.mobile_number == body.mobile_number, User.user_type == "citizen").first():
-        raise HTTPException(status.HTTP_409_CONFLICT, "Mobile number already registered")
+    mobile = contact.clean_mobile(body.mobile_number)
+    other = contact.holder_of(db, mobile)
+    if other and contact.used_recently(other):
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "Mobile number already registered. Log in instead. If this is your new number and "
+                            "the account isn't yours, a CareMyBit hospital reception can help.")
+    if other and not body.take_over:
+        raise contact.TakeOverNeeded(
+            "This number is on an older CareMyBit account that hasn't been used for a while. If you got this "
+            "number recently (a new SIM), confirm it to continue. The other person keeps their ID and records.")
+    body.mobile_number = mobile
 
     services.otp.send(body.mobile_number)
     token = _registration_token(
@@ -87,6 +96,7 @@ def register_citizen(body: schemas.CitizenRegisterRequest, db: Session = Depends
             "dob": body.dob.isoformat() if body.dob else None,
             "gender": body.gender,
             "blood_group": body.blood_group,
+            "take_over": bool(other),
         }
     )
     return schemas.MessageResponse(
@@ -104,6 +114,10 @@ def verify_otp(body: schemas.OTPVerifyRequest, db: Session = Depends(get_db), re
     if not payload or payload.get("type") != "register":
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired registration token")
     profile = payload["profile"]
+    try:
+        body.mobile_number = contact.clean_mobile(body.mobile_number)
+    except HTTPException:
+        pass
     if profile["mobile_number"] != body.mobile_number:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Mobile number mismatch")
     if not services.otp.verify(body.mobile_number, body.otp):
@@ -111,7 +125,8 @@ def verify_otp(body: schemas.OTPVerifyRequest, db: Session = Depends(get_db), re
     aadhaar_number = services.aadhaar.decrypt(profile.get("aadhaar_enc"))
     if not aadhaar_number:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired registration token")
-    if db.query(User).filter(User.mobile_number == body.mobile_number, User.user_type == "citizen").first():
+    other = contact.holder_of(db, body.mobile_number)
+    if other and (contact.used_recently(other) or not profile.get("take_over")):
         raise HTTPException(status.HTTP_409_CONFLICT, "Mobile number already registered")
 
     user = User(user_type="citizen", mobile_number=profile["mobile_number"], status="active")
@@ -131,6 +146,9 @@ def verify_otp(body: schemas.OTPVerifyRequest, db: Session = Depends(get_db), re
         blood_group=profile.get("blood_group"),
     )
     db.add(citizen)
+    db.flush()
+    if other:
+        contact.release(db, other, request, user.id, "new_registration")
     db.commit()
     db.refresh(citizen)
     write_audit(db, user_id=user.id, role="citizen", action="citizen.registered", request=request)
@@ -145,6 +163,12 @@ def request_login_otp(body: schemas.RequestOTPRequest, db: Session = Depends(get
     user = _find_user_by_identifier(db, body.identifier)
     # Same answer whether or not the account exists, so the endpoint cannot be
     # used to find out who is registered.
+    if body.channel == "email":
+        if user and user.user_type == "citizen" and user.email and user.status != "suspended":
+            code = services.otp.send(f"email-login:{user.id}")
+            services.email.send(user.email, "Your CareMyBit login code", f"Your login code is {code}. It works for 5 minutes.")
+        return schemas.MessageResponse(message="If this account has an email, a code has been sent to it",
+                                       detail="Demo mode: use 123456" if settings.demo_otp else None)
     if user and user.mobile_number and user.status != "suspended":
         services.otp.send(user.mobile_number)
     return schemas.MessageResponse(
@@ -178,8 +202,22 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db), request: Re
     authed = False
     if user.user_type == "citizen":
         # Citizens authenticate by OTP (mobile/CareMyBit ID + OTP)
-        if body.otp and user.mobile_number and services.otp.verify(user.mobile_number, body.otp):
-            authed = True
+        if body.otp and body.channel == "email":
+            authed = bool(user.email) and services.otp.verify(f"email-login:{user.id}", body.otp)
+        elif body.otp and user.mobile_number:
+            # A long-unused account may have a number the operator gave to someone new:
+            # ask for the date of birth before opening the records.
+            c = db.query(Citizen).filter(Citizen.user_id == user.id).first()
+            if c and c.dob and contact.is_stale(user):
+                if not body.dob:
+                    raise HTTPException(status.HTTP_428_PRECONDITION_REQUIRED,
+                                        "This account hasn't been used for a while. Confirm your date of birth.")
+                if body.dob != c.dob:
+                    write_audit(db, user_id=user.id, role="citizen", action="auth.dob_mismatch", request=request)
+                    raise HTTPException(status.HTTP_401_UNAUTHORIZED,
+                                        "The date of birth doesn't match. If you got this number recently, it may "
+                                        "have belonged to someone else: create your own CareMyBit ID with it.")
+            authed = services.otp.verify(user.mobile_number, body.otp)
         elif body.password and user.password_hash and verify_password(body.password, user.password_hash):
             authed = True  # optional password fallback
     else:

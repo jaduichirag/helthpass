@@ -171,7 +171,10 @@ async function request(method, path, body, auth = true, opts = {}) {
   }
   if (!res.ok) {
     const msg = (data && (data.detail || data.message)) || `Request failed (${res.status})`;
-    throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+    const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+    err.status = res.status;
+    err.code = data && data.code;   // e.g. "take_over": the number is on an old, unused account
+    throw err;
   }
   if (method === "GET" && auth) offline.remember(path, data);
   return data;

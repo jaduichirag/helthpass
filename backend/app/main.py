@@ -19,6 +19,7 @@ from .models import FeatureToggle
 from .security import decode_token
 from .fhir import outcome
 from .routers import (
+    account,
     admin,
     api_keys,
     auth,
@@ -152,6 +153,8 @@ async def _http_errors(request: Request, exc: StarletteHTTPException):
         code = getattr(exc, "issue_code", None) or _FHIR_CODES.get(exc.status_code, "processing")
         return JSONResponse(outcome(str(exc.detail), code), status_code=exc.status_code,
                             media_type="application/fhir+json", headers=getattr(exc, "headers", None))
+    if getattr(exc, "code", None) == "take_over":   # the page shows "This is my new number"
+        return JSONResponse({"detail": exc.detail, "code": "take_over"}, status_code=exc.status_code)
     return await http_exception_handler(request, exc)
 
 
@@ -233,3 +236,4 @@ app.include_router(mydata.hospital_router)
 app.include_router(setup.router)
 app.include_router(billing.router)
 app.include_router(billing.citizen_router)
+app.include_router(account.router)

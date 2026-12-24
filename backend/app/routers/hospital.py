@@ -13,6 +13,7 @@ from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from . import imaging as imaging_router
+from .account import DeskMobileChange, desk_change
 from .. import care_access, ratelimit, schemas, services
 from ..database import get_db
 from ..deps import (CLINICAL_ROLES, HOSPITAL_ROLES, actor_names, require_active_staff, staff_hospital, staff_member,
@@ -221,6 +222,22 @@ def search_patients(
         )
         for c in matches
     ]
+
+
+@router.post("/patients/{citizen_id}/mobile")
+def desk_change_mobile(
+    citizen_id: str,
+    body: DeskMobileChange,
+    current: CurrentUser = Depends(allowed("patients.register")),
+    db: Session = Depends(get_db),
+    request: Request = None,
+):
+    """Reception updates a patient's number: the patient shows their card and photo ID,
+    and reads out the OTP sent to the new number."""
+    c = db.get(Citizen, citizen_id)
+    if not c:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Patient not found")
+    return desk_change(db, c, body, request, current, "hospital")
 
 
 @router.post("/patients/register", response_model=schemas.PatientSearchResult)

@@ -28,15 +28,20 @@ function PatientLogin({ onDone, setNote }) {
   const [identifier, setId] = useState("");
   const [otp, setOtp] = useState("");
   const [otpSent, setOtpSent] = useState(false);
+  const [byEmail, setByEmail] = useState(false);
+  const [askDob, setAskDob] = useState(false);
+  const [dob, setDob] = useState("");
+  const [lost, setLost] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const { demo_otp } = usePublicConfig();
-  const sendOtp = async () => {
+  const sendOtp = async (email = byEmail) => {
     setErr(""); setNote("");
     try {
-      await api.post("/auth/request-otp", { identifier: identifier.trim() }, false);
+      await api.post("/auth/request-otp", { identifier: identifier.trim(), channel: email ? "email" : undefined }, false);
       setOtpSent(true);
-      setNote(demo_otp ? t("If this number is registered, an OTP has been sent. Demo mode: use 123456.")
+      setNote(email ? (demo_otp ? t("If this account has an email, a code has been sent to it. Demo mode: use 123456.") : t("If this account has an email, a code has been sent to it."))
+        : demo_otp ? t("If this number is registered, an OTP has been sent. Demo mode: use 123456.")
         : t("If this number is registered, an OTP has been sent to it."));
     } catch (e) { setErr(e.message); }
   };
@@ -44,27 +49,50 @@ function PatientLogin({ onDone, setNote }) {
     e.preventDefault(); if (busy) return; setErr(""); setBusy(true);
     try {
       if (!otpSent) await sendOtp();
-      else onDone(await api.post("/auth/login", { identifier: identifier.trim(), otp: otp.trim() }, false));
-    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+      else onDone(await api.post("/auth/login", { identifier: identifier.trim(), otp: otp.trim(),
+        channel: byEmail ? "email" : undefined, dob: askDob && dob ? dob : undefined }, false));
+    } catch (e) {
+      if (e.status === 428) { setAskDob(true); setErr(""); setNote(e.message); }
+      else setErr(e.message);
+    } finally { setBusy(false); }
   };
+  const useEmail = () => { setByEmail(true); setLost(false); setOtpSent(false); setOtp(""); if (identifier.trim()) sendOtp(true); };
   return (
     <section className="login-half" aria-labelledby="lh-patient">
       <div className="login-kick">{t("Patients")}</div>
-      <h2 id="lh-patient">{t("Log in with your mobile")}</h2>
-      <p className="login-desc">{t("We send a 6-digit OTP to your phone.")}</p>
+      <h2 id="lh-patient">{byEmail ? t("Log in with a code by email") : t("Log in with your mobile")}</h2>
+      <p className="login-desc">{byEmail ? t("Enter your CareMyBit ID. We email a 6-digit code to the email on your account.") : t("We send a 6-digit OTP to your phone.")}</p>
       {err && <div className="error">{err}</div>}
       <form onSubmit={submit}>
-        <label htmlFor="pl-id">{t("Mobile number or CareMyBit ID")}</label>
-        <input id="pl-id" value={identifier} onChange={(e) => { setId(e.target.value); setOtpSent(false); }}
-          placeholder="99900 00001" inputMode="text" autoComplete="username" required />
+        <label htmlFor="pl-id">{byEmail ? t("CareMyBit ID or email") : t("Mobile number or CareMyBit ID")}</label>
+        <input id="pl-id" value={identifier} onChange={(e) => { setId(e.target.value); setOtpSent(false); setAskDob(false); }}
+          placeholder={byEmail ? "HP-IND-GJ-2026-00000001" : "99900 00001"} inputMode="text" autoComplete="username" required />
         {otpSent && (<>
-          <label htmlFor="pl-otp">{t("OTP")}</label>
+          <label htmlFor="pl-otp">{byEmail ? t("Code from your email") : t("OTP")}</label>
           <input id="pl-otp" value={otp} onChange={(e) => setOtp(e.target.value)} placeholder={t("6-digit code")}
             inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus required />
         </>)}
-        <button className="btn btn-block login-btn" disabled={busy}>{otpSent ? t("Log in") : t("Send OTP")}</button>
-        {otpSent && <button type="button" className="linkbtn" onClick={sendOtp}>{t("Resend OTP")}</button>}
+        {askDob && (<>
+          <label htmlFor="pl-dob">{t("Your date of birth")}</label>
+          <input id="pl-dob" type="date" value={dob} onChange={(e) => setDob(e.target.value)} max={new Date().toISOString().slice(0, 10)} required autoFocus />
+        </>)}
+        <button className="btn btn-block login-btn" disabled={busy}>{otpSent ? t("Log in") : byEmail ? t("Send code") : t("Send OTP")}</button>
+        {otpSent && <button type="button" className="linkbtn" onClick={() => sendOtp()}>{byEmail ? t("Resend code") : t("Resend OTP")}</button>}
       </form>
+      <div className="login-foot">
+        {byEmail ? <button type="button" className="linkbtn" onClick={() => { setByEmail(false); setOtpSent(false); }}>{t("Use my mobile instead")}</button>
+          : <button type="button" className="linkbtn" onClick={() => setLost(!lost)} aria-expanded={lost}>{t("Lost your number or changed SIM?")}</button>}
+      </div>
+      {lost && (
+        <div className="lost-box">
+          <b>{t("Your ID and records are safe. Three ways back in:")}</b>
+          <ol>
+            <li>{t("If you added an email:")} <button type="button" className="linkbtn" onClick={useEmail}>{t("get a code by email")}</button>{t(", then add your new number in Security.")}</li>
+            <li>{t("Visit any CareMyBit hospital reception with your CareMyBit card and a photo ID. They update your number in a minute.")}</li>
+            <li>{t("Or contact CareMyBit support with your CareMyBit ID.")}</li>
+          </ol>
+        </div>
+      )}
       <div className="login-foot">{t("New here?")} <Link to="/register">{t("Create your CareMyBit ID")}</Link></div>
     </section>
   );
@@ -151,18 +179,22 @@ export function Register() {
   const [token, setToken] = useState("");
   const [otp, setOtp] = useState("");
   const [err, setErr] = useState("");
+  const [takeOver, setTakeOver] = useState(null);   // null: not asked; false: asked; true: confirmed
   const { demo_otp } = usePublicConfig();
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const set = (k) => (e) => { setForm({ ...form, [k]: e.target.value }); if (k === "mobile_number") setTakeOver(null); };
 
   const start = async (e) => {
     e.preventDefault(); setErr("");
     try {
-      const payload = { ...form };
+      const payload = { ...form, take_over: !!takeOver };
       if (!payload.dob) delete payload.dob;
       const res = await api.post("/auth/register", payload, false);
       const t = (res.detail || "").replace("registration_token=", "");
       setToken(t); setStep(2);
-    } catch (e) { setErr(e.message); }
+    } catch (e) {
+      if (e.code === "take_over") setTakeOver(false);
+      setErr(e.message);
+    }
   };
   const verify = async (e) => {
     e.preventDefault(); setErr("");
@@ -186,6 +218,12 @@ export function Register() {
           <input value={form.aadhaar_number} onChange={set("aadhaar_number")} maxLength={12} placeholder="111122223333" required />
           <label>{t("Mobile number")}</label>
           <input value={form.mobile_number} onChange={set("mobile_number")} placeholder="9990000009" required />
+          {takeOver !== null && (
+            <label className="fam-check take-over">
+              <input type="checkbox" checked={!!takeOver} onChange={(e) => setTakeOver(e.target.checked)} required />
+              {t("Yes, this is my new number (new SIM). Move it to my new CareMyBit ID.")}
+            </label>
+          )}
           <div className="row">
             <div><label>{t("Date of birth")}</label><input type="date" value={form.dob} onChange={set("dob")} /></div>
             <div><label>{t("Gender")}</label>

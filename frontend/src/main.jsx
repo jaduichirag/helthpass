@@ -38,6 +38,7 @@ import { HospitalSetup } from "./pages/setup";
 import { BillingDesk, PriceList, PrintBill, PrintDayTotals, MyBills } from "./pages/billing";
 import { AppStart, UpdateReady } from "./install";
 import { VerifierVerify, VerifierRequests, VerifierHistory } from "./pages/verifier";
+import { SupportPage } from "./pages/contact";
 import {
   AdminDashboard, AdminHospitals, AdminDoctors, AdminVerifiers, AdminUsers,
   AdminAudit, AdminPermissions,
@@ -132,6 +133,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/a/verifiers" element={<Protected roles={A}><AdminVerifiers /></Protected>} />
           <Route path="/a/permissions" element={<Protected roles={A}><AdminPermissions /></Protected>} />
           <Route path="/a/users" element={<Protected roles={A}><AdminUsers /></Protected>} />
+          <Route path="/a/support" element={<Protected roles={["admin"]}><SupportPage /></Protected>} />
           <Route path="/a/audit" element={<Protected roles={A}><AdminAudit /></Protected>} />
 
           <Route path="/security" element={<Protected><Security /></Protected>} />

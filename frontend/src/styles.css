@@ -986,3 +986,16 @@ button.tab.active { background: #fff; color: var(--blue-dark); }
 small.block { display: block; font-size: 12px; }
 .carer-note { margin-top: 12px; }
 .badge.orange { background: #fff4e5; color: #b45309; }
+.lost-box { background: #f3f8ff; border-radius: 12px; padding: 12px 14px; font-size: 13.5px; color: #33507a; margin-top: 10px; line-height: 1.5; }
+.lost-box ol { margin: 6px 0 0; padding-left: 18px; }
+.lost-box li { margin: 4px 0; }
+.lost-box .linkbtn { margin: 0; font-size: inherit; padding: 0; }
+.contact-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid #eef2f6; }
+.contact-row:first-of-type { border-top: 0; }
+.contact-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.contact-row small { color: var(--muted); font-size: 12.5px; }
+.contact-row b { overflow-wrap: anywhere; }
+.contact-row .hint-warn { color: #b45309; }
+.fam-check.take-over { background: #fff4e5; border-radius: 10px; padding: 10px 12px; color: #7a4a0c; }
+.fam-check.id-check { background: #f3f8ff; border-radius: 10px; padding: 10px 12px; margin-top: 0; }
+.ph-actions { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; justify-content: flex-end; }

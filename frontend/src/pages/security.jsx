@@ -4,6 +4,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { PageTitle, Modal, IDLE_MINUTES, PageLoader } from "../components";
 import { useData } from "../hooks";
+import { LoginDetails } from "./contact";
 
 function Loading({ q }) {
   return q.loading && !q.data ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null;
@@ -21,6 +22,7 @@ const PROTECTIONS = {
     ["Every access is logged", "Each time a hospital or verifier opens your records it appears in your access log."],
     ["Aadhaar is encrypted", "Your Aadhaar number is stored with AES-256 encryption and never shown in full."],
     ["One-time codes", "You sign in with a code sent to your phone. A code works once, for 5 minutes."],
+    ["Your number stays yours", "Changing your number needs an OTP on the new number. If a long-unused number is given to someone new, they are asked your date of birth and cannot open your records."],
   ],
   staff: [
     ["Approved hospitals only", "Patient records unlock only after the platform verifies your hospital and doctor accounts."],
@@ -57,6 +59,7 @@ export function Security() {
         <button className="btn ghost" onClick={() => setConfirmAll(true)}>Sign out of all devices</button>
       </PageTitle>
       {err && <div className="error">{err}</div>}
+      <LoginDetails />
       <Loading q={q} />
       {d && (
         <>

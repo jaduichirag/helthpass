@@ -19,6 +19,7 @@ class CitizenRegisterRequest(BaseModel):
     dob: date | None = None
     gender: str | None = None
     blood_group: str | None = None
+    take_over: bool = False   # the number is on an old, unused account and this is my new SIM
 
 
 class OTPVerifyRequest(BaseModel):
@@ -33,10 +34,13 @@ class LoginRequest(BaseModel):
     identifier: str = Field(max_length=255)
     password: str | None = Field(default=None, max_length=128)
     otp: str | None = Field(default=None, max_length=10)
+    channel: str | None = Field(default=None, max_length=10)   # "email": the code was sent to email
+    dob: date | None = None   # asked for an account not used for a long time (recycled numbers)
 
 
 class RequestOTPRequest(BaseModel):
     identifier: str = Field(max_length=255)
+    channel: str | None = Field(default=None, max_length=10)   # "email" for patients who lost their phone
 
 
 class TokenResponse(BaseModel):

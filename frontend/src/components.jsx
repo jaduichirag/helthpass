@@ -72,7 +72,7 @@ const NAV = {
   admin: [
     ["Overview", [["/a/dashboard", "Dashboard"], ["/a/audit", "Audit log"]]],
     ["Approvals", [["/a/hospitals", "Hospitals"], ["/a/doctors", "Doctors"], ["/a/verifiers", "Verifiers"]]],
-    ["Platform", [["/a/users", "Users"], ["/a/permissions", "Permissions"]]],
+    ["Platform", [["/a/users", "Users"], ["/a/support", "Patient support"], ["/a/permissions", "Permissions"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
   government: [

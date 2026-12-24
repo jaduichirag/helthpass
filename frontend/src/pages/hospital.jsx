@@ -9,6 +9,7 @@ import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDesk
 import { ScanList, ScanUploadForm } from "./imaging";
 import { useSetup } from "../setup";
 import { QrScanner, ScanButton } from "../qr/QrScanner";
+import { DeskMobileButton } from "./contact";
 import { parseScan, findPatientByScan } from "../qr/parse";
 import { t } from "../i18n";
 
@@ -387,7 +388,10 @@ export function PatientProfile() {
             {p.organ_donor && <span>Organ donor</span>}
           </div>
         </div>
-        <div className="ph-actions"><AddRecordMenu onPick={setModal} role={session?.role} /></div>
+        <div className="ph-actions">
+          {["hospital_admin", "receptionist"].includes(session?.role) && <DeskMobileButton citizenId={id} name={p.first_name} />}
+          <AddRecordMenu onPick={setModal} role={session?.role} />
+        </div>
       </div>
       {appt && (
         <div className="alert-strip info">
@@ -707,6 +711,7 @@ function FrontDeskProfile({ d, id, reload }) {
             <span className="blood">{p.blood_group || "Blood group —"}</span>
           </div>
         </div>
+        <div className="ph-actions"><DeskMobileButton citizenId={id} name={p.first_name} /></div>
       </div>
       <CarerNote family={d.family} />
       {d.access && <AccessPanel citizenId={id} access={d.access} onChange={reload} />}
