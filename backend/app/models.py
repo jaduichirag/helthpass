@@ -708,3 +708,16 @@ class ImagingInstance(Base):
     size_bytes: Mapped[int | None] = mapped_column(Integer)
     file_path: Mapped[str] = mapped_column(Text)
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class IdempotencyRecord(Base):
+    """The answer to a write sent with an Idempotency-Key, so a retry (for example a
+    change saved offline and sent again after a dropped connection) is not applied twice."""
+    __tablename__ = "idempotency_records"
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str | None] = mapped_column(String(36))
+    method: Mapped[str] = mapped_column(String(8))
+    path: Mapped[str] = mapped_column(String(255))
+    status_code: Mapped[int] = mapped_column(Integer)
+    body: Mapped[str | None] = mapped_column(Text)
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)

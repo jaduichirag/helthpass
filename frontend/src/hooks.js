@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { api } from "./api";
+import { onSynced } from "./offline";
 
 export function useData(path) {
   const [data, setData] = useState(null);
@@ -13,6 +14,8 @@ export function useData(path) {
       .finally(() => setLoading(false));
   }, [path]);
   useEffect(() => { reload(); }, [reload]);
+  // Offline changes were just sent: show the server's version.
+  useEffect(() => onSynced(reload), [reload]);
   return { data, loading, error, reload };
 }
 

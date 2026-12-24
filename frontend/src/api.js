@@ -1,4 +1,5 @@
 // Lightweight fetch wrapper with JWT handling. No external HTTP deps.
+import * as offline from "./offline";
 const TOKEN_KEY = "hp_access";
 const REFRESH_KEY = "hp_refresh";
 const SESSION_KEY = "hp_session";
@@ -8,6 +9,7 @@ const SESSION_KEY = "hp_session";
 export const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "") + "/api/v1";
 
 export function saveSession(data) {
+  offline.keepOnlyUser(data.user_id);
   localStorage.setItem(TOKEN_KEY, data.access_token);
   localStorage.setItem(REFRESH_KEY, data.refresh_token);
   localStorage.setItem(
@@ -59,7 +61,7 @@ async function refreshSession() {
         localStorage.setItem(REFRESH_KEY, data.refresh_token);
         return true;
       })
-      .catch(() => false)
+      .catch(() => null)   // no connection: not a reason to log out
       .finally(() => setTimeout(() => { refreshing = null; }, 0));
   }
   return refreshing;
@@ -82,18 +84,42 @@ export async function authedFetch(path, init = {}, auth = true) {
   };
   let res = await go();
   if (res.status === 401 && auth && localStorage.getItem(TOKEN_KEY) && !path.startsWith("/auth/")) {
-    if (await refreshSession()) res = await go();
+    const ok = await refreshSession();
+    if (ok) res = await go();
+    else if (ok === null) throw new TypeError("Offline");
     else sessionEnded();
   }
   return res;
 }
 
-async function request(method, path, body, auth = true) {
-  const res = await authedFetch(path, {
-    method,
-    headers: { "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  }, auth);
+const UNREACHABLE = [502, 503, 504];  // the server is down or still waking up
+
+async function request(method, path, body, auth = true, opts = {}) {
+  // Work that can be done offline gets a request ID, so sending it twice is harmless.
+  const kind = auth && method !== "GET" ? offline.offlineKind(method, path) : null;
+  const key = kind ? offline.newKey() : null;
+  const save = () => offline.queueWrite({ method, path, body, key, kind, label: opts.label, preview: opts.preview });
+  if (kind && await offline.hasPending()) return save();   // keep the order of earlier offline changes
+  const fromCache = async () => {
+    const hit = await offline.recall(path);
+    if (hit) { offline.servedFromCache(hit.at); return hit.data; }
+    throw new Error("You're offline, and this page hasn't been opened on this device before.");
+  };
+  let res;
+  try {
+    const headers = { "Content-Type": "application/json" };
+    if (key) headers["Idempotency-Key"] = key;
+    res = await authedFetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined }, auth);
+  } catch {
+    offline.setOnline(false);
+    if (method === "GET" && auth) return fromCache();
+    if (kind) return save();
+    throw new Error("You're offline. This needs the internet; try again when it's back.");
+  }
+  if (UNREACHABLE.includes(res.status)) {
+    if (method === "GET" && auth) { try { return await fromCache(); } catch { /* fall through to the error */ } }
+    if (kind) return save();
+  } else offline.setOnline(true);
   let data = null;
   const text = await res.text();
   if (text) {
@@ -107,6 +133,7 @@ async function request(method, path, body, auth = true) {
     const msg = (data && (data.detail || data.message)) || `Request failed (${res.status})`;
     throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
   }
+  if (method === "GET" && auth) offline.remember(path, data);
   return data;
 }
 
@@ -146,10 +173,12 @@ async function uploadFile(path, formData) {
 
 export const api = {
   get: (p) => request("GET", p),
-  post: (p, b, auth = true) => request("POST", p, b, auth),
-  put: (p, b) => request("PUT", p, b),
-  patch: (p, b) => request("PATCH", p, b),
+  post: (p, b, auth = true, opts) => request("POST", p, b, auth, opts),
+  put: (p, b, opts) => request("PUT", p, b, true, opts),
+  patch: (p, b, opts) => request("PATCH", p, b, true, opts),
   del: (p) => request("DELETE", p),
   download: downloadFile,
   upload: uploadFile,
 };
+
+offline.configure((path, init) => authedFetch(path, init));

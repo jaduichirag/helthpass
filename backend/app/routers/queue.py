@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from .. import schemas
 from ..database import get_db
-from ..deps import (CLINICAL_ROLES, HOSPITAL_ROLES, CurrentUser, get_current_citizen, get_current_hospital,
+from ..deps import (action_time, CLINICAL_ROLES, HOSPITAL_ROLES, CurrentUser, get_current_citizen, get_current_hospital,
                     require_active_staff, require_roles, staff_hospital, write_audit)
 from ..models import Appointment, Admission, Citizen, Doctor, DoctorAffiliation, Hospital, Notification, Visit
 
@@ -150,7 +150,7 @@ def book(
     if not c:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Patient not found")
     d = _check_doctor(db, hospital, body.doctor_id)
-    now = _utcnow()
+    now = action_time(request).replace(tzinfo=None)
     a = Appointment(citizen_id=c.id, hospital_id=hospital.id, doctor_id=d.id if d else None,
                     department=body.department, reason=body.reason, created_by_user_id=current.id,
                     kind="walk_in" if body.walk_in else "booked", updated_date=now)
@@ -231,7 +231,7 @@ def set_status(
     db: Session = Depends(get_db),
 ):
     a = _get(db, hospital, appt_id)
-    now = _utcnow()
+    now = action_time(request).replace(tzinfo=None)
     act = body.action
     allowed = {
         "check_in": ("scheduled",), "start": ("scheduled", "waiting"), "complete": ("waiting", "in_consultation"),

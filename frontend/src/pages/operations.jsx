@@ -76,10 +76,15 @@ export function BookModal({ walkIn, patient, onClose }) {
   const save = async () => {
     setErr(""); setBusy(true);
     try {
+      const doc = doctors.find((d) => d.id === f.doctor_id);
+      // What the queue shows for this walk-in if it has to wait offline for the server.
+      const preview = { patient: { citizen_id: p.citizen_id, name: p.name, healthpass_id: p.healthpass_id, age: p.age, gender: p.gender },
+        doctor: doc ? { id: doc.id, name: `Dr. ${doc.first_name} ${doc.last_name || ""}`.trim(), specialization: doc.specialization } : null,
+        department: f.department || null, reason: f.reason || null };
       const r = await api.post("/hospitals/appointments", {
         citizen_id: p.citizen_id, doctor_id: f.doctor_id || null, department: f.department || null,
         reason: f.reason || null, walk_in: !!walkIn, scheduled_at: walkIn ? null : new Date(f.when).toISOString(),
-      });
+      }, true, { preview, label: `${walkIn ? "Walk-in" : "Appointment"}: ${p.name}` });
       onClose(r);
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
@@ -146,6 +151,8 @@ function ChangeModal({ appt, onClose }) {
 }
 
 // ------------------------------------------------------------------ the queue
+const STATUS_ACTION = { check_in: "Check in", start: "Start consultation", complete: "Done", cancel: "Cancel", no_show: "No-show", reopen: "Reopen" };
+
 export function Queue() {
   const { session } = useAuth();
   const role = session?.role;
@@ -171,7 +178,7 @@ export function Queue() {
     setErr("");
     if (action === "cancel" && !window.confirm(`Cancel ${a.patient?.name}'s appointment? The patient is told.`)) return;
     try {
-      await api.post(`/hospitals/appointments/${a.id}/status`, { action });
+      await api.post(`/hospitals/appointments/${a.id}/status`, { action }, true, { label: `${STATUS_ACTION[action] || "Queue update"}: ${a.patient?.name || "patient"}` });
       if (action === "start") return nav(`/h/patients/${a.patient.citizen_id}?appt=${a.id}`);
       q.reload();
     } catch (x) { setErr(x.message); }
@@ -210,11 +217,12 @@ export function Queue() {
               const closed = ["completed", "cancelled", "no_show"].includes(a.status);
               return (
                 <li key={a.id} className={`q-${a.status}`}>
-                  <div className="q-token">{a.token_number ? <><small>Token</small><b>{a.token_number}</b></> : <><small>{a.kind === "walk_in" ? "Walk-in" : "At"}</small><b className="q-time">{fmtTime(a.scheduled_at)}</b></>}</div>
+                  <div className="q-token">{a._pending && !a.token_number && a.kind === "walk_in" ? <><small>Token</small><b className="q-time">when online</b></> : a.token_number ? <><small>Token</small><b>{a.token_number}</b></> : <><small>{a.kind === "walk_in" ? "Walk-in" : "At"}</small><b className="q-time">{fmtTime(a.scheduled_at)}</b></>}</div>
                   <div className="q-main">
                     <div className="q-name">
                       {a.patient ? <Link to={`/h/patients/${a.patient.citizen_id}`}>{a.patient.name}</Link> : "Patient"}
                       <span className={`badge ${{ waiting: "amber", in_consultation: "blue", completed: "green", scheduled: "gray" }[a.status] || "red"}`}>{STATUS_LABEL[a.status]}</span>
+                      {a._pending && <span className="badge gray" title="Saved on this device. It is sent when the internet is back.">waiting to sync</span>}
                     </div>
                     <small>{[a.patient?.healthpass_id, a.patient?.age != null && `${a.patient.age} yrs`, a.patient?.gender].filter(Boolean).join(" · ")}</small>
                     <div className="q-meta">
@@ -224,7 +232,7 @@ export function Queue() {
                       {wait != null && <span className="q-wait">{a.status === "waiting" ? `Waiting ${wait} min` : `In for ${wait} min`}</span>}
                     </div>
                   </div>
-                  <div className="q-actions">
+                  {String(a.id).startsWith("pending-") ? <div className="q-actions muted small">Saved offline</div> : <div className="q-actions">
                     {a.status === "scheduled" && today && <button className="btn sm" onClick={() => act(a, "check_in")}>Check in</button>}
                     {["scheduled", "waiting"].includes(a.status) && clinical && today && <button className={`btn sm ${a.status === "waiting" ? "" : "ghost"}`} onClick={() => act(a, "start")}>Start</button>}
                     {a.status === "in_consultation" && clinical && <>
@@ -234,7 +242,7 @@ export function Queue() {
                     {["scheduled", "waiting"].includes(a.status) && <button className="btn sm ghost" onClick={() => act(a, "no_show")} title="Patient didn't come">No-show</button>}
                     {!closed && <button className="btn sm ghost danger-text" onClick={() => act(a, "cancel")}>Cancel</button>}
                     {closed && <button className="btn sm ghost" onClick={() => act(a, "reopen")}>Reopen</button>}
-                  </div>
+                  </div>}
                 </li>
               );
             })}
