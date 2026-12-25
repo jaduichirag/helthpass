@@ -1,6 +1,7 @@
 // Billing at reception: the billing desk (today's bills, unpaid bills, day totals),
 // making a bill from the price list, taking payment (cash, UPI, card), refunds and
 // cancelling, the printable receipt, the price list, and the patient's own bills.
+import { Letterhead, BrandFooterLine } from "./branding";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
@@ -480,14 +481,8 @@ function ReceiptSheet({ b }) {
   const h = b.hospital;
   return (
     <article className="sheet receipt">
-      <header className="sheet-head">
-        <div>
-          <h1>{h?.name || b.hospital_name || "Hospital"}</h1>
-          <p>{[h?.address, h?.city, h?.state].filter(Boolean).join(", ")}</p>
-          <p>{[h?.contact && `Phone ${h.contact}`, h?.email, h?.registration && `Reg. ${h.registration}`, h?.gst && `GSTIN ${h.gst}`].filter(Boolean).join(" · ")}</p>
-        </div>
-        <div className="sheet-doc"><b>{b.status === "paid" ? "Receipt" : "Bill"}</b><span>{b.bill_number}</span><span>{fmtDay(b.created_at)}, {fmtTime(b.created_at)}</span></div>
-      </header>
+      <Letterhead h={{ ...h, name: h?.name || b.hospital_name }} extra={[h?.gst && `GSTIN ${h.gst}`]}
+        right={<div className="sheet-doc"><b>{b.status === "paid" ? "Receipt" : "Bill"}</b><span>{b.bill_number}</span><span>{fmtDay(b.created_at)}, {fmtTime(b.created_at)}</span></div>} />
       <section className="sheet-patient">
         <div><small>Patient</small><b>{b.patient.name}</b></div>
         <div><small>CareMyBit ID / mobile</small><b>{b.patient.ref || "—"}</b></div>
@@ -509,6 +504,7 @@ function ReceiptSheet({ b }) {
       {b.payments.length > 0 && <section className="receipt-pays"><h4>Payments</h4>
         {b.payments.map((p) => <p key={p.id}>{fmtDay(p.paid_at)}, {fmtTime(p.paid_at)} · {p.kind === "refund" ? "Refund" : "Received"} {p.kind === "refund" ? "−" : ""}{inr(p.amount)} by {METHOD[p.method] || p.method}{p.reference ? ` (${p.reference})` : ""}{p.note ? ` · ${p.note}` : ""}</p>)}</section>}
       {b.note && <p className="sheet-follow"><b>Note:</b> {b.note}</p>}
+      <BrandFooterLine h={h} />
       <footer className="sheet-foot">
         <span>Made on CareMyBit{b.created_by ? ` by ${b.created_by}` : ""} · This is a computer-generated receipt.</span>
         <span className="sign">Authorised signatory</span>

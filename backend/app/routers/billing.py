@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .. import branding
 from ..database import get_db
 from ..deps import (CurrentUser, action_time, get_current_citizen, get_current_hospital, require_active_staff,
                     require_roles, staff_member, write_audit)
@@ -494,7 +495,7 @@ def _receipt(db: Session, b: Bill) -> dict:
     out = _bill_row(db, b, full=True)
     out["hospital"] = {"name": h.hospital_name, "address": h.address, "city": h.city, "state": h.state,
                        "contact": h.contact_number, "email": h.email, "registration": h.registration_number,
-                       "gst": h.gst_number} if h else None
+                       "gst": h.gst_number, **branding.brand(h)} if h else None
     return out
 
 

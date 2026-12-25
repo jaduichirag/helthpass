@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
-from .. import care_access, schemas
+from .. import branding, care_access, schemas
 from ..database import get_db
 from ..deps import (action_time, CLINICAL_ROLES, require_active_staff, staff_hospital, staff_hospital_id, CurrentUser,
                     get_current_citizen, get_current_user, write_audit)
@@ -179,7 +179,7 @@ def print_visit(
     return {
         "hospital": {"name": h.hospital_name, "address": h.address, "city": h.city, "state": h.state,
                      "contact": h.contact_number, "email": h.email, "registration": h.registration_number,
-                     "code": h.hospital_code} if h else None,
+                     "code": h.hospital_code, **branding.brand(h)} if h else None,
         "doctor": {"name": f"Dr. {d.first_name} {d.last_name or ''}".strip(), "qualification": d.qualification,
                    "specialization": d.specialization, "registration": d.registration_number} if d else None,
         "patient": {"name": f"{citizen.first_name} {citizen.last_name or ''}".strip(), "healthpass_id": citizen.healthpass_id,

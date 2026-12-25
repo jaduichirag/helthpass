@@ -1,6 +1,7 @@
 // Hospital operations: the day's queue and appointments, staff (doctors, visiting
 // doctors, nurses, reception), in-patients, referrals, the hospital's own
 // visit-note formats, and the printable visit note.
+import { Letterhead, BrandFooterLine } from "./branding";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
@@ -814,14 +815,7 @@ export function PrintVisit() {
         <button className="btn" onClick={() => window.print()}>Print</button>
       </div>
       <article className="sheet">
-        <header className="sheet-head">
-          <div>
-            <h1>{h?.name || "Hospital"}</h1>
-            <p>{[h?.address, h?.city, h?.state].filter(Boolean).join(", ")}</p>
-            <p>{[h?.contact && `Phone ${h.contact}`, h?.email, h?.registration && `Reg. ${h.registration}`].filter(Boolean).join(" · ")}</p>
-          </div>
-          {d && <div className="sheet-doc"><b>{d.name}</b><span>{[d.qualification, d.specialization].filter(Boolean).join(", ")}</span>{d.registration && <span>Reg. no. {d.registration}</span>}</div>}
-        </header>
+        <Letterhead h={h} right={d && <div className="sheet-doc"><b>{d.name}</b><span>{[d.qualification, d.specialization].filter(Boolean).join(", ")}</span>{d.registration && <span>Reg. no. {d.registration}</span>}</div>} />
         <section className="sheet-patient">
           <div><small>Patient</small><b>{p?.name}</b></div>
           <div><small>CareMyBit ID</small><b>{p?.healthpass_id}</b></div>
@@ -851,6 +845,7 @@ export function PrintVisit() {
           </section>
         )}
         {v.follow_up_date && <p className="sheet-follow"><b>Follow-up:</b> {fmtDateOnly(v.follow_up_date)}</p>}
+        <BrandFooterLine h={h} />
         <footer className="sheet-foot">
           <span>Recorded on CareMyBit · {p?.healthpass_id} · Visit {String(v.id).slice(0, 8)}</span>
           {d && <span className="sign">{d.name}</span>}

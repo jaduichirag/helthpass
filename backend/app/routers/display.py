@@ -13,7 +13,7 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
-from .. import ratelimit
+from .. import branding, ratelimit
 from ..database import get_db
 from ..deps import CurrentUser, get_current_hospital, require_active_staff, require_roles, write_audit
 from ..hospital_setup import needs_feature
@@ -69,10 +69,11 @@ def screen(key: str, request: Request, response: Response, db: Session = Depends
         hospital = db.query(Hospital).filter(Hospital.display_key_hash == _hash(key)).first()
     if not hospital or hospital.status != "approved":
         raise HTTPException(status.HTTP_404_NOT_FOUND, "This screen link is not active")
-    return build_board(db, hospital)
+    return build_board(db, hospital, known_logo=request.query_params.get("logo"))
 
 
-def build_board(db: Session, hospital: Hospital, doctor_id: str | None = None, department: str | None = None) -> dict:
+def build_board(db: Session, hospital: Hospital, doctor_id: str | None = None, department: str | None = None,
+                known_logo: str | None = None) -> dict:
     """Today's tokens for a waiting-room screen: all doctors, one doctor, or one department."""
     start, end = _local_day_bounds(_today_local())
     q = (db.query(Appointment)
@@ -111,5 +112,5 @@ def build_board(db: Session, hospital: Hospital, doctor_id: str | None = None, d
             out.append(g)
     out.sort(key=lambda g: (g["doctor_id"] is None, g["name"]))
     calls.sort(key=lambda c: c["at"], reverse=True)
-    return {"hospital": hospital.hospital_name, "city": hospital.city, "doctors": out, "calls": calls[:6],
+    return {"hospital": hospital.hospital_name, "city": hospital.city, "brand": branding.brand(hospital, known_logo), "doctors": out, "calls": calls[:6],
             "waiting_total": sum(len(g["waiting"]) for g in out)}

@@ -109,7 +109,7 @@ def board(request: Request, response: Response, x_screen_key: str | None = Heade
     if not s.last_seen_at or now - s.last_seen_at > timedelta(seconds=30):
         s.last_seen_at = now
         db.commit()
-    out = build_board(db, s.hospital, s.doctor_id, s.department)
+    out = build_board(db, s.hospital, s.doctor_id, s.department, known_logo=request.query_params.get("logo"))
     out["screen"] = {"name": s.name, "lang": s.lang or "en"}
     return out
 

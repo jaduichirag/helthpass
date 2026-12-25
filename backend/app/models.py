@@ -214,6 +214,12 @@ class Hospital(Base):
     display_key_hash: Mapped[str | None] = mapped_column(String(64))
     # Features on/off and what each staff role may do (JSON; see hospital_setup.py).
     setup: Mapped[str | None] = mapped_column(Text)
+    # Branding: a small PNG logo (base64, re-drawn on upload), colour and print lines.
+    logo_png: Mapped[str | None] = mapped_column(Text)
+    brand_color: Mapped[str | None] = mapped_column(String(7))
+    tagline: Mapped[str | None] = mapped_column(String(120))
+    website: Mapped[str | None] = mapped_column(String(120))
+    print_footer: Mapped[str | None] = mapped_column(String(240))
 
 
 class HospitalDocument(Base):

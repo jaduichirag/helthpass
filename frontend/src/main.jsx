@@ -39,6 +39,7 @@ import { BillingDesk, PriceList, PrintBill, PrintDayTotals, MyBills } from "./pa
 import { AppStart, UpdateReady } from "./install";
 import { VerifierVerify, VerifierRequests, VerifierHistory } from "./pages/verifier";
 import { SupportPage } from "./pages/contact";
+import { Branding } from "./pages/branding";
 import {
   AdminDashboard, AdminHospitals, AdminDoctors, AdminVerifiers, AdminUsers,
   AdminAudit, AdminPermissions,
@@ -113,6 +114,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/h/appointments" element={<Protected roles={H}><Queue /></Protected>} />
           <Route path="/h/billing" element={<Protected roles={H}><BillingDesk /></Protected>} />
           <Route path="/h/setup" element={<Protected roles={["hospital_admin"]}><HospitalSetup /></Protected>} />
+          <Route path="/h/branding" element={<Protected roles={["hospital_admin"]}><Branding /></Protected>} />
           <Route path="/h/billing/prices" element={<Protected roles={H}><PriceList /></Protected>} />
           <Route path="/print/bill/:id" element={<PrintBill />} />
           <Route path="/print/my-bill/:id" element={<PrintBill />} />

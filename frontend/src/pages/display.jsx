@@ -45,7 +45,7 @@ function useClock() {
 export function TokenScreen() {
   const { key } = useParams();
   const [params] = useSearchParams();
-  const fetcher = useCallback(() => fetch(`${API_BASE}/display/${encodeURIComponent(key)}`, { cache: "no-store", credentials: "omit" }), [key]);
+  const fetcher = useCallback((logo) => fetch(`${API_BASE}/display/${encodeURIComponent(key)}${logo ? `?logo=${logo}` : ""}`, { cache: "no-store", credentials: "omit" }), [key]);
   return <Board fetcher={fetcher} langOverride={params.get("lang") === "hi" ? "hi" : null}
     goneView={<div className="tv tv-msg"><BrandMark size={44} /><h1>This screen link is turned off</h1><p>Ask the hospital admin for the new waiting-room link.</p></div>} />;
 }
@@ -58,6 +58,7 @@ function Board({ fetcher, langOverride, onGone, goneView }) {
   const [flash, setFlash] = useState(null);
   const seen = useRef(null);
   const audio = useRef(null);
+  const logo = useRef({ tag: null, src: null });   // the logo is sent once, then only its tag
   const now = useClock();
   const lang = langOverride || (data?.screen?.lang === "hi" ? "hi" : "en");
   const langRef = useRef(lang);
@@ -67,11 +68,15 @@ function Board({ fetcher, langOverride, onGone, goneView }) {
     let stop = false;
     const load = async () => {
       try {
-        const r = await fetcher();
+        const r = await fetcher(logo.current.tag);
         if (r.status === 404 || r.status === 401) { if (!stop) { setState("off"); onGone?.(); } return; }
         if (!r.ok) throw new Error(String(r.status));
         const d = await r.json();
         if (stop) return;
+        const br = d.brand || {};
+        if (br.logo) logo.current = { tag: br.logo_tag, src: br.logo };
+        else if (!br.logo_tag) logo.current = { tag: null, src: null };
+        d.brand = { ...br, logo: logo.current.src };
         setData(d); setState("ok");
         // Announce calls we haven't seen. On first load just remember what is already there.
         const ids = d.calls.map((c) => c.id);
@@ -128,9 +133,9 @@ function Board({ fetcher, langOverride, onGone, goneView }) {
   const showFlash = flash && flash.until > now.getTime();
   const docs = data.doctors;
   return (
-    <div className={`tv ${sound ? "" : "tv-cursor"}`} onClick={sound ? undefined : start}>
+    <div className={`tv ${sound ? "" : "tv-cursor"}`} style={data.brand?.color ? { "--tv-brand": data.brand.color } : undefined} onClick={sound ? undefined : start}>
       <header className="tv-head">
-        <div className="tv-brand"><BrandMark size={34} /><div><b>{data.hospital}</b><span>{data.screen?.name || data.city || "Waiting room"}</span></div></div>
+        <div className="tv-brand">{data.brand?.logo ? <img className="tv-logo" src={data.brand.logo} alt="" /> : <BrandMark size={34} />}<div><b>{data.hospital}</b><span>{data.screen?.name || data.brand?.tagline || data.city || "Waiting room"}</span></div></div>
         <div className="tv-clock">
           <b>{now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</b>
           <span>{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</span>
@@ -227,7 +232,7 @@ const TV_KEY = "cmb_tv_key";
 
 export function PairedTV() {
   const [key, setKey] = useState(() => localStorage.getItem(TV_KEY));
-  const fetcher = useCallback(() => fetch(`${API_BASE}/tv/board`,
+  const fetcher = useCallback((logo) => fetch(`${API_BASE}/tv/board${logo ? `?logo=${logo}` : ""}`,
     { cache: "no-store", credentials: "omit", headers: { "X-Screen-Key": key || "" } }), [key]);
   if (!key) return <Pairing onPaired={(k) => { localStorage.setItem(TV_KEY, k); setKey(k); }} />;
   return <Board key={key} fetcher={fetcher} onGone={() => { localStorage.removeItem(TV_KEY); setKey(null); }} />;

@@ -41,7 +41,7 @@ const NAV = {
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
-    ["Hospital", [["/h/setup", "Hospital setup"], ["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
+    ["Hospital", [["/h/setup", "Hospital setup"], ["/h/branding", "Logo & branding"], ["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
     ["Account", [["/security", "Security"], ["/help", "Help"]]],
   ],
@@ -168,7 +168,8 @@ export function Layout({ children }) {
   const loc = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => { setOpen(false); }, [loc.pathname]);
-  const { has, can } = useSetup();
+  const { has, can, setup } = useSetup();
+  const brand = setup?.brand;
   const sections = (NAV[session?.role] || [])
     .map(([title, links]) => [title, links.filter(([to]) => {
       const [f, p] = NEEDS[to] || [];
@@ -203,6 +204,12 @@ export function Layout({ children }) {
         <div className="sidebar-head">
           <Logo />
           <div className="portal-name">{t(PORTAL[session?.role] || "")}</div>
+          {brand && (
+            <div className="side-brand" style={{ "--brand": brand.color }} title={brand.name}>
+              {brand.logo ? <img src={brand.logo} alt="" /> : <span>{(brand.name || "H").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>}
+              <b>{brand.name}</b>
+            </div>
+          )}
         </div>
         <nav className="sidebar-nav">
           {sections.map(([title, links]) => (
