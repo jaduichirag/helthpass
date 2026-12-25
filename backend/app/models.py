@@ -765,7 +765,9 @@ class DisplayScreen(Base):
     name: Mapped[str] = mapped_column(String(100))
     doctor_id: Mapped[str | None] = mapped_column(String(36))    # show one doctor only
     department: Mapped[str | None] = mapped_column(String(100))  # or one department only
-    lang: Mapped[str | None] = mapped_column(String(5), default="en")
+    lang: Mapped[str | None] = mapped_column(String(5), default="en")      # first language (older TVs)
+    langs: Mapped[str | None] = mapped_column(String(64))                  # e.g. "en,hi,gu": shown in turn
+    lang_seconds: Mapped[int | None] = mapped_column(Integer, default=10)  # how long each language stays
     key_hash: Mapped[str | None] = mapped_column(String(64), index=True)
     status: Mapped[str] = mapped_column(String(20), default="active")  # active | removed
     paired_by_user_id: Mapped[str | None] = mapped_column(String(36))

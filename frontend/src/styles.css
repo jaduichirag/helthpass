@@ -1044,3 +1044,16 @@ small.block { display: block; font-size: 12px; }
 .tv-logo { max-height: 46px; max-width: 120px; object-fit: contain; background: #fff; border-radius: 10px; padding: 4px 6px; }
 .tv-head { border-bottom: 4px solid var(--tv-brand, transparent); }
 @media (max-width: 640px) { .brand-left { flex-direction: column; gap: 10px; } .brand-logo { max-height: 56px; } }
+
+/* TV languages */
+.tv-fade { animation: tvfade .5s ease; }
+@keyframes tvfade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.tv-langs { display: flex; gap: .8vw; flex-wrap: wrap; justify-content: center; font-size: .85em; }
+.tv-langs i { font-style: normal; opacity: .45; }
+.tv-langs i.on { opacity: 1; font-weight: 600; border-bottom: 2px solid var(--tv-brand, #5aa0ff); }
+.tv-lang-pick { margin-top: 10px; }
+.tv-lang-pick .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.tv-lang-pick .chip { border: 1px solid var(--line, #d6deea); background: #fff; border-radius: 999px; padding: 5px 11px; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+.tv-lang-pick .chip.on { background: #e8f0fd; border-color: #2f6fd6; color: #1d4fa3; }
+.tv-lang-pick .chip-n { background: #2f6fd6; color: #fff; border-radius: 999px; font-size: 11px; min-width: 17px; height: 17px; display: inline-grid; place-items: center; }
+.tv-langs { flex-wrap: nowrap; white-space: nowrap; }

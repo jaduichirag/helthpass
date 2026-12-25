@@ -87,7 +87,8 @@ function PatientLogin({ onDone, setNote }) {
         <div className="lost-box">
           <b>{t("Your ID and records are safe. Three ways back in:")}</b>
           <ol>
-            <li>{t("If you added an email:")} <button type="button" className="linkbtn" onClick={useEmail}>{t("get a code by email")}</button>{t(", then add your new number in Security.")}</li>
+            <li>{tx("If you added an email, {link} and then add your new number in Security.", {
+              link: <button key="e" type="button" className="linkbtn" onClick={useEmail}>{t("get a code by email")}</button> })}</li>
             <li>{t("Visit any CareMyBit hospital reception with your CareMyBit card and a photo ID. They update your number in a minute.")}</li>
             <li>{t("Or contact CareMyBit support with your CareMyBit ID.")}</li>
           </ol>

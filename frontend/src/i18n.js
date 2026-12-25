@@ -34,7 +34,7 @@ export function t(text, vars) {
   return s;
 }
 
-function loadFont(info) {
+export function loadFont(info) {
   if (!info.font || document.getElementById(`font-${info.code}`)) return;
   const l = document.createElement("link");
   l.id = `font-${info.code}`; l.rel = "stylesheet";

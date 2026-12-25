@@ -33,7 +33,18 @@ Admin = require_roles("hospital_admin")
 CODE_TTL = timedelta(minutes=10)
 ONLINE_WITHIN = timedelta(seconds=90)
 MAX_SCREENS = 50
-LANGS = ("en", "hi")
+LANGS = ("en", "hi", "gu", "mr", "ta", "te", "bn", "kn", "ml", "pa", "or")
+SECONDS = (5, 10, 15, 20, 30)
+
+
+def screen_langs(s: DisplayScreen) -> list[str]:
+    got = [x for x in (s.langs or s.lang or "en").split(",") if x in LANGS]
+    return got or ["en"]
+
+
+def screen_lang_out(s: DisplayScreen) -> dict:
+    ls = screen_langs(s)
+    return {"lang": ls[0], "langs": ls, "lang_seconds": s.lang_seconds if s.lang_seconds in SECONDS else 10}
 
 
 def _now() -> datetime:
@@ -110,7 +121,7 @@ def board(request: Request, response: Response, x_screen_key: str | None = Heade
         s.last_seen_at = now
         db.commit()
     out = build_board(db, s.hospital, s.doctor_id, s.department, known_logo=request.query_params.get("logo"))
-    out["screen"] = {"name": s.name, "lang": s.lang or "en"}
+    out["screen"] = {"name": s.name, **screen_lang_out(s)}
     return out
 
 
@@ -121,6 +132,8 @@ class PairBody(BaseModel):
     doctor_id: str | None = None
     department: str | None = Field(default=None, max_length=100)
     lang: str = "en"
+    langs: list[str] | None = Field(default=None, max_length=len(LANGS))
+    lang_seconds: int | None = None
 
 
 class ScreenUpdate(BaseModel):
@@ -128,19 +141,22 @@ class ScreenUpdate(BaseModel):
     doctor_id: str | None = None
     department: str | None = Field(default=None, max_length=100)
     lang: str | None = None
+    langs: list[str] | None = Field(default=None, max_length=len(LANGS))
+    lang_seconds: int | None = None
 
 
 def _row(db: Session, s: DisplayScreen) -> dict:
     now = _now()
     d = db.get(Doctor, s.doctor_id) if s.doctor_id else None
     return {"id": s.id, "name": s.name, "doctor_id": s.doctor_id, "doctor_name": _doc_name(d) if d else None,
-            "department": s.department, "lang": s.lang or "en", "paired": bool(s.key_hash),
+            "department": s.department, **screen_lang_out(s), "paired": bool(s.key_hash),
             "online": bool(s.last_seen_at and now - s.last_seen_at <= ONLINE_WITHIN),
             "last_seen_at": s.last_seen_at.isoformat() + "Z" if s.last_seen_at else None,
             "created_date": s.created_date.isoformat() + "Z"}
 
 
-def _apply(db: Session, hospital, s: DisplayScreen, name, doctor_id, department, lang, sent: set):
+def _apply(db: Session, hospital, s: DisplayScreen, name, doctor_id, department, lang, sent: set,
+           langs=None, lang_seconds=None):
     if "name" in sent and name is not None:
         s.name = name.strip()
     if "doctor_id" in sent:
@@ -149,8 +165,17 @@ def _apply(db: Session, hospital, s: DisplayScreen, name, doctor_id, department,
         s.department = (department or "").strip() or None
     if "lang" in sent and lang is not None:
         if lang not in LANGS:
-            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Language must be English or Hindi")
-        s.lang = lang
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown language")
+        s.lang, s.langs = lang, lang
+    if "langs" in sent and langs is not None:
+        clean = list(dict.fromkeys(langs))
+        if not clean or any(x not in LANGS for x in clean):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose at least one language from the list")
+        s.lang, s.langs = clean[0], ",".join(clean)
+    if "lang_seconds" in sent and lang_seconds is not None:
+        if lang_seconds not in SECONDS:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Switch time must be 5, 10, 15, 20 or 30 seconds")
+        s.lang_seconds = lang_seconds
     if s.doctor_id and s.department:
         s.department = None  # one doctor already narrows it down
 
@@ -178,9 +203,10 @@ def pair_screen(body: PairBody, request: Request, current: CurrentUser = Depends
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Code not found or expired. Check the number on the TV.")
     if db.query(DisplayScreen).filter(DisplayScreen.hospital_id == hospital.id, DisplayScreen.status == "active").count() >= MAX_SCREENS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"You can have up to {MAX_SCREENS} TVs. Remove one first.")
-    s = DisplayScreen(hospital_id=hospital.id, name=body.name.strip(), paired_by_user_id=current.id, lang="en")
+    s = DisplayScreen(hospital_id=hospital.id, name=body.name.strip(), paired_by_user_id=current.id, lang="en", lang_seconds=10)
     _apply(db, hospital, s, body.name, body.doctor_id, body.department, body.lang,
-           {"doctor_id", "department", "lang"})
+           {"doctor_id", "department", "lang"} | (body.model_fields_set & {"langs", "lang_seconds"}),
+           body.langs, body.lang_seconds)
     db.add(s)
     db.flush()
     p.screen_id = s.id
@@ -200,7 +226,8 @@ def _own(db: Session, hospital, screen_id: str) -> DisplayScreen:
 def update_screen(screen_id: str, body: ScreenUpdate, current: CurrentUser = Depends(Admin), db: Session = Depends(get_db)):
     hospital = get_current_hospital(current, db)
     s = _own(db, hospital, screen_id)
-    _apply(db, hospital, s, body.name, body.doctor_id, body.department, body.lang, body.model_fields_set)
+    _apply(db, hospital, s, body.name, body.doctor_id, body.department, body.lang, body.model_fields_set,
+           body.langs, body.lang_seconds)
     db.commit()
     return _row(db, s)
 

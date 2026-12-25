@@ -5,14 +5,54 @@ import { useData } from "../hooks";
 import { PageTitle, Empty, PageLoader } from "../components";
 import { useDoctors } from "./operations";
 import { BrandMark } from "../components";
+import { LANGS, langInfo, loadFont } from "../i18n";
 
 // Waiting-room TV. Opened from a private link, without signing in. It shows only
 // token numbers and doctors, and announces each new call with a chime and a voice.
 const POLL_MS = 5000;
-const SAY = {
-  en: (t, d) => `Token number ${t}, please go to ${d.replace(/^Dr\. /, "Doctor ")}.`,
-  hi: (t, d) => `टोकन नंबर ${t}, कृपया ${d.replace(/^Dr\. /, "डॉक्टर ")} के पास जाएँ।`,
+const SECONDS = [5, 10, 15, 20, 30];
+const CODES = LANGS.map((l) => l.code);
+// Words on the TV, in every language. Token numbers and doctor names stay as they are.
+// say(token, doctor) is the spoken announcement; dr is how "Dr." is read out.
+const TV = {
+  en: { any: "Next available doctor", calling: "Now calling", last: "Last called", wait: "Please wait for your token to be called", empty: "No one is waiting right now",
+    now: "Now", next: "Next", waiting: "waiting", foot: "Keep your token slip ready. Your visit notes and reports will be in your CareMyBit app.",
+    dr: "Doctor", say: (t, d) => `Token number ${t}, please go to ${d}.` },
+  hi: { any: "अगले उपलब्ध डॉक्टर", calling: "अभी बुलाया गया", last: "पिछला टोकन", wait: "कृपया अपने टोकन की प्रतीक्षा करें", empty: "अभी कोई प्रतीक्षा में नहीं है",
+    now: "अभी", next: "अगले", waiting: "प्रतीक्षा में", foot: "अपना टोकन नंबर तैयार रखें। आपकी पर्ची और रिपोर्ट CareMyBit ऐप में भी हैं।",
+    dr: "डॉक्टर", say: (t, d) => `टोकन नंबर ${t}, कृपया ${d} के पास जाएँ।` },
+  gu: { any: "આગળના ઉપલબ્ધ ડૉક્ટર", calling: "હમણાં બોલાવ્યા", last: "છેલ્લો ટોકન", wait: "કૃપા કરી તમારા ટોકનની રાહ જુઓ", empty: "હમણાં કોઈ રાહ જોતું નથી",
+    now: "હમણાં", next: "આગળ", waiting: "રાહમાં", foot: "તમારી ટોકન સ્લિપ તૈયાર રાખો. તમારી નોંધ અને રિપોર્ટ CareMyBit ઍપમાં પણ છે.",
+    dr: "ડૉક્ટર", say: (t, d) => `ટોકન નંબર ${t}, કૃપા કરી ${d} પાસે જાઓ.` },
+  mr: { any: "पुढील उपलब्ध डॉक्टर", calling: "आता बोलावले", last: "मागील टोकन", wait: "कृपया तुमच्या टोकनची वाट पाहा", empty: "आता कोणीही प्रतीक्षेत नाही",
+    now: "आता", next: "पुढील", waiting: "प्रतीक्षेत", foot: "तुमची टोकन चिठ्ठी तयार ठेवा. तुमच्या नोंदी आणि अहवाल CareMyBit ॲपमध्येही आहेत.",
+    dr: "डॉक्टर", say: (t, d) => `टोकन नंबर ${t}, कृपया ${d} यांच्याकडे जा.` },
+  ta: { any: "அடுத்து கிடைக்கும் மருத்துவர்", calling: "இப்போது அழைக்கப்படுகிறது", last: "கடைசியாக அழைத்தது", wait: "உங்கள் டோக்கன் அழைக்கப்படும் வரை காத்திருக்கவும்", empty: "இப்போது யாரும் காத்திருக்கவில்லை",
+    now: "இப்போது", next: "அடுத்து", waiting: "காத்திருப்பு", foot: "உங்கள் டோக்கன் சீட்டைத் தயாராக வைத்திருங்கள். குறிப்புகளும் அறிக்கைகளும் CareMyBit செயலியிலும் இருக்கும்.",
+    dr: "டாக்டர்", say: (t, d) => `டோக்கன் எண் ${t}, தயவுசெய்து ${d} அவர்களிடம் செல்லவும்.` },
+  te: { any: "తదుపరి అందుబాటులో ఉన్న డాక్టర్", calling: "ఇప్పుడు పిలుస్తున్నాం", last: "చివరిగా పిలిచింది", wait: "దయచేసి మీ టోకెన్ కోసం వేచి ఉండండి", empty: "ఇప్పుడు ఎవరూ వేచి లేరు",
+    now: "ఇప్పుడు", next: "తర్వాత", waiting: "వేచి ఉన్నారు", foot: "మీ టోకెన్ స్లిప్ సిద్ధంగా ఉంచండి. మీ నోట్స్, రిపోర్టులు CareMyBit యాప్‌లో కూడా ఉంటాయి.",
+    dr: "డాక్టర్", say: (t, d) => `టోకెన్ నంబర్ ${t}, దయచేసి ${d} వద్దకు వెళ్లండి.` },
+  bn: { any: "পরবর্তী উপলব্ধ ডাক্তার", calling: "এখন ডাকা হচ্ছে", last: "শেষ ডাকা টোকেন", wait: "অনুগ্রহ করে আপনার টোকেনের জন্য অপেক্ষা করুন", empty: "এখন কেউ অপেক্ষায় নেই",
+    now: "এখন", next: "পরবর্তী", waiting: "অপেক্ষায়", foot: "আপনার টোকেন স্লিপ তৈরি রাখুন। আপনার নোট ও রিপোর্ট CareMyBit অ্যাপেও থাকবে।",
+    dr: "ডাক্তার", say: (t, d) => `টোকেন নম্বর ${t}, অনুগ্রহ করে ${d}-এর কাছে যান।` },
+  kn: { any: "ಮುಂದಿನ ಲಭ್ಯ ವೈದ್ಯರು", calling: "ಈಗ ಕರೆಯಲಾಗುತ್ತಿದೆ", last: "ಕೊನೆಯ ಟೋಕನ್", wait: "ದಯವಿಟ್ಟು ನಿಮ್ಮ ಟೋಕನ್‌ಗಾಗಿ ಕಾಯಿರಿ", empty: "ಈಗ ಯಾರೂ ಕಾಯುತ್ತಿಲ್ಲ",
+    now: "ಈಗ", next: "ಮುಂದಿನ", waiting: "ಕಾಯುತ್ತಿದ್ದಾರೆ", foot: "ನಿಮ್ಮ ಟೋಕನ್ ಚೀಟಿ ಸಿದ್ಧವಾಗಿಡಿ. ನಿಮ್ಮ ಟಿಪ್ಪಣಿಗಳು ಮತ್ತು ವರದಿಗಳು CareMyBit ಆ್ಯಪ್‌ನಲ್ಲೂ ಇರುತ್ತವೆ.",
+    dr: "ಡಾಕ್ಟರ್", say: (t, d) => `ಟೋಕನ್ ಸಂಖ್ಯೆ ${t}, ದಯವಿಟ್ಟು ${d} ಅವರ ಬಳಿ ಹೋಗಿ.` },
+  ml: { any: "അടുത്ത ലഭ്യമായ ഡോക്ടർ", calling: "ഇപ്പോൾ വിളിക്കുന്നു", last: "അവസാനം വിളിച്ചത്", wait: "നിങ്ങളുടെ ടോക്കൺ വിളിക്കുന്നത് വരെ കാത്തിരിക്കുക", empty: "ഇപ്പോൾ ആരും കാത്തിരിക്കുന്നില്ല",
+    now: "ഇപ്പോൾ", next: "അടുത്തത്", waiting: "കാത്തിരിക്കുന്നു", foot: "നിങ്ങളുടെ ടോക്കൺ സ്ലിപ്പ് തയ്യാറാക്കി വയ്ക്കുക. കുറിപ്പുകളും റിപ്പോർട്ടുകളും CareMyBit ആപ്പിലും ഉണ്ടാകും.",
+    dr: "ഡോക്ടർ", say: (t, d) => `ടോക്കൺ നമ്പർ ${t}, ദയവായി ${d}-ന്റെ അടുത്തേക്ക് പോകുക.` },
+  pa: { any: "ਅਗਲੇ ਉਪਲਬਧ ਡਾਕਟਰ", calling: "ਹੁਣ ਬੁਲਾਇਆ ਜਾ ਰਿਹਾ ਹੈ", last: "ਪਿਛਲਾ ਟੋਕਨ", wait: "ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੇ ਟੋਕਨ ਦੀ ਉਡੀਕ ਕਰੋ", empty: "ਹੁਣ ਕੋਈ ਉਡੀਕ ਵਿੱਚ ਨਹੀਂ",
+    now: "ਹੁਣ", next: "ਅਗਲੇ", waiting: "ਉਡੀਕ ਵਿੱਚ", foot: "ਆਪਣੀ ਟੋਕਨ ਪਰਚੀ ਤਿਆਰ ਰੱਖੋ। ਤੁਹਾਡੇ ਨੋਟਸ ਅਤੇ ਰਿਪੋਰਟਾਂ CareMyBit ਐਪ ਵਿੱਚ ਵੀ ਹਨ।",
+    dr: "ਡਾਕਟਰ", say: (t, d) => `ਟੋਕਨ ਨੰਬਰ ${t}, ਕਿਰਪਾ ਕਰਕੇ ${d} ਕੋਲ ਜਾਓ।` },
+  or: { any: "ପରବର୍ତ୍ତୀ ଉପଲବ୍ଧ ଡାକ୍ତର", calling: "ଏବେ ଡକାଯାଉଛି", last: "ଶେଷ ଟୋକେନ୍", wait: "ଦୟାକରି ଆପଣଙ୍କ ଟୋକେନ୍ ପାଇଁ ଅପେକ୍ଷା କରନ୍ତୁ", empty: "ଏବେ କେହି ଅପେକ୍ଷାରେ ନାହାଁନ୍ତି",
+    now: "ଏବେ", next: "ପରବର୍ତ୍ତୀ", waiting: "ଅପେକ୍ଷାରେ", foot: "ଆପଣଙ୍କ ଟୋକେନ୍ ସ୍ଲିପ୍ ପ୍ରସ୍ତୁତ ରଖନ୍ତୁ। ଆପଣଙ୍କ ନୋଟ୍ ଓ ରିପୋର୍ଟ CareMyBit ଆପ୍‌ରେ ମଧ୍ୟ ଅଛି।",
+    dr: "ଡାକ୍ତର", say: (t, d) => `ଟୋକେନ୍ ନମ୍ବର ${t}, ଦୟାକରି ${d}ଙ୍କ ପାଖକୁ ଯାଆନ୍ତୁ।` },
 };
+const cleanLangs = (xs) => { const v = [...new Set((xs || []).filter((x) => TV[x]))]; return v.length ? v : ["en"]; };
+// From a link: ?lang=en,hi,gu&every=10
+const linkLangs = (p) => (p.get("lang") ? cleanLangs(p.get("lang").split(",")) : null);
+const linkSeconds = (p) => (SECONDS.includes(Number(p.get("every"))) ? Number(p.get("every")) : null);
 
 function chime(ctx) {
   const now = ctx.currentTime;
@@ -25,14 +65,20 @@ function chime(ctx) {
   });
 }
 
+// Speaks in that language if the TV has a voice for it. A TV with no Tamil voice, say,
+// would read Tamil with an English voice and be hard to follow, so it skips that language.
 function speak(text, lang) {
-  if (!window.speechSynthesis) return;
+  if (!window.speechSynthesis) return false;
+  const code = langInfo(lang).speech;
+  const voices = window.speechSynthesis.getVoices();
+  const norm = (x) => x.replace("_", "-").toLowerCase();
+  const v = voices.find((x) => norm(x.lang) === code.toLowerCase()) || voices.find((x) => norm(x.lang).startsWith(lang));
+  if (!v && voices.length && lang !== "en") return false;
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang === "hi" ? "hi-IN" : "en-IN"; u.rate = 0.9;
-  const v = window.speechSynthesis.getVoices().find((x) => x.lang === u.lang) ||
-    window.speechSynthesis.getVoices().find((x) => x.lang.startsWith(lang === "hi" ? "hi" : "en"));
+  u.lang = code; u.rate = 0.9;
   if (v) u.voice = v;
   window.speechSynthesis.speak(u);
+  return true;
 }
 
 function useClock() {
@@ -46,12 +92,12 @@ export function TokenScreen() {
   const { key } = useParams();
   const [params] = useSearchParams();
   const fetcher = useCallback((logo) => fetch(`${API_BASE}/display/${encodeURIComponent(key)}${logo ? `?logo=${logo}` : ""}`, { cache: "no-store", credentials: "omit" }), [key]);
-  return <Board fetcher={fetcher} langOverride={params.get("lang") === "hi" ? "hi" : null}
+  return <Board fetcher={fetcher} langOverride={linkLangs(params)} secondsOverride={linkSeconds(params)}
     goneView={<div className="tv tv-msg"><BrandMark size={44} /><h1>This screen link is turned off</h1><p>Ask the hospital admin for the new waiting-room link.</p></div>} />;
 }
 
 // The token board itself. fetcher() returns the board's Response; 401/404 means this screen is gone.
-function Board({ fetcher, langOverride, onGone, goneView }) {
+function Board({ fetcher, langOverride, secondsOverride, onGone, goneView }) {
   const [data, setData] = useState(null);
   const [state, setState] = useState("loading"); // loading | ok | off | offline
   const [sound, setSound] = useState(false);
@@ -60,9 +106,23 @@ function Board({ fetcher, langOverride, onGone, goneView }) {
   const audio = useRef(null);
   const logo = useRef({ tag: null, src: null });   // the logo is sent once, then only its tag
   const now = useClock();
-  const lang = langOverride || (data?.screen?.lang === "hi" ? "hi" : "en");
-  const langRef = useRef(lang);
-  langRef.current = lang;
+  const langs = langOverride || cleanLangs(data?.screen?.langs || (data?.screen?.lang ? [data.screen.lang] : null));
+  const secs = secondsOverride || data?.screen?.lang_seconds || 10;
+  const langsKey = langs.join(",");
+  const [turn, setTurn] = useState(0);
+  // Show each language in turn, so everyone in the room gets a few seconds in theirs.
+  useEffect(() => {
+    langs.forEach((c) => loadFont(langInfo(c)));
+    setTurn(0);
+    if (langs.length < 2) return undefined;
+    const t = setInterval(() => setTurn((i) => i + 1), secs * 1000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [langsKey, secs]);
+  const lang = langs[turn % langs.length];
+  const L = TV[lang];
+  const langsRef = useRef(langs);
+  langsRef.current = langs;
 
   useEffect(() => {
     let stop = false;
@@ -87,7 +147,7 @@ function Board({ fetcher, langOverride, onGone, goneView }) {
           if (fresh.length) {
             const c = fresh[fresh.length - 1];
             setFlash({ ...c, until: Date.now() + 20000 });
-            fresh.forEach((x, i) => setTimeout(() => announce(x), i * 6000));
+            fresh.forEach((x, i) => setTimeout(() => announce(x), i * 6000 * Math.max(1, langsRef.current.length)));
           }
         }
       } catch { if (!stop) setState((s) => (s === "loading" ? "offline" : s === "ok" ? "offline" : s)); }
@@ -101,8 +161,12 @@ function Board({ fetcher, langOverride, onGone, goneView }) {
   const announce = (c) => {
     if (!audio.current) return;
     try { chime(audio.current); } catch { /* sound unavailable */ }
-    const l = langRef.current;
-    setTimeout(() => speak(SAY[l](c.token, c.doctor), l), 1300);
+    // One announcement per language, one after another (the browser queues them).
+    setTimeout(() => {
+      let said = false;
+      langsRef.current.forEach((l) => { said = speak(TV[l].say(c.token, c.doctor.replace(/^Dr\.?\s+/, `${TV[l].dr} `)), l) || said; });
+      if (!said) speak(TV.en.say(c.token, c.doctor.replace(/^Dr\.?\s+/, "Doctor ")), "en");
+    }, 1300);
   };
 
   // Keep the TV awake, where the browser allows it.
@@ -146,24 +210,24 @@ function Board({ fetcher, langOverride, onGone, goneView }) {
         {(showFlash ? flash : data.calls[0]) ? (() => {
           const c = showFlash ? flash : data.calls[0];
           return (<>
-            <span className="tv-call-label">{showFlash ? (lang === "hi" ? "अभी बुलाया गया" : "Now calling") : (lang === "hi" ? "पिछला टोकन" : "Last called")}</span>
+            <span className="tv-call-label tv-fade" key={lang} lang={lang}>{showFlash ? L.calling : L.last}</span>
             <b className="tv-call-token">{c.token}</b>
             <div className="tv-call-doc"><b>{c.doctor}</b>{c.specialization && <span>{c.specialization}</span>}</div>
           </>);
-        })() : <span className="tv-call-label">{lang === "hi" ? "कृपया अपने टोकन की प्रतीक्षा करें" : "Please wait for your token to be called"}</span>}
+        })() : <span className="tv-call-label" key={lang} lang={lang}>{L.wait}</span>}
       </section>
 
       <main className="tv-grid" style={{ "--cols": Math.min(Math.max(docs.length, 1), 4) }}>
-        {docs.length === 0 && <div className="tv-empty">{lang === "hi" ? "अभी कोई प्रतीक्षा में नहीं है" : "No one is waiting right now"}</div>}
+        {docs.length === 0 && <div className="tv-empty">{L.empty}</div>}
         {docs.map((d) => (
           <div className="tv-doc" key={d.doctor_id || "any"}>
-            <div className="tv-doc-name"><b>{d.name}</b>{d.specialization && <span>{d.specialization}</span>}</div>
+            <div className="tv-doc-name"><b key={d.doctor_id ? undefined : lang} lang={d.doctor_id ? undefined : lang}>{d.doctor_id ? d.name : L.any}</b>{d.specialization && <span>{d.specialization}</span>}</div>
             <div className="tv-now">
-              <small>{lang === "hi" ? "अभी" : "Now"}</small>
+              <small key={lang} lang={lang}>{L.now}</small>
               <b>{d.now_serving ?? "—"}</b>
             </div>
             <div className="tv-next">
-              <small>{lang === "hi" ? "अगले" : "Next"}</small>
+              <small key={lang} lang={lang}>{L.next}</small>
               <div>{d.waiting.slice(0, 6).map((t) => <span key={t}>{t}</span>)}
                 {d.waiting.length > 6 && <em>+{d.waiting.length - 6}</em>}
                 {!d.waiting.length && <em>—</em>}</div>
@@ -173,8 +237,9 @@ function Board({ fetcher, langOverride, onGone, goneView }) {
       </main>
 
       <footer className="tv-foot">
-        <span>{lang === "hi" ? "अपना टोकन नंबर तैयार रखें। आपकी पर्ची और रिपोर्ट CareMyBit ऐप में भी हैं।" : "Keep your token slip ready. Your visit notes and reports will be in your CareMyBit app."}</span>
-        <span className="tv-pill">{data.waiting_total} {lang === "hi" ? "प्रतीक्षा में" : "waiting"}{state === "offline" ? " · reconnecting…" : ""}</span>
+        <span key={lang} lang={lang} className="tv-fade">{L.foot}</span>
+        {langs.length > 1 && <span className="tv-langs" aria-hidden="true">{langs.map((c) => <i key={c} className={c === lang ? "on" : ""}>{langInfo(c).native}</i>)}</span>}
+        <span className="tv-pill">{data.waiting_total} {L.waiting}{state === "offline" ? " · reconnecting…" : ""}</span>
       </footer>
       {!sound && <div className="tv-start">Click anywhere to turn on sound and full screen</div>}
     </div>
@@ -187,6 +252,9 @@ export function ScreenLinkModal({ onClose }) {
   const [link, setLink] = useState(null);
   const [err, setErr] = useState("");
   const [copied, setCopied] = useState(false);
+  const [ls, setLs] = useState({ langs: ["en"], lang_seconds: 10 });
+  const q = ls.langs.length === 1 && ls.langs[0] === "en" ? "" : `?lang=${ls.langs.join(",")}${ls.langs.length > 1 ? `&every=${ls.lang_seconds}` : ""}`;
+  const full = link ? link + q : null;
   useEffect(() => { api.get("/hospitals/display-link").then((r) => setEnabled(r.enabled)).catch((e) => setErr(e.message)); }, []);
   const call = async (method) => {
     setErr(""); setCopied(false);
@@ -195,7 +263,7 @@ export function ScreenLinkModal({ onClose }) {
       else { await api.del("/hospitals/display-link"); setLink(null); setEnabled(false); }
     } catch (e) { setErr(e.message); }
   };
-  const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* select manually */ } };
+  const copy = async () => { try { await navigator.clipboard.writeText(full); setCopied(true); } catch { /* select manually */ } };
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
@@ -205,12 +273,13 @@ export function ScreenLinkModal({ onClose }) {
         {link ? (<>
           <label>Screen link (shown only now: copy it to the TV)</label>
           <div className="row" style={{ alignItems: "center" }}>
-            <input readOnly value={link} onFocus={(e) => e.target.select()} style={{ flex: 3 }} />
+            <input readOnly value={full} onFocus={(e) => e.target.select()} style={{ flex: 3 }} />
             <button className="btn" style={{ flex: "0 0 auto" }} onClick={copy}>{copied ? "Copied" : "Copy"}</button>
           </div>
-          <p className="muted small">Add <code>?lang=hi</code> to the end for Hindi announcements. On the TV, click once to turn on sound.</p>
+          <LangPicker langs={ls.langs} seconds={ls.lang_seconds} onChange={(v) => { setLs(v); setCopied(false); }} />
+          <p className="muted small">The languages are part of the link: change them, then copy it again. On the TV, click once to turn on sound.</p>
           <div className="row section-gap-sm" style={{ gap: 8 }}>
-            <a className="btn ghost" style={{ flex: "0 0 auto" }} href={link} target="_blank" rel="noreferrer">Open screen</a>
+            <a className="btn ghost" style={{ flex: "0 0 auto" }} href={full} target="_blank" rel="noreferrer">Open screen</a>
           </div>
         </>) : enabled ? (
           <p className="small">A screen link is active. For security it isn't shown again. Make a new link to see it; the old one stops working.</p>
@@ -290,6 +359,38 @@ const ago = (iso) => {
   return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
 };
 
+// Pick the TV's languages (tap to add, in the order shown) and how long each stays on screen.
+function LangPicker({ langs, seconds, onChange }) {
+  const flip = (c) => {
+    const has = langs.includes(c);
+    if (has && langs.length === 1) return;          // keep at least one
+    onChange({ langs: has ? langs.filter((x) => x !== c) : [...langs, c], lang_seconds: seconds });
+  };
+  return (
+    <div className="tv-lang-pick">
+      <label>Languages on the TV <span className="muted">(shown in turn, in this order)</span></label>
+      <div className="chips">
+        {LANGS.map((l) => {
+          const i = langs.indexOf(l.code);
+          return <button type="button" key={l.code} className={`chip ${i >= 0 ? "on" : ""}`} aria-pressed={i >= 0} onClick={() => flip(l.code)}>
+            {i >= 0 && <b className="chip-n">{i + 1}</b>}{l.native}{l.code !== "en" && <span className="muted"> · {l.name}</span>}</button>;
+        })}
+      </div>
+      {langs.length > 1 && (<div className="row" style={{ alignItems: "center", gap: 10 }}>
+        <label style={{ margin: 0, flex: "0 0 auto" }}>Switch language every</label>
+        <select style={{ flex: "0 0 auto", width: "auto" }} value={seconds} onChange={(e) => onChange({ langs, lang_seconds: Number(e.target.value) })}>
+          {SECONDS.map((n) => <option key={n} value={n}>{n} seconds</option>)}
+        </select>
+      </div>)}
+      <p className="muted small">Calls are announced in each language, if the TV has a voice for it. A full cycle takes {langs.length * seconds} seconds.</p>
+    </div>
+  );
+}
+const langsText = (s) => {
+  const ls = cleanLangs(s.langs || [s.lang]);
+  return ls.map((c) => langInfo(c).native).join(" · ") + (ls.length > 1 ? ` · every ${s.lang_seconds || 10} s` : "");
+};
+
 function ShowPicker({ value, onChange, doctors, depts }) {
   const v = value.doctor_id ? `d:${value.doctor_id}` : value.department ? `p:${value.department}` : "";
   return (
@@ -309,7 +410,8 @@ export function TvScreens() {
   const doctors = useDoctors();
   const deptQ = useData("/hospitals/departments");
   const depts = deptQ.data || [];
-  const [f, setF] = useState({ code: "", name: "", doctor_id: null, department: null, lang: "en" });
+  const blank = { code: "", name: "", doctor_id: null, department: null, langs: ["en"], lang_seconds: 10 };
+  const [f, setF] = useState(blank);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
@@ -323,7 +425,7 @@ export function TvScreens() {
     try {
       const r = await api.post("/hospitals/screens/pair", { ...f, code: f.code.replace(/\D/g, "") });
       setOk(`"${r.name}" is added. The TV switches to the token screen within a few seconds.`);
-      setF({ code: "", name: "", doctor_id: null, department: null, lang: "en" });
+      setF(blank);
       q.setData((d) => d && { ...d, screens: [...d.screens, r], total: d.total + 1 });
       setTimeout(q.reload, 4000);
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
@@ -331,7 +433,7 @@ export function TvScreens() {
   const save = async () => {
     setErr("");
     try {
-      const r = await api.put(`/hospitals/screens/${edit.id}`, { name: edit.name, doctor_id: edit.doctor_id, department: edit.department, lang: edit.lang });
+      const r = await api.put(`/hospitals/screens/${edit.id}`, { name: edit.name, doctor_id: edit.doctor_id, department: edit.department, langs: edit.langs, lang_seconds: edit.lang_seconds });
       q.setData((d) => d && { ...d, screens: d.screens.map((x) => (x.id === r.id ? r : x)) });
       setEdit(null);
     }
@@ -365,11 +467,8 @@ export function TvScreens() {
           value={f.code} onChange={(e) => setF({ ...f, code: e.target.value.replace(/[^\d ]/g, "") })} />
         <label>Name</label>
         <input required maxLength={100} placeholder="e.g. OPD waiting hall, Cardiology floor 2" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
-        <div className="row">
-          <div><label>Shows</label><ShowPicker value={f} onChange={(v) => setF({ ...f, ...v })} doctors={doctors} depts={depts} /></div>
-          <div><label>Announcements</label>
-            <select value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })}><option value="en">English</option><option value="hi">Hindi</option></select></div>
-        </div>
+        <label>Shows</label><ShowPicker value={f} onChange={(v) => setF({ ...f, ...v })} doctors={doctors} depts={depts} />
+        <LangPicker langs={f.langs} seconds={f.lang_seconds} onChange={(v) => setF({ ...f, ...v })} />
         <button className="btn section-gap-sm" disabled={busy || f.code.replace(/\D/g, "").length !== 6 || !f.name.trim()}>Add TV</button>
       </form>
 
@@ -380,11 +479,8 @@ export function TvScreens() {
           <div key={s.id} className="card tv-item">
             {edit?.id === s.id ? (<>
               <label>Name</label><input value={edit.name} maxLength={100} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
-              <div className="row">
-                <div><label>Shows</label><ShowPicker value={edit} onChange={(v) => setEdit({ ...edit, ...v })} doctors={doctors} depts={depts} /></div>
-                <div><label>Announcements</label>
-                  <select value={edit.lang} onChange={(e) => setEdit({ ...edit, lang: e.target.value })}><option value="en">English</option><option value="hi">Hindi</option></select></div>
-              </div>
+              <label>Shows</label><ShowPicker value={edit} onChange={(v) => setEdit({ ...edit, ...v })} doctors={doctors} depts={depts} />
+              <LangPicker langs={edit.langs} seconds={edit.lang_seconds} onChange={(v) => setEdit({ ...edit, ...v })} />
               <div className="row tv-item-actions"><button className="btn sm" onClick={save}>Save</button><button className="btn sm ghost" onClick={() => setEdit(null)}>Cancel</button></div>
             </>) : (<>
               <div className="tv-item-head">
@@ -392,9 +488,9 @@ export function TvScreens() {
                 <div><b>{s.name}</b>
                   <div className="muted small">{s.online ? "Online now" : !s.paired ? "Waiting for the TV to connect…" : `Offline · last seen ${ago(s.last_seen_at)}`}</div></div>
               </div>
-              <div className="tv-item-meta small"><span>{shows(s)}</span><span>{s.lang === "hi" ? "Hindi" : "English"}</span></div>
+              <div className="tv-item-meta small"><span>{shows(s)}</span><span>{langsText(s)}</span></div>
               <div className="row tv-item-actions">
-                <button className="btn sm ghost" onClick={() => setEdit({ ...s })}>Edit</button>
+                <button className="btn sm ghost" onClick={() => setEdit({ ...s, langs: cleanLangs(s.langs || [s.lang]), lang_seconds: s.lang_seconds || 10 })}>Edit</button>
                 <button className="btn sm ghost danger-text" onClick={() => remove(s)}>Remove</button>
               </div>
             </>)}

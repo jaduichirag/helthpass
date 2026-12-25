@@ -353,7 +353,7 @@ def test_tv_pairing_with_codes(client, city, metro, ravi_id):
     assert b.status_code == 200 and b.headers["cache-control"] == "no-store"
     assert "Ravi" not in b.text and "Cough" not in b.text
     j = b.json()
-    assert j["screen"] == {"name": "OPD waiting hall", "lang": "hi"}
+    assert j["screen"] == {"name": "OPD waiting hall", "lang": "hi", "langs": ["hi"], "lang_seconds": 10}
     assert [d["doctor_id"] for d in j["doctors"]] == [sharma["id"]] and a["token_number"] in j["doctors"][0]["waiting"]
     # listed as online; other hospitals don't see it
     lst = client.get(S, headers=city).json()
@@ -367,6 +367,14 @@ def test_tv_pairing_with_codes(client, city, metro, ravi_id):
     j = client.get(f"{T}/board", headers=K).json()
     assert j["screen"]["lang"] == "en" and len(j["doctors"]) >= 2
     assert client.put(f"{S}/{tv['id']}", headers=city, json={"lang": "fr"}).status_code == 400
+    # several languages, shown in turn: English, Hindi and Gujarati, 15 s each
+    upd = client.put(f"{S}/{tv['id']}", headers=city, json={"langs": ["en", "hi", "gu", "hi"], "lang_seconds": 15}).json()
+    assert upd["langs"] == ["en", "hi", "gu"] and upd["lang"] == "en" and upd["lang_seconds"] == 15
+    j = client.get(f"{T}/board", headers=K).json()
+    assert j["screen"]["langs"] == ["en", "hi", "gu"] and j["screen"]["lang_seconds"] == 15
+    assert client.put(f"{S}/{tv['id']}", headers=city, json={"langs": []}).status_code == 400
+    assert client.put(f"{S}/{tv['id']}", headers=city, json={"langs": ["en", "fr"]}).status_code == 400
+    assert client.put(f"{S}/{tv['id']}", headers=city, json={"lang_seconds": 7}).status_code == 400
     # removing it stops that TV at once
     assert client.delete(f"{S}/{tv['id']}", headers=city).status_code == 200
     assert client.get(f"{T}/board", headers=K).status_code == 401
