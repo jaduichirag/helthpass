@@ -316,6 +316,9 @@ class VerificationResult(BaseModel):
     expiry_date: date | None = None
     citizen_name: str | None = None
     verified_at: datetime
+    # True when the checker is not signed in: the name is masked and the type,
+    # title and doctor (which can reveal a condition) are left out.
+    masked: bool = False
 
 
 class PatientVerifyResult(BaseModel):

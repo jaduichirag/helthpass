@@ -142,7 +142,7 @@ def request_access(
         if not guardians.contact_mobile(db, citizen):
             raise HTTPException(status.HTTP_400_BAD_REQUEST,
                                 "Patient has no mobile number on file; use in-app approval instead")
-        services.otp.send(_otp_key(grant))
+        services.otp.send(_otp_key(grant), db=db)
     else:  # app
         _notify(db, citizen, "Hospital is asking to see your records",
                 f"{hospital.hospital_name} wants to see your full medical history for {days} days"
@@ -158,7 +158,7 @@ def verify_otp(db: Session, *, grant: CareAccess, hospital: Hospital, code: str)
     _refresh(db, grant)
     if grant.method != "otp" or grant.status != "pending":
         raise HTTPException(status.HTTP_409_CONFLICT, f"This request is {grant.status}, not waiting for an OTP")
-    if not services.otp.verify(_otp_key(grant), (code or "").strip()):
+    if not services.otp.verify(_otp_key(grant), (code or "").strip(), db=db):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong or expired OTP")
     _activate(grant)
     citizen = db.get(Citizen, grant.citizen_id)

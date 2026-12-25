@@ -36,42 +36,68 @@ from .config import settings
 # --------------------------------------------------------------------------- #
 # OTP / SMS  (MOCK)
 # --------------------------------------------------------------------------- #
-# In-memory OTP store: { identifier: (otp, expires_at_epoch) }
-_OTP_STORE: dict[str, tuple[str, float]] = {}
-_OTP_FAILS: dict[str, int] = {}
+# Codes live in the otp_codes table, hashed with the app secret, so they survive a
+# restart and work across several servers. Each new code replaces the last one.
 OTP_MAX_ATTEMPTS = 5
+OTP_TTL_SECONDS = 300
 _DEV_OTP = "123456"  # in development the OTP is always printed and 123456 works
 
 
+def _otp_hash(identifier: str, code: str) -> str:
+    return hmac.new(settings.JWT_SECRET.encode(), f"{identifier}:{code}".encode(), "sha256").hexdigest()
+
+
+def _naive_utc() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 class _OTPService:
-    def send(self, identifier: str) -> str:
+    @staticmethod
+    def _session(db):
+        # Use the request's own session (one connection per request, no SQLite
+        # lock); open one only when called from outside a request.
+        from contextlib import nullcontext
+        from .database import SessionLocal
+        return nullcontext(db) if db is not None else SessionLocal()
+
+    def send(self, identifier: str, db=None) -> str:
+        from .models import OtpCode
         otp = _DEV_OTP if settings.demo_otp else f"{secrets.randbelow(1_000_000):06d}"
-        _OTP_STORE[identifier] = (otp, time.time() + 300)  # 5 minute expiry
-        _OTP_FAILS.pop(identifier, None)
+        now = _naive_utc()
+        with self._session(db) as db:
+            row = db.get(OtpCode, identifier) or OtpCode(identifier=identifier)
+            row.code_hash, row.attempts, row.created_at = _otp_hash(identifier, otp), 0, now
+            row.expires_at = datetime.fromtimestamp(now.timestamp() + OTP_TTL_SECONDS)
+            db.merge(row)
+            # Tidy up codes nobody used, so the table stays small.
+            db.query(OtpCode).filter(OtpCode.expires_at < now).delete(synchronize_session=False)
+            db.commit()
         # MOCK SMS gateway: never log a real OTP; there is nothing to log in demo mode.
         print(f"[MOCK SMS] OTP requested for ...{identifier[-4:]} (valid 5 min)")
         return otp
 
-    def verify(self, identifier: str, otp: str) -> bool:
+    def verify(self, identifier: str, otp: str, db=None) -> bool:
         if settings.demo_otp and otp == _DEV_OTP:
             return True
-        entry = _OTP_STORE.get(identifier)
-        if not entry or not otp:
+        if not otp:
             return False
-        code, expires = entry
-        if time.time() > expires:
-            _OTP_STORE.pop(identifier, None)
+        from .models import OtpCode
+        with self._session(db) as db:
+            row = db.get(OtpCode, identifier)
+            if not row:
+                return False
+            if _naive_utc() > row.expires_at:
+                db.delete(row); db.commit()
+                return False
+            if hmac.compare_digest(row.code_hash, _otp_hash(identifier, str(otp).strip())):
+                db.delete(row); db.commit()
+                return True
+            # Five wrong guesses burn the code; the user must request a new one.
+            row.attempts = (row.attempts or 0) + 1
+            if row.attempts >= OTP_MAX_ATTEMPTS:
+                db.delete(row)
+            db.commit()
             return False
-        if hmac.compare_digest(code.encode(), str(otp).encode()):
-            _OTP_STORE.pop(identifier, None)
-            _OTP_FAILS.pop(identifier, None)
-            return True
-        # Five wrong guesses burn the code; the user must request a new one.
-        _OTP_FAILS[identifier] = _OTP_FAILS.get(identifier, 0) + 1
-        if _OTP_FAILS[identifier] >= OTP_MAX_ATTEMPTS:
-            _OTP_STORE.pop(identifier, None)
-            _OTP_FAILS.pop(identifier, None)
-        return False
 
 
 otp = _OTPService()

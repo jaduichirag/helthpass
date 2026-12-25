@@ -53,6 +53,21 @@ class User(Base):
     password_changed_at: Mapped[datetime | None] = mapped_column(DateTime)
     # Citizen asked to delete the account; it is erased 30 days later unless cancelled.
     deletion_requested_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # Settings that follow the person to every device: the app language, and small
+    # screen choices such as the getting-started checklist (JSON, see /account/preferences).
+    language: Mapped[str | None] = mapped_column(String(5))
+    ui_prefs: Mapped[str | None] = mapped_column(Text)
+
+
+class OtpCode(Base):
+    """One-time codes waiting to be typed in. Kept in the database (not in memory) so a
+    restart or a second server never loses a code; only a keyed hash is stored."""
+    __tablename__ = "otp_codes"
+    identifier: Mapped[str] = mapped_column(String(120), primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
 class RevokedToken(Base):

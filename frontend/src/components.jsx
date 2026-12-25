@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
+import { usePref } from "./prefs";
 import { api, getRefreshToken, onBusy, isActing, backToMyAccount } from "./api";
 import { describeAction, roleLabel, when } from "./activity";
 import { FIRST_STEPS } from "./guides";
@@ -33,7 +34,7 @@ const NAV = {
     ]],
     ["Account", [
       ["/profile", "Profile"], ["/family", "Family"], ["/emergency", "Emergency profile"], ["/notifications", "Notifications"],
-      ["/security", "Security"], ["/help", "Help"],
+      ["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"],
     ]],
   ],
   hospital_admin: [
@@ -43,7 +44,7 @@ const NAV = {
     ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/setup", "Hospital setup"], ["/h/branding", "Logo & branding"], ["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
-    ["Account", [["/security", "Security"], ["/help", "Help"]]],
+    ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   doctor: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "My queue"], ["/h/patients", "Find a patient"],
@@ -51,33 +52,33 @@ const NAV = {
     ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/departments", "Departments"], ["/h/activity", "Activity"]]],
-    ["Account", [["/security", "Security"], ["/help", "Help"]]],
+    ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   nurse: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue"], ["/h/patients", "Find a patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
-    ["Account", [["/security", "Security"], ["/help", "Help"]]],
+    ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   receptionist: [
     ["Front desk", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
-    ["Account", [["/security", "Security"], ["/help", "Help"]]],
+    ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   verifier: [
     ["Verification", [["/v/verify", "Verify a certificate"], ["/v/requests", "Request access"], ["/v/history", "History"]]],
-    ["Account", [["/security", "Security"], ["/help", "Help"]]],
+    ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   admin: [
     ["Overview", [["/a/dashboard", "Dashboard"], ["/a/audit", "Audit log"]]],
     ["Approvals", [["/a/hospitals", "Hospitals"], ["/a/doctors", "Doctors"], ["/a/verifiers", "Verifiers"]]],
     ["Platform", [["/a/users", "Users"], ["/a/support", "Patient support"], ["/a/permissions", "Permissions"]]],
-    ["Account", [["/security", "Security"], ["/help", "Help"]]],
+    ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   government: [
     ["Oversight", [["/a/dashboard", "Dashboard"], ["/a/hospitals", "Hospitals"], ["/a/audit", "Audit log"]]],
-    ["Account", [["/security", "Security"], ["/help", "Help"]]],
+    ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
 };
 
@@ -155,7 +156,7 @@ export function LangPicker({ className = "" }) {
   return (
     <label className={`lang-pick ${className}`} title="Language / भाषा">
       <span className="sr-only">Language</span>
-      <select value={lang()} onChange={(e) => setLang(e.target.value)} aria-label="Language">
+      <select value={lang()} onChange={(e) => { setLang(e.target.value); try { sessionStorage.setItem("cmb_lang_picked", "1"); } catch { /* ignore */ } }} aria-label="Language">
         {LANGS.map((l) => <option key={l.code} value={l.code}>{l.native}{l.code !== "en" ? ` · ${l.name}` : ""}</option>)}
       </select>
     </label>
@@ -239,7 +240,6 @@ export function Layout({ children }) {
               )}
             </span>
           </div>
-          <LangPicker />
           <InstallButton />
           <button className="btn ghost" onClick={() => doLogout()}>{acting ? t("My account") : t("Log out")}</button>
         </header>
@@ -382,11 +382,7 @@ export function ActivityFeed({ rows, empty, hideAccount = false }) {
 export function GettingStarted({ role, done: auto = {} }) {
   const { session } = useAuth();
   const steps = FIRST_STEPS[role] || [];
-  const key = `hp_steps_${session?.user_id}`;
-  const [state, setState] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch { return {}; }
-  });
-  const save = (next) => { setState(next); localStorage.setItem(key, JSON.stringify(next)); };
+  const [state, save] = usePref("steps", {});
   const isDone = (id) => state[id] || auto[id];
   const done = steps.filter(([id]) => isDone(id)).length;
   if (!steps.length || state.hidden || done === steps.length) return null;

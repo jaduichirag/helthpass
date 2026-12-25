@@ -344,5 +344,19 @@
 "Husband": "கணவர்",
 "Wife": "மனைவி",
 "Brother": "சகோதரர்",
-"Sister": "சகோதரி"
+"Sister": "சகோதரி",
+"Settings": "அமைப்புகள்",
+"Saved. CareMyBit will open in this language on all your devices.": "சேமிக்கப்பட்டது. உங்கள் எல்லா சாதனங்களிலும் CareMyBit இந்த மொழியில் திறக்கும்.",
+"Choose the language for menus, buttons and messages. It is saved to your account.": "மெனு, பொத்தான்கள் மற்றும் செய்திகளின் மொழியைத் தேர்ந்தெடுக்கவும். இது உங்கள் கணக்கில் சேமிக்கப்படும்.",
+"Login and security": "உள்நுழைவு மற்றும் பாதுகாப்பு",
+"Mobile number, email, recent sign-ins and signing out of other devices.": "மொபைல் எண், மின்னஞ்சல், சமீபத்திய உள்நுழைவுகள் மற்றும் பிற சாதனங்களிலிருந்து வெளியேறுதல்.",
+"Open Security": "பாதுகாப்பைத் திற",
+"For privacy, the name is partly hidden and the certificate type and doctor are not shown. Airports, employers and hospitals see the full certificate after signing in with their CareMyBit account.": "தனியுரிமைக்காக பெயர் பகுதியாக மறைக்கப்பட்டுள்ளது; சான்றிதழ் வகையும் மருத்துவரும் காட்டப்படுவதில்லை. விமான நிலையங்கள், முதலாளிகள் மற்றும் மருத்துவமனைகள் தங்கள் CareMyBit கணக்கில் உள்நுழைந்து முழு சான்றிதழைப் பார்க்கலாம்.",
+"Sign in": "உள்நுழை",
+"Type": "வகை",
+"Number": "எண்",
+"Holder": "உரிமையாளர்",
+"Issued": "வழங்கப்பட்டது",
+"Expires": "காலாவதி",
+"For airports, employers and schools. Scan the QR on the certificate, or type its number to see if it is genuine. No medical details are shown.": "விமான நிலையங்கள், முதலாளிகள் மற்றும் பள்ளிகளுக்கு. சான்றிதழில் உள்ள QR-ஐ ஸ்கேன் செய்யவும் அல்லது அதன் எண்ணை உள்ளிட்டு அது உண்மையானதா எனப் பார்க்கவும். மருத்துவ விவரங்கள் எதுவும் காட்டப்படாது."
 }

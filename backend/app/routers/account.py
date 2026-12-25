@@ -57,9 +57,9 @@ def change_my_mobile(body: MobileChange, request: Request, current: CurrentUser 
     key = f"change-mobile:{user.id}:{mobile}"
     if not body.otp:
         ratelimit.check(request, "change-mobile", user.id, per_id=(5, 3600))
-        services.otp.send(key)
+        services.otp.send(key, db=db)
         return {"otp_sent": True, "to": guardians.mask(mobile)}
-    if not services.otp.verify(key, body.otp.strip()):
+    if not services.otp.verify(key, body.otp.strip(), db=db):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong or expired OTP")
     if other:
         contact.release(db, other, request, user.id, "self")
@@ -93,10 +93,10 @@ def change_my_email(body: EmailChange, request: Request, current: CurrentUser = 
     key = f"change-email:{user.id}:{email}"
     if not body.otp:
         ratelimit.check(request, "change-email", user.id, per_id=(5, 3600))
-        code = services.otp.send(key)
+        code = services.otp.send(key, db=db)
         services.email.send(email, "Your CareMyBit code", f"Your code to confirm this email is {code}. It works for 5 minutes.")
         return {"code_sent": True, "to": _mask_email(email)}
-    if not services.otp.verify(key, body.otp.strip()):
+    if not services.otp.verify(key, body.otp.strip(), db=db):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong or expired code")
     old = user.email
     user.email = email
@@ -126,9 +126,9 @@ def desk_change(db: Session, citizen: Citizen, body: DeskMobileChange, request: 
     key = f"desk-mobile:{citizen.id}:{mobile}"
     if not body.otp:
         ratelimit.check(request, "desk-mobile", current.id, per_id=(30, 3600))
-        services.otp.send(key)
+        services.otp.send(key, db=db)
         return {"otp_sent": True, "to": guardians.mask(mobile)}
-    if not services.otp.verify(key, body.otp.strip()):
+    if not services.otp.verify(key, body.otp.strip(), db=db):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong or expired OTP")
     if other:
         contact.release(db, other, request, current.id, how)
@@ -166,3 +166,54 @@ def support_change(citizen_id: str, body: DeskMobileChange, request: Request,
     if not c:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Patient not found")
     return desk_change(db, c, body, request, current, "support")
+
+
+# ------------------------------------------------------------- preferences -- #
+# Settings that follow the person to every device and survive logging out:
+# the app language, and small screen choices (getting-started checklist, the
+# reception calling panel). Saved on the user's own row.
+import json  # noqa: E402
+
+PREF_LANGS = ("en", "hi", "gu", "mr", "ta", "te", "bn", "kn", "ml", "pa", "or")
+PREF_KEYS = {"steps", "calling_panel"}   # anything else is ignored
+PREF_MAX_BYTES = 4000
+
+
+class PreferencesBody(BaseModel):
+    language: str | None = None
+    ui: dict | None = None
+
+
+def _pref_owner(current: CurrentUser) -> str:
+    # A parent looking at a child's account keeps their own settings.
+    return current.acting_by or current.id
+
+
+def _prefs_out(u: User) -> dict:
+    try:
+        ui = json.loads(u.ui_prefs) if u.ui_prefs else {}
+    except ValueError:
+        ui = {}
+    return {"language": u.language, "ui": ui if isinstance(ui, dict) else {}}
+
+
+@router.get("/account/preferences")
+def get_preferences(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    return _prefs_out(db.get(User, _pref_owner(current)))
+
+
+@router.put("/account/preferences")
+def put_preferences(body: PreferencesBody, current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    u = db.get(User, _pref_owner(current))
+    if body.language is not None:
+        if body.language not in PREF_LANGS:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose a language from the list")
+        u.language = body.language
+    if body.ui is not None:
+        merged = {**_prefs_out(u)["ui"], **{k: v for k, v in body.ui.items() if k in PREF_KEYS}}
+        raw = json.dumps(merged, separators=(",", ":"))
+        if len(raw) > PREF_MAX_BYTES:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Too many settings to save")
+        u.ui_prefs = raw
+    db.commit()
+    return _prefs_out(u)

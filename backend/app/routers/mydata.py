@@ -53,7 +53,7 @@ def deletion_otp(request: Request, citizen: Citizen = Depends(get_current_citize
     user = db.get(User, citizen.user_id)
     if not user.mobile_number:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "No mobile number on this account")
-    services.otp.send(user.mobile_number)
+    services.otp.send(user.mobile_number, db=db)
     return {"message": f"OTP sent to the mobile ending {user.mobile_number[-4:]}",
             "detail": "Demo mode: use 123456" if settings.demo_otp else None}
 
@@ -67,7 +67,7 @@ def request_deletion(body: DeletionBody, request: Request, citizen: Citizen = De
                      current: CurrentUser = Depends(no_family_acting), db: Session = Depends(get_db)):
     ratelimit.check(request, "verify-otp", current.id)
     user = db.get(User, citizen.user_id)
-    if not (user.mobile_number and services.otp.verify(user.mobile_number, body.otp.strip())):
+    if not (user.mobile_number and services.otp.verify(user.mobile_number, body.otp.strip(), db=db)):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong or expired OTP")
     if not user.deletion_requested_at:
         user.deletion_requested_at = datetime.now(timezone.utc).replace(tzinfo=None)

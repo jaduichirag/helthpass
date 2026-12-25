@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
-import { api } from "../api";
+import { api, getSession } from "../api";
 import { useAuth } from "../auth";
 import { Badge, Logo, LangPicker } from "../components";
 import { t, tx } from "../i18n";
@@ -304,7 +304,7 @@ export function PublicVerify() {
     if (s.kind === "empty") return;
     try {
       const body = s.payload ? { qr_payload: s.payload } : { certificate_number: s.number || v.trim() };
-      const r = await api.post("/verify/certificate", body, false);
+      const r = await api.post("/verify/certificate", body, !!getSession());
       setResult(r);
     } catch (e) { setErr(e.message); }
   };
@@ -314,7 +314,7 @@ export function PublicVerify() {
   return (
     <AuthShell>
       <h2 style={{ textAlign: "center", fontSize: 18 }}>{t("Check a certificate")}</h2>
-      <p className="muted" style={{ fontSize: 13 }}>{t("For airports, employers and schools. Scan the QR on the certificate, or type its number. No medical details are shown.")}</p>
+      <p className="muted" style={{ fontSize: 13 }}>{t("For airports, employers and schools. Scan the QR on the certificate, or type its number to see if it is genuine. No medical details are shown.")}</p>
       <ScanButton className="btn btn-block" onClick={() => setScan(true)} label={t("Scan certificate QR")} />
       <div className="or-line"><span>{t("or type the number")}</span></div>
       {err && <div className="error">{err}</div>}
@@ -332,14 +332,17 @@ export function PublicVerify() {
           </div>
           {result.result !== "invalid" && (
             <table><tbody>
-              <tr><th>Type</th><td>{result.certificate_type}</td></tr>
-              <tr><th>Number</th><td>{result.certificate_number}</td></tr>
-              <tr><th>Holder</th><td>{result.citizen_name}</td></tr>
-              <tr><th>Hospital</th><td>{result.issuing_hospital}</td></tr>
-              <tr><th>Doctor</th><td>{result.issuing_doctor}</td></tr>
-              <tr><th>Issued</th><td>{result.issue_date}</td></tr>
-              <tr><th>Expires</th><td>{result.expiry_date || "—"}</td></tr>
+              {!result.masked && <tr><th>{t("Type")}</th><td>{result.certificate_type}</td></tr>}
+              <tr><th>{t("Number")}</th><td>{result.certificate_number}</td></tr>
+              <tr><th>{t("Holder")}</th><td>{result.citizen_name}</td></tr>
+              <tr><th>{t("Hospital")}</th><td>{result.issuing_hospital}</td></tr>
+              {!result.masked && <tr><th>{t("Doctor")}</th><td>{result.issuing_doctor}</td></tr>}
+              <tr><th>{t("Issued")}</th><td>{result.issue_date}</td></tr>
+              <tr><th>{t("Expires")}</th><td>{result.expiry_date || "—"}</td></tr>
             </tbody></table>
+          )}
+          {result.masked && (
+            <p className="muted verify-masked">{t("For privacy, the name is partly hidden and the certificate type and doctor are not shown. Airports, employers and hospitals see the full certificate after signing in with their CareMyBit account.")} <Link to="/login">{t("Sign in")}</Link></p>
           )}
         </div>
       )}

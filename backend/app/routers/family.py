@@ -446,9 +446,9 @@ def dependent_phone(gid: str, body: PhoneBody, request: Request, citizen: Citize
     key = f"dependent-phone:{g.id}:{mobile}"
     if not body.otp:
         ratelimit.check(request, "dependent-phone", citizen.id, per_id=(5, 3600))
-        services.otp.send(key)
+        services.otp.send(key, db=db)
         return {"otp_sent": True, "to": guardians.mask(mobile)}
-    if not services.otp.verify(key, body.otp.strip()):
+    if not services.otp.verify(key, body.otp.strip(), db=db):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Wrong or expired OTP")
     user.mobile_number = mobile
     db.commit()

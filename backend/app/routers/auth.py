@@ -85,7 +85,7 @@ def register_citizen(body: schemas.CitizenRegisterRequest, db: Session = Depends
             "number recently (a new SIM), confirm it to continue. The other person keeps their ID and records.")
     body.mobile_number = mobile
 
-    services.otp.send(body.mobile_number)
+    services.otp.send(body.mobile_number, db=db)
     token = _registration_token(
         {
             # The token is readable by the client, so Aadhaar travels encrypted.
@@ -120,7 +120,7 @@ def verify_otp(body: schemas.OTPVerifyRequest, db: Session = Depends(get_db), re
         pass
     if profile["mobile_number"] != body.mobile_number:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Mobile number mismatch")
-    if not services.otp.verify(body.mobile_number, body.otp):
+    if not services.otp.verify(body.mobile_number, body.otp, db=db):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired OTP")
     aadhaar_number = services.aadhaar.decrypt(profile.get("aadhaar_enc"))
     if not aadhaar_number:
@@ -165,12 +165,12 @@ def request_login_otp(body: schemas.RequestOTPRequest, db: Session = Depends(get
     # used to find out who is registered.
     if body.channel == "email":
         if user and user.user_type == "citizen" and user.email and user.status != "suspended":
-            code = services.otp.send(f"email-login:{user.id}")
+            code = services.otp.send(f"email-login:{user.id}", db=db)
             services.email.send(user.email, "Your CareMyBit login code", f"Your login code is {code}. It works for 5 minutes.")
         return schemas.MessageResponse(message="If this account has an email, a code has been sent to it",
                                        detail="Demo mode: use 123456" if settings.demo_otp else None)
     if user and user.mobile_number and user.status != "suspended":
-        services.otp.send(user.mobile_number)
+        services.otp.send(user.mobile_number, db=db)
     return schemas.MessageResponse(
         message="If this number is registered, an OTP has been sent",
         detail="Demo mode: use 123456" if settings.demo_otp else None,
@@ -203,7 +203,7 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db), request: Re
     if user.user_type == "citizen":
         # Citizens authenticate by OTP (mobile/CareMyBit ID + OTP)
         if body.otp and body.channel == "email":
-            authed = bool(user.email) and services.otp.verify(f"email-login:{user.id}", body.otp)
+            authed = bool(user.email) and services.otp.verify(f"email-login:{user.id}", body.otp, db=db)
         elif body.otp and user.mobile_number:
             # A long-unused account may have a number the operator gave to someone new:
             # ask for the date of birth before opening the records.
@@ -217,7 +217,7 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db), request: Re
                     raise HTTPException(status.HTTP_401_UNAUTHORIZED,
                                         "The date of birth doesn't match. If you got this number recently, it may "
                                         "have belonged to someone else: create your own CareMyBit ID with it.")
-            authed = services.otp.verify(user.mobile_number, body.otp)
+            authed = services.otp.verify(user.mobile_number, body.otp, db=db)
         elif body.password and user.password_hash and verify_password(body.password, user.password_hash):
             authed = True  # optional password fallback
     else:

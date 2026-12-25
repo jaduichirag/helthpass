@@ -344,5 +344,19 @@
 "Husband": "पति",
 "Wife": "पत्नी",
 "Brother": "भाई",
-"Sister": "बहन"
+"Sister": "बहन",
+"Settings": "सेटिंग्स",
+"Saved. CareMyBit will open in this language on all your devices.": "सहेजा गया। CareMyBit आपके सभी डिवाइस पर इसी भाषा में खुलेगा।",
+"Choose the language for menus, buttons and messages. It is saved to your account.": "मेनू, बटन और संदेशों की भाषा चुनें। यह आपके खाते में सहेजी जाती है।",
+"Login and security": "लॉगिन और सुरक्षा",
+"Mobile number, email, recent sign-ins and signing out of other devices.": "मोबाइल नंबर, ईमेल, हाल के लॉगिन और दूसरे डिवाइस से लॉग आउट।",
+"Open Security": "सुरक्षा खोलें",
+"For privacy, the name is partly hidden and the certificate type and doctor are not shown. Airports, employers and hospitals see the full certificate after signing in with their CareMyBit account.": "गोपनीयता के लिए नाम आंशिक रूप से छिपा है और प्रमाणपत्र का प्रकार व डॉक्टर नहीं दिखाए जाते। एयरपोर्ट, नियोक्ता और अस्पताल अपने CareMyBit खाते से लॉगिन करके पूरा प्रमाणपत्र देखते हैं।",
+"Sign in": "लॉगिन करें",
+"Type": "प्रकार",
+"Number": "नंबर",
+"Holder": "धारक",
+"Issued": "जारी",
+"Expires": "समाप्ति",
+"For airports, employers and schools. Scan the QR on the certificate, or type its number to see if it is genuine. No medical details are shown.": "एयरपोर्ट, नियोक्ताओं और स्कूलों के लिए। प्रमाणपत्र का QR स्कैन करें या उसका नंबर लिखें और देखें कि यह असली है या नहीं। कोई चिकित्सा जानकारी नहीं दिखाई जाती।"
 }

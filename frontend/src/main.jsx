@@ -16,6 +16,7 @@ import { Protected, BusyBar } from "./components";
 import { Login, Register, HospitalRegister, PublicVerify } from "./pages/auth";
 import { Landing } from "./pages/landing";
 import { Security } from "./pages/security";
+import { Settings } from "./pages/settings";
 import { Sharing } from "./pages/sharing";
 import { Help } from "./pages/help";
 import { Developers } from "./pages/developers";
@@ -139,6 +140,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/a/audit" element={<Protected roles={A}><AdminAudit /></Protected>} />
 
           <Route path="/security" element={<Protected><Security /></Protected>} />
+          <Route path="/settings" element={<Protected><Settings /></Protected>} />
           <Route path="/help" element={<Protected><Help /></Protected>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

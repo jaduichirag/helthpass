@@ -1064,3 +1064,12 @@ small.block { display: block; font-size: 12px; }
 .grant-list li:first-child { border-top: 0; }
 .grant-main { flex: 1 1 220px; min-width: 0; }
 .grant-acts { flex: 0 0 auto; gap: 8px; flex-wrap: nowrap; }
+
+/* settings: language choice */
+.lang-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin-top: 12px; }
+.lang-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border: 1px solid var(--line, #dfe7f1);
+  border-radius: 12px; background: #fff; cursor: pointer; text-align: left; font: inherit; }
+.lang-opt b { font-size: 16px; }
+.lang-opt small { color: var(--muted, #6b7a90); font-size: 12px; }
+.lang-opt.on { border-color: var(--primary, #2f6fd6); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary, #2f6fd6) 25%, transparent); background: #f4f8ff; }
+.verify-masked { margin-top: 10px; font-size: 13px; }

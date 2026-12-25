@@ -344,5 +344,19 @@
 "Husband": "భర్త",
 "Wife": "భార్య",
 "Brother": "సోదరుడు",
-"Sister": "సోదరి"
+"Sister": "సోదరి",
+"Settings": "సెట్టింగ్‌లు",
+"Saved. CareMyBit will open in this language on all your devices.": "సేవ్ అయింది. మీ అన్ని పరికరాల్లో CareMyBit ఈ భాషలో తెరుచుకుంటుంది.",
+"Choose the language for menus, buttons and messages. It is saved to your account.": "మెనూలు, బటన్లు మరియు సందేశాల భాషను ఎంచుకోండి. ఇది మీ ఖాతాలో సేవ్ అవుతుంది.",
+"Login and security": "లాగిన్ మరియు భద్రత",
+"Mobile number, email, recent sign-ins and signing out of other devices.": "మొబైల్ నంబర్, ఇమెయిల్, ఇటీవలి లాగిన్‌లు మరియు ఇతర పరికరాల నుండి లాగ్ అవుట్.",
+"Open Security": "భద్రతను తెరవండి",
+"For privacy, the name is partly hidden and the certificate type and doctor are not shown. Airports, employers and hospitals see the full certificate after signing in with their CareMyBit account.": "గోప్యత కోసం పేరు పాక్షికంగా దాచబడింది, ధృవపత్రం రకం మరియు డాక్టర్ చూపబడరు. విమానాశ్రయాలు, యజమానులు మరియు ఆసుపత్రులు తమ CareMyBit ఖాతాతో లాగిన్ అయి పూర్తి ధృవపత్రాన్ని చూస్తారు.",
+"Sign in": "లాగిన్ చేయండి",
+"Type": "రకం",
+"Number": "నంబర్",
+"Holder": "దారుడు",
+"Issued": "జారీ",
+"Expires": "గడువు",
+"For airports, employers and schools. Scan the QR on the certificate, or type its number to see if it is genuine. No medical details are shown.": "విమానాశ్రయాలు, యజమానులు మరియు పాఠశాలల కోసం. ధృవపత్రంపై ఉన్న QR స్కాన్ చేయండి లేదా దాని నంబర్ టైప్ చేసి అది నిజమైనదా చూడండి. వైద్య వివరాలు ఏవీ చూపబడవు."
 }

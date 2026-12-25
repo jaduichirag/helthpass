@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from .. import schemas, services
 from ..database import get_db
-from ..deps import CurrentUser, get_current_user, require_roles, write_audit
+from ..deps import CurrentUser, get_current_user, oauth2_scheme, require_roles, write_audit
 from ..models import (
     Address,
     Allergy,
@@ -90,6 +90,31 @@ def _result_payload(db: Session, cert: Certificate, result: str) -> schemas.Veri
     )
 
 
+# Who sees a certificate in full. Anyone else (the public page, a citizen) gets
+# the answer "genuine or not" with the holder's name masked.
+FULL_VIEW_ROLES = {"verifier", "admin", "hospital_admin", "doctor", "nurse", "receptionist"}
+
+
+def _optional_user(token: str | None = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> CurrentUser | None:
+    if not token:
+        return None
+    try:
+        return get_current_user(token, db)
+    except HTTPException:
+        return None
+
+
+def _mask_name(name: str | None) -> str | None:
+    if not name:
+        return name
+    return " ".join(w[0] + "*" * max(2, len(w) - 1) for w in name.split())
+
+
+def _masked(r: schemas.VerificationResult) -> schemas.VerificationResult:
+    return r.model_copy(update={"citizen_name": _mask_name(r.citizen_name), "certificate_type": None,
+                                "title": None, "issuing_doctor": None, "masked": True})
+
+
 def _lookup_cert(db: Session, qr_payload: str | None, certificate_number: str | None) -> Certificate | None:
     number = certificate_number
     if qr_payload and not number:
@@ -104,19 +129,28 @@ def _lookup_cert(db: Session, qr_payload: str | None, certificate_number: str | 
 
 
 @router.post("/verify/qr", response_model=schemas.VerificationResult)
-def verify_qr(body: schemas.QRVerifyRequest, db: Session = Depends(get_db), request: Request = None):
+def verify_qr(body: schemas.QRVerifyRequest, db: Session = Depends(get_db), request: Request = None,
+              current: CurrentUser | None = Depends(_optional_user)):
+    full = bool(current and current.role in FULL_VIEW_ROLES)
+    who = current.id if current else None
+    label = None
+    if current and current.role == "verifier":
+        org = db.query(Organization).filter(Organization.admin_user_id == current.id).first()
+        label = org.name if org else None
     cert = _lookup_cert(db, body.qr_payload, body.certificate_number)
     if not cert:
-        _log(db, None, "invalid", None, None, request)
-        return schemas.VerificationResult(result="invalid", verified_at=datetime.now(timezone.utc))
+        _log(db, None, "invalid", label, who, request)
+        return schemas.VerificationResult(result="invalid", verified_at=datetime.now(timezone.utc), masked=not full)
     result = _evaluate_certificate(db, cert)
-    _log(db, cert, result, None, None, request)
-    return _result_payload(db, cert, result)
+    _log(db, cert, result, label, who, request)
+    out = _result_payload(db, cert, result)
+    return out if full else _masked(out)
 
 
 @router.post("/verify/certificate", response_model=schemas.VerificationResult)
-def verify_certificate(body: schemas.QRVerifyRequest, db: Session = Depends(get_db), request: Request = None):
-    return verify_qr(body, db, request)
+def verify_certificate(body: schemas.QRVerifyRequest, db: Session = Depends(get_db), request: Request = None,
+                       current: CurrentUser | None = Depends(_optional_user)):
+    return verify_qr(body, db, request, current)
 
 
 @router.post("/verify/patient", response_model=schemas.PatientVerifyResult)

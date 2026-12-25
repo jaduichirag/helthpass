@@ -2,6 +2,7 @@
 // doctors, nurses, reception), in-patients, referrals, the hospital's own
 // visit-note formats, and the printable visit note.
 import { Letterhead, BrandFooterLine } from "./branding";
+import { usePref } from "../prefs";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
@@ -207,9 +208,9 @@ export function Queue() {
   const desk = has("billing") && can("billing.make");
   useData(desk ? "/hospitals/billing/fees" : null); // kept on this device, so bills can be made offline
   // The calling panel: open by default at the desk of a hospital without a TV screen.
-  const [boardPref, setBoardPref] = useState(() => localStorage.getItem("cmb_board"));
-  const board = boardPref ? boardPref === "1" : (!has("tv") && manage && !isDoctor);
-  const toggleBoard = () => { const v = board ? "0" : "1"; localStorage.setItem("cmb_board", v); setBoardPref(v); };
+  const [boardPref, setBoardPref] = usePref("calling_panel", null);
+  const board = boardPref != null ? !!boardPref : (!has("tv") && manage && !isDoctor);
+  const toggleBoard = () => setBoardPref(!board);
   const today = day === localDay();
   return (
     <>
