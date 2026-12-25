@@ -42,30 +42,34 @@ export function HospitalAccess({ embedded }) {
       {pending.length > 0 && (
         <div className="card section-gap">
           <h3>Waiting for your answer</h3>
-          <table><thead><tr><th>Hospital</th><th>Asked</th><th>Reason</th><th>For</th><th></th></tr></thead>
-            <tbody>{pending.map((g) => (
-              <tr key={g.id}><td><b>{g.hospital_name}</b>{g.hospital_city ? <div className="muted small">{g.hospital_city}</div> : null}</td>
-                <td>{fmt(g.requested_at)}</td><td>{g.reason || "—"}</td><td>{g.duration_days} days</td>
-                <td>{g.method === "app" ? (
-                  <div className="row" style={{ flexWrap: "nowrap" }}>
-                    <button className="btn green" onClick={() => act(g.id, "approve")}>Approve</button>
-                    <button className="btn danger" onClick={() => act(g.id, "reject")}>Decline</button>
-                  </div>
-                ) : <span className="muted small">Waiting for the OTP at the desk · <a href="#" onClick={(e) => { e.preventDefault(); act(g.id, "revoke"); }}>cancel</a></span>}</td></tr>
-            ))}</tbody></table>
+          <ul className="grant-list">{pending.map((g) => (
+            <li key={g.id}>
+              <div className="grant-main"><b>{g.hospital_name}</b>{g.hospital_city ? <span className="muted small"> · {g.hospital_city}</span> : null}
+                <div className="small">{g.reason || "—"}</div>
+                <div className="muted small">Asked {fmt(g.requested_at)} · for {g.duration_days} days</div></div>
+              {g.method === "app" ? (
+                <div className="row grant-acts">
+                  <button className="btn green" onClick={() => act(g.id, "approve")}>Approve</button>
+                  <button className="btn danger" onClick={() => act(g.id, "reject")}>Decline</button>
+                </div>
+              ) : <span className="muted small">Waiting for the OTP at the desk · <a href="#" onClick={(e) => { e.preventDefault(); act(g.id, "revoke"); }}>cancel</a></span>}
+            </li>
+          ))}</ul>
         </div>
       )}
 
       <div className="card section-gap">
         <h3>Hospitals that can see your full history</h3>
         {active.length ? (
-          <table><thead><tr><th>Hospital</th><th>How</th><th>Since</th><th>Until</th><th></th></tr></thead>
-            <tbody>{active.map((g) => (
-              <tr key={g.id}><td><b>{g.hospital_name}</b>{g.method === "break_glass" && g.reason ? <div className="muted small">Reason: {g.reason}</div> : null}</td>
-                <td>{g.method === "break_glass" ? <span className="badge red">{METHOD_LABEL[g.method]}</span> : METHOD_LABEL[g.method]}</td>
-                <td>{fmtDate(g.decided_at)}</td><td>{fmtDate(g.expires_at)}</td>
-                <td><button className="btn danger" onClick={() => act(g.id, "revoke")}>Revoke</button></td></tr>
-            ))}</tbody></table>
+          <ul className="grant-list">{active.map((g) => (
+            <li key={g.id}>
+              <div className="grant-main"><b>{g.hospital_name}</b>{" "}
+                {g.method === "break_glass" ? <span className="badge red">{METHOD_LABEL[g.method]}</span> : <span className="muted small">{METHOD_LABEL[g.method]}</span>}
+                {g.method === "break_glass" && g.reason ? <div className="muted small">Reason: {g.reason}</div> : null}
+                <div className="muted small">Since {fmtDate(g.decided_at)} · until {fmtDate(g.expires_at)}</div></div>
+              <div className="grant-acts"><button className="btn danger" onClick={() => act(g.id, "revoke")}>Revoke</button></div>
+            </li>
+          ))}</ul>
         ) : <Empty text="No hospital has access to records from other hospitals right now." />}
       </div>
 

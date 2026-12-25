@@ -1057,3 +1057,10 @@ small.block { display: block; font-size: 12px; }
 .tv-lang-pick .chip.on { background: #e8f0fd; border-color: #2f6fd6; color: #1d4fa3; }
 .tv-lang-pick .chip-n { background: #2f6fd6; color: #fff; border-radius: 999px; font-size: 11px; min-width: 17px; height: 17px; display: inline-grid; place-items: center; }
 .tv-langs { flex-wrap: nowrap; white-space: nowrap; }
+
+/* access requests and grants as rows that wrap on phones */
+.grant-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.grant-list li { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line, #e3ebf5); }
+.grant-list li:first-child { border-top: 0; }
+.grant-main { flex: 1 1 220px; min-width: 0; }
+.grant-acts { flex: 0 0 auto; gap: 8px; flex-wrap: nowrap; }
