@@ -31,6 +31,7 @@ import {
   Departments, HospitalActivity,
 } from "./pages/hospital";
 import { Queue, Staff, Inpatients, Referrals, NoteFormats, PrintVisit } from "./pages/operations";
+import { BedBoard } from "./pages/beds";
 import { ScanViewer } from "./pages/imaging";
 import { TokenScreen, PairedTV, TvScreens } from "./pages/display";
 import { Privacy, Terms } from "./pages/legal";
@@ -99,6 +100,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/h/doctors" element={<Navigate to="/h/staff" replace />} />
           <Route path="/h/staff" element={<Protected roles={["hospital_admin"]}><Staff /></Protected>} />
           <Route path="/h/inpatients" element={<Protected roles={CL}><Inpatients /></Protected>} />
+          <Route path="/h/beds" element={<Protected roles={H}><BedBoard /></Protected>} />
           <Route path="/h/referrals" element={<Protected roles={CL}><Referrals /></Protected>} />
           <Route path="/h/tv-screens" element={<Protected roles={["hospital_admin"]}><TvScreens /></Protected>} />
           <Route path="/h/note-formats" element={<Protected roles={["hospital_admin"]}><NoteFormats /></Protected>} />

@@ -680,6 +680,57 @@ class Admission(Base):
     discharge_advice: Mapped[str | None] = mapped_column(Text)
     follow_up_date: Mapped[datetime | None] = mapped_column(Date)
     created_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    # The bed the patient is in now (ward and bed above keep the names, for history).
+    bed_id: Mapped[str | None] = mapped_column(String(36), index=True)
+
+
+class Ward(Base):
+    """A ward or room type: General ward, Semi-private, Private, ICU, NICU..."""
+    __tablename__ = "wards"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    category: Mapped[str] = mapped_column(String(30), default="general")
+    floor: Mapped[str | None] = mapped_column(String(50))
+    daily_rate: Mapped[int | None] = mapped_column(Integer)      # rupees per day, shown to staff
+    notes: Mapped[str | None] = mapped_column(String(255))
+    sort_order: Mapped[int] = mapped_column(Integer, default=0)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class Bed(Base):
+    """One bed. A private room is a room with one bed; a general ward has many."""
+    __tablename__ = "beds"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    ward_id: Mapped[str] = mapped_column(ForeignKey("wards.id"), index=True)
+    label: Mapped[str] = mapped_column(String(50))
+    room: Mapped[str | None] = mapped_column(String(50))
+    features: Mapped[str | None] = mapped_column(String(255))   # e.g. "Oxygen, Monitor"
+    # available / occupied / cleaning / maintenance / reserved
+    status: Mapped[str] = mapped_column(String(20), default="available", index=True)
+    admission_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
+class BedMove(Base):
+    """Every bed a patient was given or moved to, with who asked and why."""
+    __tablename__ = "bed_moves"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    admission_id: Mapped[str] = mapped_column(String(36), index=True)
+    citizen_id: Mapped[str] = mapped_column(String(36), index=True)
+    from_bed_id: Mapped[str | None] = mapped_column(String(36))
+    to_bed_id: Mapped[str | None] = mapped_column(String(36))
+    from_label: Mapped[str | None] = mapped_column(String(160))
+    to_label: Mapped[str | None] = mapped_column(String(160))
+    requested_by: Mapped[str | None] = mapped_column(String(20))  # doctor / patient / hospital
+    reason: Mapped[str | None] = mapped_column(String(255))
+    moved_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    moved_by_name: Mapped[str | None] = mapped_column(String(160))
+    moved_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
 class Referral(Base):

@@ -40,7 +40,7 @@ const NAV = {
   hospital_admin: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
-    ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
+    ["Care", [["/h/beds", "Beds & rooms"], ["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/setup", "Hospital setup"], ["/h/branding", "Logo & branding"], ["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
@@ -49,20 +49,20 @@ const NAV = {
   doctor: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "My queue"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
-    ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
+    ["Care", [["/h/beds", "Beds & rooms"], ["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/departments", "Departments"], ["/h/activity", "Activity"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   nurse: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue"], ["/h/patients", "Find a patient"], ["/h/access", "Patient access"]]],
-    ["Care", [["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
+    ["Care", [["/h/beds", "Beds & rooms"], ["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   receptionist: [
     ["Front desk", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
-      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
+      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"], ["/h/beds", "Beds & rooms"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
@@ -84,7 +84,7 @@ const NAV = {
 
 // Menu items that depend on the hospital's setup: [feature, permission].
 const NEEDS = {
-  "/h/tv-screens": ["tv"], "/h/inpatients": ["inpatients"], "/h/referrals": ["referrals"],
+  "/h/tv-screens": ["tv"], "/h/inpatients": ["inpatients"], "/h/beds": ["inpatients"], "/h/referrals": ["referrals"],
   "/h/note-formats": ["note_formats"], "/h/api-keys": ["api"], "/developers": ["api"],
   "/h/billing": ["billing", "billing.make"], "/h/billing/prices": ["billing", "billing.make"],
   "/h/register-patient": [null, "patients.register"],

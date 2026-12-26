@@ -39,6 +39,7 @@ PERMS = [
     ("queue.manage", "Book appointments, add walk-ins, check in and change the queue", None),
     ("patients.register", "Register new patients", None),
     ("records.vitals", "Record vitals (BP, pulse, sugar, weight)", None),
+    ("beds.manage", "Give beds, move patients between beds, mark beds clean", "inpatients"),
     ("billing.make", "Make bills, take payments, see day totals", "billing"),
     ("billing.refund", "Give refunds", "billing"),
     ("prices.edit", "Change the price list", "billing"),
@@ -54,9 +55,9 @@ LOCKED = [
 ]
 
 _DEFAULT_PERMS = {
-    "doctor": ["queue.manage", "patients.register", "records.vitals"],
-    "nurse": ["queue.manage", "patients.register", "records.vitals"],
-    "receptionist": ["queue.manage", "patients.register", "billing.make"],
+    "doctor": ["queue.manage", "patients.register", "records.vitals", "beds.manage"],
+    "nurse": ["queue.manage", "patients.register", "records.vitals", "beds.manage"],
+    "receptionist": ["queue.manage", "patients.register", "billing.make", "beds.manage"],
 }
 _ALL_ON = {k: True for k in FEATURE_KEYS}
 
@@ -71,7 +72,7 @@ TEMPLATES = {
         "label": "Doctor + reception", "who": "One or a few doctors with a receptionist",
         "about": "Reception runs the queue, takes vitals and bills; doctors see patients. No TV or ward.",
         "features": {**_ALL_ON, "tv": False, "inpatients": False, "scans": False, "api": False},
-        "perms": {**_DEFAULT_PERMS, "receptionist": ["queue.manage", "patients.register", "records.vitals", "billing.make"]},
+        "perms": {**_DEFAULT_PERMS, "receptionist": ["queue.manage", "patients.register", "records.vitals", "billing.make", "beds.manage"]},
     },
     "small": {
         "label": "Small hospital", "who": "Doctors, nurses and reception",

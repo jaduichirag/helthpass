@@ -171,6 +171,19 @@ def seed_demo_extras():
         if not db.query(FeeItem).filter(FeeItem.hospital_id == city.id).first():
             for name, cat, price in STARTER_FEES:
                 db.add(FeeItem(hospital_id=city.id, name=name, category=cat, price_paise=price * 100))
+        from app.models import Bed, Ward
+        from app.routers.beds import STARTER as WARDS, WardBody, _add_beds
+        if not db.query(Ward).filter(Ward.hospital_id == city.id).first():
+            for i, d in enumerate(WARDS):
+                body = WardBody(**d)
+                w = Ward(hospital_id=city.id, name=body.name, category=body.category, floor=body.floor,
+                         daily_rate=body.daily_rate, sort_order=i)
+                db.add(w); db.flush()
+                _add_beds(db, city, w, body)
+            db.flush()
+            last = db.query(Bed).filter(Bed.hospital_id == city.id, Bed.label == "G-12").first()
+            if last:
+                last.status = "maintenance"
         sharma = db.query(Doctor).filter(Doctor.email == "dr.sharma@cityhospital.in").first()
         sunrise = db.query(Hospital).filter(Hospital.email == "sunrise.clinic@caremybit.in").first()
         if sharma and sunrise and not db.query(DoctorAffiliation).filter(

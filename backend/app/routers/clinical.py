@@ -93,8 +93,9 @@ def record_vitals(
 
 # --------------------------- Admission & discharge --------------------------- #
 def _adm_row(db: Session, a: Admission) -> dict:
+    from .beds import moves_for
     return {**schemas.AdmissionSchema.model_validate(a).model_dump(), "patient": _patient(db, a.citizen_id),
-            "doctor_name": _doc_name(db, a.doctor_id)}
+            "doctor_name": _doc_name(db, a.doctor_id), "bed_moves": moves_for(db, a.id)}
 
 
 @router.post("/admissions", dependencies=[Depends(needs_feature("inpatients"))], response_model=dict)
@@ -115,6 +116,10 @@ def admit(
                   ward=body.ward, bed=body.bed, admitted_at=body.admitted_at or _now(),
                   created_by_user_id=current.id)
     db.add(a)
+    if body.bed_id:
+        from .beds import take_bed
+        db.flush()
+        take_bed(db, hospital, a, body.bed_id, current=current, requested_by="doctor", reason="Admitted")
     _notify(db, c, "Admitted", f"{hospital.hospital_name}: admitted for {body.reason}"
             + (f", {body.ward}" if body.ward else "") + (f" bed {body.bed}" if body.bed else "") + ".")
     db.commit()
@@ -140,6 +145,8 @@ def discharge(
     a.status, a.discharged_at = "discharged", _now()
     a.discharge_condition, a.discharge_summary = body.discharge_condition, body.discharge_summary
     a.discharge_advice, a.follow_up_date = body.discharge_advice, body.follow_up_date
+    from .beds import free_bed
+    free_bed(db, hospital, a)
     c = db.get(Citizen, a.citizen_id)
     if c:
         _notify(db, c, "Discharged", f"{hospital.hospital_name}: discharge summary added"

@@ -11,6 +11,7 @@ import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal, PageLoader } from "../components";
 import { NewBillModal, BillModal, inr } from "./billing";
 import { useSetup } from "../setup";
+import { BedPicker, MoveModal } from "./beds";
 import { t, lang, langInfo } from "../i18n";
 import { QrScanner, ScanButton } from "../qr/QrScanner";
 import { parseScan, findPatientByScan } from "../qr/parse";
@@ -619,6 +620,10 @@ export function Inpatients() {
   const [state, setState] = useState("admitted");
   const q = useData(`/hospitals/admissions?state=${state}`);
   const [dis, setDis] = useState(null);
+  const [mv, setMv] = useState(null);
+  const { can } = useSetup();
+  const board = useData(state === "admitted" ? "/hospitals/beds/board" : null);
+  const hasBeds = !!board.data?.wards?.length;
   const canDischarge = ["doctor", "hospital_admin"].includes(session?.role);
   const days = (v) => Math.max(1, Math.ceil((Date.now() - utc(v)) / 864e5));
   return (
@@ -634,15 +639,19 @@ export function Inpatients() {
           <tbody>{q.data.map((a) => (
             <tr key={a.id}>
               <td><Link to={`/h/patients/${a.patient?.citizen_id}`}><b>{a.patient?.name}</b></Link><div className="muted small">{a.patient?.healthpass_id}</div></td>
-              <td>{[a.ward, a.bed && `Bed ${a.bed}`].filter(Boolean).join(" · ") || "—"}</td>
+              <td>{[a.ward, a.bed && `Bed ${a.bed}`].filter(Boolean).join(" · ") || (state === "admitted" && hasBeds ? <span className="badge amber">{t("Waiting for a bed")}</span> : "—")}
+                {a.bed_moves?.length > 1 && <div className="muted small">{a.bed_moves.length === 2 ? t("Moved once") : t("Moved {n} times", { n: a.bed_moves.length - 1 })}</div>}</td>
               <td>{a.reason}</td><td>{a.doctor_name || "—"}</td>
               <td>{state === "admitted" ? <>{fmtDay(a.admitted_at)}<div className="muted small">Day {days(a.admitted_at)}</div></> : <>{fmtDay(a.discharged_at)}<div className="muted small">{a.discharge_condition}</div></>}</td>
-              <td>{state === "admitted" && canDischarge && <button className="btn sm ghost" onClick={() => setDis(a)}>Discharge</button>}</td>
+              <td><div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
+                {state === "admitted" && hasBeds && can("beds.manage") && <button className="btn sm ghost" onClick={() => setMv({ ...a, name: a.patient?.name, place: [a.ward, a.bed && `Bed ${a.bed}`].filter(Boolean).join(" · ") })}>{a.bed_id ? t("Move bed") : t("Give a bed")}</button>}
+                {state === "admitted" && canDischarge && <button className="btn sm ghost" onClick={() => setDis(a)}>Discharge</button>}</div></td>
             </tr>
           ))}</tbody>
         </table></div>
       ) : <Empty text={state === "admitted" ? "No patients admitted. Admit a patient from their profile: Add record → Admission." : "No discharges yet."} />)}
-      {dis && <DischargeModal adm={dis} onClose={(ok) => { setDis(null); if (ok) q.reload(); }} />}
+      {dis && <DischargeModal adm={dis} onClose={(ok) => { setDis(null); if (ok) { q.reload(); board.reload(); } }} />}
+      {mv && <MoveModal adm={mv} board={board.data} onClose={(ok) => { setMv(null); if (ok) { q.reload(); board.reload(); } }} />}
     </>
   );
 }
@@ -892,14 +901,27 @@ export function VitalsForm({ citizenId, appointmentId, onDone }) {
 
 export function AdmitForm({ citizenId, onDone }) {
   const [f, setF] = useState({ reason: "", ward: "", bed: "" });
+  const [bedId, setBedId] = useState(null);
+  const [bedName, setBedName] = useState("");
   const [err, setErr] = useState("");
+  const board = useData("/hospitals/beds/board");
+  const hasWards = !!board.data?.wards?.length;
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const save = async () => { try { await api.post("/hospitals/admissions", { citizen_id: citizenId, ...f }); onDone(); } catch (x) { setErr(x.message); } };
+  const save = async () => {
+    try { await api.post("/hospitals/admissions", { citizen_id: citizenId, reason: f.reason, ...(hasWards ? { bed_id: bedId } : { ward: f.ward, bed: f.bed }) }); onDone(); }
+    catch (x) { setErr(x.message); }
+  };
   return (<>
     {err && <div className="error">{err}</div>}
     <label>Reason for admission</label><input value={f.reason} onChange={set("reason")} placeholder="e.g. Dengue with low platelets" />
-    <div className="row"><div style={{ flex: 1 }}><label>Ward</label><input value={f.ward} onChange={set("ward")} placeholder="e.g. General ward 3" /></div>
-      <div style={{ flex: 1 }}><label>Bed</label><input value={f.bed} onChange={set("bed")} /></div></div>
+    {hasWards ? (<>
+      <label>{t("Bed")} {bedName && <span className="muted small">· {bedName}</span>}</label>
+      <BedPicker board={board.data} value={bedId} onChange={(id, name) => { setBedId(id === bedId ? null : id); setBedName(id === bedId ? "" : name); }} />
+      <p className="muted small">{bedId ? "" : t("No bed chosen: the patient goes on the “waiting for a bed” list.")}</p>
+    </>) : board.data && (
+      <div className="row"><div style={{ flex: 1 }}><label>Ward</label><input value={f.ward} onChange={set("ward")} placeholder="e.g. General ward 3" /></div>
+        <div style={{ flex: 1 }}><label>Bed</label><input value={f.bed} onChange={set("bed")} /></div></div>
+    )}
     <p className="muted small">The patient is told. Discharge them from In-patients with a summary and follow-up date.</p>
     <button className="btn section-gap" style={{ width: "100%" }} disabled={!f.reason.trim()} onClick={save}>Admit</button>
   </>);

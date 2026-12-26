@@ -678,6 +678,7 @@ class AdmissionCreate(BaseModel):
     bed: str | None = Field(default=None, max_length=50)
     admitted_at: datetime | None = None
     doctor_id: str | None = None
+    bed_id: str | None = None
 
 
 class DischargeBody(BaseModel):
@@ -695,6 +696,7 @@ class AdmissionSchema(ORMModel):
     admitted_at: datetime
     ward: str | None = None
     bed: str | None = None
+    bed_id: str | None = None
     reason: str
     status: str
     discharged_at: datetime | None = None
