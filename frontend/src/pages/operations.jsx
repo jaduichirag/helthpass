@@ -9,7 +9,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal, PageLoader } from "../components";
+import { Badge, PageTitle, Empty, Modal, PageLoader, Icon, toast } from "../components";
 import { NewBillModal, BillModal, inr } from "./billing";
 import { useSetup } from "../setup";
 import { BedPicker, MoveModal } from "./beds";
@@ -189,18 +189,15 @@ export function Queue() {
   useEffect(() => { const t = setInterval(q.reload, 30000); return () => clearInterval(t); }, [q.reload]);
   const rows = q.data || [];
   const by = (s) => rows.filter((a) => s.includes(a.status));
-  const groups = [
-    ["With doctor", by(["in_consultation"])],
-    ["Waiting", by(["waiting"])],
-    ["Booked", by(["scheduled"]).sort((a, b) => utc(a.scheduled_at) - utc(b.scheduled_at))],
-    ["Done and closed", by(["completed", "cancelled", "no_show"])],
-  ];
   const act = async (a, action) => {
     setErr("");
-    if (action === "cancel" && !window.confirm(`Cancel ${a.patient?.name}'s appointment? The patient is told.`)) return;
     try {
       await api.post(`/hospitals/appointments/${a.id}/status`, { action }, true, { label: `${STATUS_ACTION[action] || "Queue update"}: ${a.patient?.name || "patient"}` });
-      if (action === "start") return nav(`/h/patients/${a.patient.citizen_id}?appt=${a.id}`);
+      if (action === "start") return nav(`/h/consult/${a.patient.citizen_id}?appt=${a.id}`);
+      if (action === "cancel" || action === "no_show") {
+        toast(action === "cancel" ? t("Cancelled {name}'s appointment", { name: a.patient?.name }) : t("Marked {name} as not come", { name: a.patient?.name }),
+          { undo: async () => { await api.post(`/hospitals/appointments/${a.id}/status`, { action: "reopen" }).catch((x) => setErr(x.message)); q.reload(); } });
+      } else if (action === "check_in") toast(t("{name} checked in", { name: a.patient?.name }));
       q.reload();
     } catch (x) { setErr(x.message); }
   };
@@ -208,6 +205,13 @@ export function Queue() {
   const { has, can } = useSetup();
   const manage = can("queue.manage");
   const desk = has("billing") && can("billing.make");
+  const columns = [
+    ["booked", "Booked", by(["scheduled"]).sort((a, b) => utc(a.scheduled_at) - utc(b.scheduled_at)), "gray"],
+    ["arrived", "Arrived", by(["waiting"]), "amber"],
+    ["with", "With doctor", by(["in_consultation"]), "blue"],
+    ...(desk ? [["bill", "Ready to bill", rows.filter((a) => a.status === "completed" && (!a.bill || a.bill.balance > 0)), "green"]] : []),
+  ];
+  const closedRows = rows.filter((a) => ["cancelled", "no_show"].includes(a.status) || (a.status === "completed" && (!desk || (a.bill && a.bill.balance <= 0))));
   useData(desk ? "/hospitals/billing/fees" : null); // kept on this device, so bills can be made offline
   // The calling panel: open by default at the desk of a hospital without a TV screen.
   const [boardPref, setBoardPref] = usePref("calling_panel", null);
@@ -220,7 +224,6 @@ export function Queue() {
         {role === "hospital_admin" && has("tv") && <Link className="btn ghost" to="/h/tv-screens">TV screens</Link>}
         {today && <button className={`btn ghost ${board ? "on" : ""}`} onClick={toggleBoard} aria-pressed={board}>📢 {t("Calling panel")}</button>}
         {manage && <button className="btn ghost" onClick={() => setModal({ kind: "book" })}>+ Book</button>}
-        {manage && today && <button className="btn" onClick={() => setModal({ kind: "walkin" })}>+ Walk-in</button>}
       </PageTitle>
       <div className="queue-bar">
         <input type="date" value={day} onChange={(e) => setDay(e.target.value || localDay())} />
@@ -229,62 +232,34 @@ export function Queue() {
           <option value="">All doctors</option>
           {doctors.map((d) => <option key={d.id} value={d.id}>Dr. {d.first_name} {d.last_name || ""}</option>)}
         </select>
-        <div className="queue-counts">
-          {[["waiting", "Waiting"], ["in_consultation", "With doctor"], ["scheduled", "Booked"], ["completed", "Done"]].map(([k, l]) => (
-            <span key={k} className={`qc qc-${k}`}><b>{rows.filter((a) => a.status === k).length}</b> {l}</span>
-          ))}
-        </div>
       </div>
       {err && <div className="error">{err}</div>}
       <Loading q={q} />
       <div className={board && today ? "queue-layout" : ""}><div className="queue-main">
       {q.data && !rows.length && <Empty text={today ? (manage ? "No one in the queue yet. Add a walk-in or book an appointment." : "No one in the queue yet.") : "No appointments on this day."} />}
-      {groups.map(([title, list]) => list.length > 0 && (
-        <div key={title} className="card section-gap-sm queue-group">
-          <h3>{title} <span className="count">{list.length}</span></h3>
-          <ul className="queue-list">
-            {list.map((a) => {
-              const wait = a.status === "waiting" ? minsSince(a.checked_in_at) : a.status === "in_consultation" ? minsSince(a.started_at) : null;
-              const closed = ["completed", "cancelled", "no_show"].includes(a.status);
-              return (
-                <li key={a.id} className={`q-${a.status}`}>
-                  <div className="q-token">{a._pending && !a.token_number && a.kind === "walk_in" ? <><small>Token</small><b className="q-time">when online</b></> : a.token_number ? <><small>Token</small><b>{a.token_number}</b></> : <><small>{a.kind === "walk_in" ? "Walk-in" : "At"}</small><b className="q-time">{fmtTime(a.scheduled_at)}</b></>}</div>
-                  <div className="q-main">
-                    <div className="q-name">
-                      {a.patient ? <Link to={`/h/patients/${a.patient.citizen_id}`}>{a.patient.name}</Link> : "Patient"}
-                      <span className={`badge ${{ waiting: "amber", in_consultation: "blue", completed: "green", scheduled: "gray" }[a.status] || "red"}`}>{STATUS_LABEL[a.status]}</span>
-                      {a._pending && <span className="badge gray" title="Saved on this device. It is sent when the internet is back.">waiting to sync</span>}
-                    </div>
-                    <small>{[a.patient?.healthpass_id, a.patient?.age != null && `${a.patient.age} yrs`, a.patient?.gender].filter(Boolean).join(" · ")}</small>
-                    <div className="q-meta">
-                      <span>{a.doctor ? a.doctor.name : <i className="muted">No doctor yet</i>}</span>
-                      {a.department && <span>{a.department}</span>}
-                      {a.reason && <span>{a.reason}</span>}
-                      {wait != null && <span className="q-wait">{a.status === "waiting" ? `Waiting ${wait} min` : `In for ${wait} min`}</span>}
-                    </div>
-                  </div>
-                  {String(a.id).startsWith("pending-") ? <div className="q-actions muted small">Saved offline</div> : <div className="q-actions">
-                    {a.status === "scheduled" && today && manage && <button className="btn sm" onClick={() => act(a, "check_in")}>Check in</button>}
-                    {["scheduled", "waiting"].includes(a.status) && clinical && today && <button className={`btn sm ${a.status === "waiting" ? "" : "ghost"}`} onClick={() => act(a, "start")}>Start</button>}
-                    {a.status === "in_consultation" && clinical && <>
-                      <Link className="btn sm" to={`/h/patients/${a.patient?.citizen_id}?appt=${a.id}`}>Open</Link>
-                      <button className="btn sm ghost" onClick={() => act(a, "complete")}>Done</button></>}
-                    {desk && (a.bill
-                      ? <button className={`btn sm ${a.bill.balance > 0 ? "warn" : "ghost"}`} onClick={() => setModal({ kind: "bill", id: a.bill.id })}>{a.bill.balance > 0 ? `${inr(a.bill.balance)} due` : "Paid ✓"}</button>
-                      : !["cancelled", "no_show"].includes(a.status) && <button className="btn sm ghost" onClick={() => setModal({ kind: "newbill", appt: a })}>Bill</button>)}
-                    {manage && <>
-                    {!closed && <button className="btn sm ghost" onClick={() => setModal({ kind: "change", appt: a })}>Change</button>}
-                    {["scheduled", "waiting"].includes(a.status) && <button className="btn sm ghost" onClick={() => act(a, "no_show")} title="Patient didn't come">No-show</button>}
-                    {!closed && <button className="btn sm ghost danger-text" onClick={() => act(a, "cancel")}>Cancel</button>}
-                    {closed && <button className="btn sm ghost" onClick={() => act(a, "reopen")}>Reopen</button>}
-                    </>}
-                  </div>}
-                </li>
-              );
-            })}
-          </ul>
+      {manage && today && <FindBox rows={rows} doctors={doctors} onDone={q.reload} />}
+      {q.data && rows.length > 0 && (
+        <div className={`qb ${desk ? "four" : ""}`}>
+          {columns.map(([key, title, list, tone]) => (
+            <section key={key} className="qb-col" aria-label={title}>
+              <h3><span className={`qb-dot ${tone}`} />{t(title)}<span className="count">{list.length}</span></h3>
+              {list.map((a) => <QueueCard key={a.id} a={a} today={today} manage={manage} clinical={clinical} desk={desk}
+                act={act} setModal={setModal} />)}
+              {!list.length && <p className="qb-none">{t(EMPTY[key])}</p>}
+            </section>
+          ))}
         </div>
-      ))}
+      )}
+      {closedRows.length > 0 && (
+        <details className="qb-closed">
+          <summary>{t("Done and closed")} <span className="count">{closedRows.length}</span></summary>
+          <ul>{closedRows.map((a) => (
+            <li key={a.id}><b>{a.token_number || "—"}</b> {a.patient?.name} <span className="muted small">{t(STATUS_LABEL[a.status])} · {a.doctor?.name || ""}</span>
+              {desk && a.bill && <button className="linkish" onClick={() => setModal({ kind: "bill", id: a.bill.id })}>{t("Bill")}</button>}
+              {manage && <button className="linkish" onClick={() => act(a, "reopen")}>{t("Reopen")}</button>}</li>
+          ))}</ul>
+        </details>
+      )}
       {modal?.kind === "book" && <BookModal onClose={(r) => { setModal(null); if (r) q.reload(); }} />}
       {modal?.kind === "walkin" && <BookModal walkIn onClose={(r) => { setModal(null); if (r) q.reload(); }} />}
       </div>
@@ -294,6 +269,159 @@ export function Queue() {
       {modal?.kind === "bill" && <BillModal id={modal.id} onClose={(changed) => { setModal(null); if (changed) q.reload(); }} />}
       {modal?.kind === "change" && <ChangeModal appt={modal.appt} onClose={(ok) => { setModal(null); if (ok) q.reload(); }} />}
     </>
+  );
+}
+
+const EMPTY = { booked: "No one booked.", arrived: "No one waiting.", with: "No one with a doctor.", bill: "Nothing to bill." };
+const mins = (v) => (v ? Math.max(0, Math.round((Date.now() - utc(v)) / 60000)) : null);
+
+// One card on the queue board: who, which doctor, one button for the next step, the rest under "⋯".
+function QueueCard({ a, today, manage, clinical, desk, act, setModal }) {
+  const [menu, setMenu] = useState(false);
+  const pending = String(a.id).startsWith("pending-");
+  const wait = a.status === "waiting" ? mins(a.checked_in_at) : a.status === "in_consultation" ? mins(a.started_at) : null;
+  const call = () => {
+    const doc = a.doctor?.name?.replace(/^Dr\. /, "");
+    announce((tr) => tr("Token number {n}. Token number {n}, please go to {room}.", { n: a.token_number, room: doc ? tr("Doctor {name}", { name: doc }) : tr("the doctor") }));
+    toast(t("Called token {n}", { n: a.token_number }));
+  };
+  let main = null;
+  if (pending) main = <span className="muted small">{t("Saved offline")}</span>;
+  else if (a.status === "scheduled" && today && manage) main = <button className="btn sm" onClick={() => act(a, "check_in")}>{t("Check in")}</button>;
+  else if (["scheduled", "waiting"].includes(a.status) && today && clinical) main = <button className="btn sm" onClick={() => act(a, "start")}>{t("Start visit")}</button>;
+  else if (a.status === "waiting" && manage && a.token_number) main = <button className="btn sm" onClick={call}>{t("Call token {n}", { n: a.token_number })}</button>;
+  else if (a.status === "in_consultation" && clinical) main = <Link className="btn sm" to={`/h/consult/${a.patient?.citizen_id}?appt=${a.id}`}>{t("Open visit")}</Link>;
+  else if (a.status === "completed" && desk) main = a.bill
+    ? <button className="btn sm" onClick={() => setModal({ kind: "bill", id: a.bill.id })}>{t("Take {amount}", { amount: inr(a.bill.balance) })}</button>
+    : <button className="btn sm" onClick={() => setModal({ kind: "newbill", appt: a })}>{t("Bill and finish")}</button>;
+  const closed = ["completed", "cancelled", "no_show"].includes(a.status);
+  const more = pending ? [] : [
+    manage && !closed && [t("Change time or doctor"), () => setModal({ kind: "change", appt: a })],
+    clinical && today && a.status === "scheduled" && manage && [t("Start visit"), () => act(a, "start")],
+    clinical && a.status === "in_consultation" && [t("Mark visit done"), () => act(a, "complete")],
+    desk && a.status !== "completed" && !["cancelled", "no_show"].includes(a.status) && (a.bill ? [t("Open bill"), () => setModal({ kind: "bill", id: a.bill.id })] : [t("Make a bill"), () => setModal({ kind: "newbill", appt: a })]),
+    a.patient && [t("Open patient"), null, `/h/patients/${a.patient.citizen_id}`],
+    manage && ["scheduled", "waiting"].includes(a.status) && [t("Didn't come"), () => act(a, "no_show")],
+    manage && !closed && [t("Cancel appointment"), () => act(a, "cancel"), null, true],
+  ].filter(Boolean);
+  return (
+    <div className={`qb-card ${a.status}`}>
+      <div className="qb-top">
+        {a.token_number ? <b className="qb-token">{a.token_number}</b> : <b className="qb-token time">{a.kind === "walk_in" ? "—" : fmtTime(a.scheduled_at)}</b>}
+        <div className="qb-who"><b>{a.patient?.name || t("Patient")}</b>
+          <small>{[a.doctor?.name || t("No doctor yet"), a.status === "scheduled" ? t("booked {time}", { time: fmtTime(a.scheduled_at) }) : a.status === "waiting" ? t("arrived {time}", { time: fmtTime(a.checked_in_at) }) : a.status === "in_consultation" ? t("since {time}", { time: fmtTime(a.started_at) }) : t("done {time}", { time: fmtTime(a.completed_at) })].join(" · ")}</small>
+          {a.reason && <small>{a.reason}</small>}</div>
+      </div>
+      {wait != null && wait >= 20 && a.status === "waiting" && <div className="qb-wait">{t("Waiting {n} min", { n: wait })}</div>}
+      {a._pending && <div className="muted small">{t("Waiting to sync")}</div>}
+      <div className="qb-acts">
+        {main || <span className="muted small">{a.status === "in_consultation" ? t("In for {n} min", { n: wait ?? 0 }) : ""}</span>}
+        {more.length > 0 && (
+          <div className="qb-more">
+            <button className="btn sm ghost" aria-haspopup="menu" aria-expanded={menu} aria-label={t("More for {name}", { name: a.patient?.name })} onClick={() => setMenu(!menu)} onBlur={() => setTimeout(() => setMenu(false), 150)}><Icon name="more" size={18} /></button>
+            {menu && <div className="qb-menu" role="menu">{more.map(([label, fn, to, bad]) => to
+              ? <Link key={label} role="menuitem" to={to}>{label}</Link>
+              : <button key={label} role="menuitem" className={bad ? "bad" : ""} onMouseDown={(e) => { e.preventDefault(); setMenu(false); fn(); }}>{label}</button>)}</div>}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// One box for the desk: scan the card or type a mobile, ID, name or share code; pick the doctor; give a token.
+function FindBox({ rows, doctors, onDone }) {
+  const [text, setText] = useState("");
+  const [found, setFound] = useState(null);
+  const [pick, setPick] = useState(null);
+  const [doc, setDoc] = useState("");
+  const [err, setErr] = useState("");
+  const [scan, setScan] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const load = useMemo(() => {
+    const m = {};
+    for (const a of rows) if (a.status === "waiting" && a.doctor?.id) m[a.doctor.id] = (m[a.doctor.id] || 0) + 1;
+    const busyNow = new Set(rows.filter((a) => a.status === "in_consultation").map((a) => a.doctor?.id));
+    return { m, busyNow };
+  }, [rows]);
+  const run = async (raw) => {
+    setErr(""); setFound(null); setPick(null);
+    const s = parseScan(raw);
+    if (s.kind === "empty") return;
+    if (s.kind === "share" || s.kind === "certificate") {
+      const r = await findPatientByScan(api, raw, t);
+      if (r.error) { setErr(r.error); return; }
+      if (r.shared) toast(t("{name} shared their records with you", { name: r.patient.name }));
+      setFound([r.patient]); choose(r.patient); return;
+    }
+    const query = s.kind === "patient" ? s.id : raw.trim();
+    if (query.length < 3) return;
+    try {
+      const list = await api.get(`/hospitals/patients/search?q=${encodeURIComponent(query)}`);
+      setFound(list);
+      if (list.length === 1) choose(list[0]);
+    } catch (x) { setErr(x.message); }
+  };
+  const choose = (p) => {
+    setPick(p);
+    const free = doctors.find((d) => !load.busyNow.has(d.id) && !load.m[d.id]);
+    const least = [...doctors].sort((a, b) => (load.m[a.id] || 0) - (load.m[b.id] || 0))[0];
+    setDoc((free || least)?.id || "");
+  };
+  const give = async () => {
+    setBusy(true); setErr("");
+    try {
+      const r = await api.post("/hospitals/appointments", { citizen_id: pick.citizen_id, doctor_id: doc || null, walk_in: true }, true,
+        { label: t("Walk-in: {name}", { name: pick.name }) });
+      toast(r?.token_number ? t("{name} has token {n}", { name: pick.name, n: r.token_number }) : t("{name} joined the queue", { name: pick.name }));
+      setText(""); setFound(null); setPick(null); onDone();
+    } catch (x) { setErr(x.message); } finally { setBusy(false); }
+  };
+  const digits = text.replace(/\D/g, "");
+  return (
+    <div className="card qb-find">
+      <form className="qb-frow" onSubmit={(e) => { e.preventDefault(); run(text); }}>
+        <label className="rec-search"><Icon name="search" size={18} /><span className="sr-only">{t("Find a patient")}</span>
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t("Scan card, or type mobile, CareMyBit ID, name or share code")} /></label>
+        <button className="btn ghost">{t("Find")}</button>
+        <ScanButton onClick={() => setScan(true)} label={t("Scan card")} />
+      </form>
+      {scan && <QrScanner title={t("Scan the patient's health card")} onResult={(x) => { setScan(false); setText(x); run(x); }} onClose={() => setScan(false)} />}
+      {err && <div className="error small">{err}</div>}
+      {found && !found.length && (
+        <div className="qb-res"><span>{t("No patient found.")}</span>
+          <Link className="btn sm" to={`/h/register-patient${digits.length === 10 ? `?mobile=${digits}` : ""}`}>{t("Register new patient")}</Link></div>
+      )}
+      {found && found.length > 1 && !pick && (
+        <div className="qb-res list">{found.slice(0, 6).map((p) => (
+          <button key={p.citizen_id} className="qb-pick" onClick={() => choose(p)}><b>{p.name}</b><small>{[p.age != null && t("{n} yrs", { n: p.age }), p.gender && t(p.gender), p.healthpass_id].filter(Boolean).join(" · ")}</small></button>
+        ))}</div>
+      )}
+      {pick && (
+        <div className="qb-res">
+          <span className="qb-pav">{pick.name.split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>
+          <span className="qb-pname"><b>{pick.name}</b><small>{[pick.age != null && t("{n} yrs", { n: pick.age }), pick.gender && t(pick.gender)].filter(Boolean).join(" · ")}</small></span>
+          <span className="muted small">{t("See")}:</span>
+          <div className="qb-docs">{doctors.map((d) => {
+            const n = load.m[d.id] || 0;
+            return <button key={d.id} className={`chip ${doc === d.id ? "on" : ""}`} aria-pressed={doc === d.id} onClick={() => setDoc(d.id)}>
+              Dr. {d.last_name || d.first_name} · {n ? t("{n} waiting", { n }) : load.busyNow.has(d.id) ? t("with a patient") : t("free now")}</button>;
+          })}</div>
+          {(() => {
+            const booked = rows.find((a) => a.patient?.citizen_id === pick.citizen_id && a.status === "scheduled");
+            const inQueue = rows.find((a) => a.patient?.citizen_id === pick.citizen_id && ["waiting", "in_consultation"].includes(a.status));
+            if (inQueue) return <span className="small"><b>{t("Already in the queue")}</b>{inQueue.token_number ? ` · ${t("token {n}", { n: inQueue.token_number })}` : ""}</span>;
+            if (booked) return <button className="btn" disabled={busy} onClick={async () => {
+              setBusy(true);
+              try { const r = await api.post(`/hospitals/appointments/${booked.id}/status`, { action: "check_in" }); toast(t("{name} has token {n}", { name: pick.name, n: r.token_number })); setText(""); setFound(null); setPick(null); onDone(); }
+              catch (x) { setErr(x.message); } finally { setBusy(false); }
+            }}>{t("Booked {time} · Check in", { time: fmtTime(booked.scheduled_at) })}</button>;
+            return <button className="btn" disabled={busy} onClick={give}>{t("Give token")}</button>;
+          })()}
+          <button className="linkish" onClick={() => setPick(null)}>{t("Not them")}</button>
+        </div>
+      )}
+    </div>
   );
 }
 

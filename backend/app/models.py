@@ -626,6 +626,29 @@ class CareAccess(Base):
     requested_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     decided_at: Mapped[datetime | None] = mapped_column(DateTime)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    # "full" (or empty, for older rows): every record; "emergency": allergies, conditions and contacts only.
+    scope: Mapped[str | None] = mapped_column(String(20), default="full")
+    # Set for access given with a share code ("this visit" = 24 hours); else duration_days applies.
+    duration_hours: Mapped[int | None] = mapped_column(Integer)
+
+
+class ShareCode(Base):
+    """A short code (and QR) a patient makes to let one hospital see their records.
+
+    The patient picks what (full or emergency) and for how long. The code works once,
+    for 10 minutes; the hospital that types or scans it gets a CareAccess grant.
+    Only a hash of the code is stored."""
+    __tablename__ = "share_codes"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64), index=True)
+    scope: Mapped[str] = mapped_column(String(20), default="full")
+    hours: Mapped[int] = mapped_column(Integer, default=24)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    cancelled: Mapped[bool] = mapped_column(Boolean, default=False)
+    grant_id: Mapped[str | None] = mapped_column(String(36))
 
 
 class HospitalApiKey(Base):

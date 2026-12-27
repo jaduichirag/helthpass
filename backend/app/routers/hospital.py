@@ -332,9 +332,10 @@ def patient_profile(
         return {"profile": prof, "photo": photo, "age": _age(citizen.dob), "front_desk": True, **empty, "family": family,
                 "access": {"full_access": grant is not None, "grant": care_access.serialize(db, grant) if grant else None,
                            "hidden_records": 0, "hospital_name": hospital.hospital_name}}
-    full = grant is not None
+    full = grant is not None and (grant.scope or "full") == "full"
+    emergency = grant is not None and not full   # allergies and conditions from every hospital
     write_audit(db, user_id=current.id, role=current.role,
-                action="patient.profile.viewed:" + ("full" if full else "own-records"),
+                action="patient.profile.viewed:" + ("full" if full else "emergency" if emergency else "own-records"),
                 request=request, target_citizen_id=citizen.id)
 
     names: dict[str | None, str | None] = {None: None}
@@ -360,9 +361,9 @@ def patient_profile(
                 hidden["count"] += 1
         return out
 
-    def dump(schema, rows):
+    def dump(schema, rows, every=False):
         return [{**schema.model_validate(r).model_dump(), "hospital_name": label(r.hospital_id),
-                 "own_record": r.hospital_id == hospital.id} for r in visible(rows)]
+                 "own_record": r.hospital_id == hospital.id} for r in (list(rows) if every else visible(rows))]
 
     q = lambda model: db.query(model).filter(model.citizen_id == citizen.id)  # noqa: E731
     visits = visible(q(Visit).order_by(Visit.visit_date.desc()))
@@ -371,13 +372,13 @@ def patient_profile(
         "profile": schemas.CitizenProfile.model_validate(citizen).model_dump(),
         "photo": photo,
         "age": _age(citizen.dob),
-        "diseases": dump(schemas.DiseaseSchema, q(Disease)),
+        "diseases": dump(schemas.DiseaseSchema, q(Disease), every=emergency),
         "prescriptions": dump(schemas.PrescriptionSchema, q(Prescription)),
         "surgeries": dump(schemas.SurgerySchema, q(Surgery)),
         "reports": dump(schemas.ReportSchema, q(Report)),
         "vaccinations": dump(schemas.VaccinationSchema, q(Vaccination)),
         "certificates": dump(schemas.CertificateSchema, q(Certificate)),
-        "allergies": dump(schemas.AllergySchema, q(Allergy)) if full else [],
+        "allergies": dump(schemas.AllergySchema, q(Allergy), every=True) if full or emergency else [],
         "visits": [_visit_row(db, v, label, hospital.id) for v in visits],
         "vitals": dump(schemas.VitalsSchema, q(VitalSigns).order_by(VitalSigns.recorded_at.desc())),
         "admissions": [{**r, "doctor_name": _doc_label(r["doctor_id"])}
@@ -400,6 +401,7 @@ def patient_profile(
     result["family"] = {**family, "history": family_history_for(db, citizen) if full else None}
     result["access"] = {
         "full_access": full,
+        "scope": (grant.scope or "full") if grant else None,
         "grant": care_access.serialize(db, grant) if grant else None,
         "hidden_records": hidden["count"],
         "hospital_name": hospital.hospital_name,

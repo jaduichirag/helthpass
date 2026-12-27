@@ -532,6 +532,7 @@ export function Family() {
   if (tab === "medicines" || tab === "vaccines") tab = null;
   const want = params.get("person");
   const pick = () => {
+    if (want === "me") return people.find((p) => p.relation === "You") || people[0];
     if (want && people.some((p) => String(p.citizen_id) === want)) return people.find((p) => String(p.citizen_id) === want);
     const wantVax = params.get("tab") === "vaccines";
     return people.find((p) => (wantVax ? att(p).vax : att(p).missed)) || people.find((p) => att(p).missed || att(p).vax)

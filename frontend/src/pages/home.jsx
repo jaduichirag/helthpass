@@ -6,7 +6,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
 import { t, locale } from "../i18n";
-import { PageTitle, PageLoader, Modal, BrandMark, GettingStarted, Icon, refreshCounts } from "../components";
+import { PageTitle, PageLoader, Modal, BrandMark, SetupLine, Icon, refreshCounts } from "../components";
 import { MyCarers, Avatar } from "./family";
 import { GivenForm, hhmm } from "./familycare";
 
@@ -136,12 +136,11 @@ export function CitizenDashboard() {
           <p>{needCount ? t("{n} things need you today. Everything else is up to date.", { n: needCount }) : t("Nothing needs you today. Everything is up to date.")}</p>
         </div>
         <div className="home-acts">
-          <Link className="btn ghost" to="/documents"><Icon name="plus" size={17} />{t("Add a record")}</Link>
-          <Link className="btn" to="/sharing"><Icon name="share" size={17} />{t("Share with a doctor")}</Link>
+          <Link className="btn ghost" to="/history"><Icon name="records" size={17} />{t("My records")}</Link>
+          <Link className="btn" to="/sharing?share=1"><Icon name="share" size={17} />{t("Share with a doctor")}</Link>
         </div>
       </div>
 
-      <GettingStarted role="citizen" />
       {err && <div className="error">{err}</div>}
 
       <div className="home-grid">
@@ -206,10 +205,11 @@ export function CitizenDashboard() {
             <button className="hc-btn main" onClick={() => setParams({ card: "1" }, { replace: true })}>{t("Show QR")}</button>
             <button className="hc-btn" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>{t("Download PDF")}</button>
           </div>
+          <SetupLine />
         </section>
 
         <section className="card" aria-labelledby="h-health">
-          <div className="card-head"><h2 id="h-health">{t("My health")}</h2><Link to="/diseases" className="more">{t("Details")}</Link></div>
+          <div className="card-head"><h2 id="h-health">{t("My health")}</h2><Link to="/history?type=Conditions" className="more">{t("Details")}</Link></div>
           <div className="lbl">{t("Conditions")}</div>
           {d.active_diseases.length ? <div className="chips">{d.active_diseases.map((n) => <span key={n}>{n}</span>)}</div>
             : <p className="muted small">{t("None recorded.")}</p>}

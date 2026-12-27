@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useNavigate, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./auth";
 import { usePref } from "./prefs";
@@ -118,6 +118,16 @@ const ICON = {
   noon: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v3M12 20v3M1 12h3M20 12h3",
   moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
   bed: "M3 18V6M3 13h18v5M21 13v-2a3 3 0 0 0-3-3h-7v5M7 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
+  chevron: "M9 6l6 6-6 6",
+  x: "M18 6L6 18M6 6l12 12",
+  back: "M15 18l-6-6 6-6",
+  warn: "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+  repeat: "M17 1l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 23l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3",
+  undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+  user: "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  qr: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v.01M14 20h.01M17 17h4v4h-4",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
   print: "M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M6 14h12v7H6z",
 };
 export function Icon({ name, size = 18, stroke = 2 }) {
@@ -132,17 +142,23 @@ const SECTION_ICON = { Patients: "patients", "Front desk": "patients", Care: "ca
 // Patients get six sections; the pages inside a section open under it.
 const CITIZEN_MENU = [
   { to: "/dashboard", label: "Home", icon: "home" },
-  { to: "/history", label: "My records", icon: "records", kids: [["/history", "Medical history"], ["/documents", "Documents"],
-    ["/diseases", "Conditions"], ["/prescriptions", "Prescriptions"], ["/surgeries", "Surgeries"], ["/reports", "Reports"],
-    ["/vaccinations", "Vaccinations"], ["/certificates", "Certificates"], ["/emergency", "Emergency profile"]] },
+  { to: "/history", label: "Records", icon: "records", also: ["/documents", "/diseases", "/prescriptions", "/surgeries", "/reports",
+    "/vaccinations", "/certificates", "/bills", "/scans"] },
   { to: "/family", label: "Family", icon: "family", badge: "family" },
-  { to: "/sharing", label: "Sharing and privacy", icon: "shield", kids: [["/sharing", "Sharing"], ["/access-logs", "Access log"],
-    ["/my-data", "My data"], ["/security", "Security"]] },
-  { to: "/bills", label: "Bills", icon: "bill" },
-  { to: "/settings", label: "Settings", icon: "gear", kids: [["/profile", "Profile"], ["/notifications", "Notifications"],
-    ["/settings", "Settings"], ["/help", "Help"]] },
+  { to: "/sharing", label: "Sharing", icon: "shield", also: ["/access-logs"] },
+  { to: "/account", label: "Account", icon: "user", also: ["/profile", "/emergency", "/security", "/settings", "/my-data", "/help", "/notifications"] },
 ];
-const inMenu = (m, path) => path === m.to || path.startsWith(m.to + "/") || (m.kids || []).some(([to]) => path === to || path.startsWith(to + "/"));
+// Pages the top search can jump to.
+const SEARCH_PAGES = [["/dashboard", "Home"], ["/history", "Records"], ["/history?type=Prescriptions", "Prescriptions"],
+  ["/history?type=Reports", "Reports"], ["/history?type=Scans", "Scans"], ["/history?type=Certificates", "Certificates"],
+  ["/history?type=Vaccinations", "Vaccinations"], ["/history?type=Conditions", "Conditions"], ["/history?type=Bills", "Bills"],
+  ["/family", "Family"], ["/sharing", "Sharing"], ["/sharing?share=1", "Share with a doctor"], ["/access-logs", "Access log"],
+  ["/profile", "Profile"], ["/emergency", "Emergency profile"], ["/security", "Security"], ["/settings", "Settings"],
+  ["/my-data", "My data"], ["/notifications", "Notifications"], ["/help", "Help"]];
+// The Account pages, shown as tabs at the top of each.
+export const ACCOUNT_TABS = [["/profile", "Profile"], ["/emergency", "Emergency profile"], ["/security", "Security"],
+  ["/settings", "Language and settings"], ["/my-data", "My data"], ["/help", "Help"]];
+const inMenu = (m, path) => [m.to, ...(m.also || [])].some((to) => path === to || path.startsWith(to + "/"));
 
 // Unread notifications and missed family doses, for the bell and the Family badge.
 // Kept for a minute so moving between pages doesn't ask the server each time.
@@ -176,7 +192,7 @@ function TopSearch() {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const nav = useNavigate();
-  const pages = CITIZEN_MENU.flatMap((m) => (m.kids ? m.kids : [[m.to, m.label]]));
+  const pages = SEARCH_PAGES;
   const s = q.trim().toLowerCase();
   const hits = s ? pages.filter(([, l]) => t(l).toLowerCase().includes(s) || l.toLowerCase().includes(s)).slice(0, 5) : [];
   const go = (to) => { setQ(""); setOpen(false); nav(to); };
@@ -473,12 +489,24 @@ export function Empty({ text }) {
   return <div className="list-empty">{typeof text === "string" ? t(text) : (text || t("Nothing here yet."))}</div>;
 }
 
+// A dialog; on a phone it slides up from the bottom as a sheet. Esc closes it.
 export function Modal({ title, onClose, children }) {
+  const box = useRef(null);
+  useEffect(() => {
+    const back = document.activeElement;
+    const el = box.current?.querySelector("input:not([type=hidden]), select, textarea, button:not(.modal-x)");
+    (el || box.current)?.focus?.();
+    const key = (e) => { if (e.key === "Escape") onClose?.(); };
+    window.addEventListener("keydown", key);
+    document.body.classList.add("has-modal");
+    return () => { window.removeEventListener("keydown", key); document.body.classList.remove("has-modal"); back?.focus?.(); };
+  }, []);
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label={typeof title === "string" ? title : undefined} tabIndex={-1} ref={box} onClick={(e) => e.stopPropagation()}>
+        <span className="sheet-grab" aria-hidden="true" />
         <div className="page-title"><h2 style={{ fontSize: 18 }}>{title}</h2>
-          <button className="btn ghost" onClick={onClose}>✕</button></div>
+          <button className="btn ghost modal-x" aria-label={t("Close")} onClick={onClose}>✕</button></div>
         {children}
       </div>
     </div>
@@ -568,6 +596,70 @@ export function GettingStarted({ role, done: auto = {} }) {
           </li>
         ))}
       </ol>
+    </div>
+  );
+}
+// Account: one place for profile, emergency details, security, settings and data.
+export function AccountTabs({ children }) {
+  const { session } = useAuth();
+  const loc = useLocation();
+  if (session?.role !== "citizen") return children;
+  return (
+    <>
+      <nav className="acct-tabs no-print" aria-label={t("Account")}>
+        {ACCOUNT_TABS.map(([to, label]) => (
+          <Link key={to} to={to} className={loc.pathname === to ? "on" : ""} aria-current={loc.pathname === to ? "page" : undefined}>{t(label)}</Link>
+        ))}
+      </nav>
+      {children}
+    </>
+  );
+}
+
+// Setup as one line: "Profile 3 of 5 done · Continue" that opens the next step.
+export function SetupLine({ role = "citizen" }) {
+  const steps = FIRST_STEPS[role] || [];
+  const [state, save] = usePref("steps", {});
+  const done = steps.filter(([id]) => state[id]).length;
+  const next = steps.find(([id]) => !state[id]);
+  if (!next || state.hidden) return null;
+  return (
+    <div className="setup-line">
+      <span className="setup-ring" style={{ "--p": `${(done / steps.length) * 100}%` }} aria-hidden="true" />
+      <span>{t("Setup {n} of {total} done", { n: done, total: steps.length })}<small>{t(next[1])}</small></span>
+      <Link to={next[3]} onClick={() => save({ ...state, [next[0]]: true })}>{t("Continue")}</Link>
+    </div>
+  );
+}
+
+// Small messages at the bottom of the screen. toast("Saved") or, for something that
+// can be taken back, toast("Cancelled", { undo: () => ... }) instead of an "Are you sure?" box.
+const toastSubs = new Set();
+let toastId = 0;
+export function toast(text, opts = {}) {
+  const item = { id: ++toastId, text, ...opts };
+  toastSubs.forEach((fn) => fn(item));
+  return item.id;
+}
+export function Toasts() {
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    const add = (it) => {
+      setItems((xs) => [...xs.slice(-2), it]);
+      setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== it.id)), it.undo ? 7000 : 3500);
+    };
+    toastSubs.add(add); return () => toastSubs.delete(add);
+  }, []);
+  const close = (id) => setItems((xs) => xs.filter((x) => x.id !== id));
+  return (
+    <div className="toasts no-print" role="status" aria-live="polite">
+      {items.map((it) => (
+        <div key={it.id} className={`toast ${it.tone || ""}`}>
+          <Icon name={it.tone === "bad" ? "alert" : "check"} size={18} />
+          <span>{it.text}</span>
+          {it.undo && <button onClick={() => { close(it.id); it.undo(); }}><Icon name="undo" size={16} />{t("Undo")}</button>}
+        </div>
+      ))}
     </div>
   );
 }

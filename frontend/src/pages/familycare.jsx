@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
-import { Modal, PageLoader, Icon } from "../components";
+import { Modal, PageLoader, Icon, toast } from "../components";
 import { t } from "../i18n";
 import { Avatar } from "./family";
 
@@ -82,8 +82,10 @@ function PersonMedicines({ p, reload }) {
     catch (x) { setErr(x.message); }
   };
   const stop = async (r) => {
-    if (!window.confirm(t("Stop reminders for {name}?", { name: r.medicine }))) return;
-    try { await api.del(`/family/care/medicines/${r.id}`); reload(); } catch (x) { setErr(x.message); }
+    try {
+      await api.del(`/family/care/medicines/${r.id}`); reload();
+      toast(t("Stopped reminders for {name}", { name: r.medicine }), { undo: async () => { await api.post(`/family/care/medicines/${r.id}/resume`, {}).catch((x) => setErr(x.message)); reload(); } });
+    } catch (x) { setErr(x.message); }
   };
   const empty = !p.reminders.length && !p.suggestions.length;
   return (
@@ -311,8 +313,10 @@ function PillBox({ p, reload }) {
     catch (x) { setErr(x.message); }
   };
   const stop = async (r) => {
-    if (!window.confirm(t("Stop reminders for {name}?", { name: r.medicine }))) return;
-    try { await api.del(`/family/care/medicines/${r.id}`); reload(); } catch (x) { setErr(x.message); }
+    try {
+      await api.del(`/family/care/medicines/${r.id}`); reload();
+      toast(t("Stopped reminders for {name}", { name: r.medicine }), { undo: async () => { await api.post(`/family/care/medicines/${r.id}/resume`, {}).catch((x) => setErr(x.message)); reload(); } });
+    } catch (x) { setErr(x.message); }
   };
   const done = today.filter((d) => d.status === "taken" || d.status === "skipped").length;
   const me = p.relation === "You";

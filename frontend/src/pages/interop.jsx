@@ -5,9 +5,10 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal, PageLoader } from "../components";
+import { Badge, PageTitle, Empty, Modal, PageLoader, toast } from "../components";
+import { t } from "../i18n";
 
-const METHOD_LABEL = { otp: "OTP at the desk", app: "Approved in app", break_glass: "Emergency (break-glass)" };
+const METHOD_LABEL = { otp: "OTP at the desk", app: "Approved in app", break_glass: "Emergency (break-glass)", code: "Patient's share code" };
 const fmtDate = (s) => (s ? new Date(s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
 const fmt = (s) => (s ? `${fmtDate(s)}, ${new Date(s).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : "—");
 
@@ -110,10 +111,36 @@ export function AccessPanel({ citizenId, access, onChange }) {
             : <>Other hospitals' records stay hidden until the patient agrees.</>}
           {" "}Ask the patient for access to see their full history.
         </div>
-        <button className="btn" onClick={() => setModal(true)}>Request access</button>
+        <div className="row" style={{ flexWrap: "nowrap" }}>
+          <ShareCodeBox citizenId={citizenId} onDone={onChange} />
+          <button className="btn" onClick={() => setModal(true)}>Request access</button>
+        </div>
       </div>
+      {access.scope === "emergency" && <div className="muted small" style={{ margin: "-6px 0 12px" }}>{t("The patient shared their emergency details: allergies and conditions from every hospital are shown.")}</div>}
       {modal && <RequestAccessModal citizenId={citizenId} onClose={(changed) => { setModal(false); if (changed) onChange(); }} />}
     </>
+  );
+}
+
+// The patient made a code in their app: type it here and their records open.
+function ShareCodeBox({ citizenId, onDone }) {
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState("");
+  const go = async (e) => {
+    e.preventDefault(); setErr("");
+    try {
+      const g = await api.post("/care-access/redeem", { code });
+      if (g.citizen_id !== citizenId) { setErr(t("That code belongs to another patient.")); return; }
+      toast(t("{name} shared their records with you", { name: g.patient_name })); setCode(""); onDone();
+    } catch (x) { setErr(x.message); }
+  };
+  return (
+    <form className="code-box" onSubmit={go} title={err || undefined}>
+      <input value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9 ]/g, "").slice(0, 7))} inputMode="numeric"
+        placeholder={t("Share code")} aria-label={t("Patient's share code")} aria-invalid={!!err} />
+      <button className="btn ghost" disabled={code.replace(/\D/g, "").length !== 6}>{t("Open")}</button>
+      {err && <span className="code-err" role="alert">{err}</span>}
+    </form>
   );
 }
 

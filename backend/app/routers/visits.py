@@ -18,8 +18,8 @@ from .. import branding, care_access, schemas
 from ..database import get_db
 from ..deps import (action_time, CLINICAL_ROLES, require_active_staff, staff_hospital, staff_hospital_id, CurrentUser,
                     get_current_citizen, get_current_user, write_audit)
-from ..models import (Appointment, Citizen, Doctor, Hospital, NoteTemplate, Notification, Prescription,
-                      Visit, VitalSigns)
+from ..models import (Allergy, Appointment, Citizen, Doctor, Hospital, NoteTemplate, Notification, Prescription,
+                      PrescriptionItem, Visit, VitalSigns)
 
 router = APIRouter(prefix="/api/v1/visits", tags=["visits"], dependencies=[Depends(require_active_staff)])
 
@@ -102,6 +102,92 @@ def create_visit(
     write_audit(db, user_id=current.id, role=current.role, action="visit.recorded",
                 request=request, target_citizen_id=body.citizen_id)
     return _decorate(db, visit)
+
+
+@router.post("/consult", response_model=dict)
+def finish_consult(
+    body: schemas.ConsultCreate,
+    current: CurrentUser = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    request: Request = None,
+):
+    """Save a whole consultation at once: vitals, the visit note, the prescription and
+    the follow-up, and close the queue appointment. All or nothing."""
+    from .. import allergy_check, services
+    if current.role not in CLINICAL_ROLES:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only doctors, nurses and the hospital admin can record visits")
+    citizen = db.get(Citizen, body.citizen_id)
+    if not citizen:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Patient not found")
+    hospital, doctor = staff_hospital(db, current.id)
+    if not hospital:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Choose the hospital you are working at")
+    meds = [m for m in body.medicines if (m.medicine_name or "").strip()]
+    if meds and current.role not in ("doctor", "hospital_admin"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only doctors can prescribe medicines")
+    complaint, diagnosis = (body.complaint or "").strip(), (body.diagnosis or "").strip()
+    tests = [x.strip()[:200] for x in body.tests if x and x.strip()]
+    if not (complaint or diagnosis):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Add what brings the patient in, or the diagnosis")
+
+    # Safety: every recorded allergy counts here, whichever hospital wrote it.
+    allergies = [(a.allergen, a.severity) for a in db.query(Allergy).filter(Allergy.citizen_id == citizen.id)]
+    found = [c for m in meds for c in allergy_check.clashes(m.medicine_name, allergies)]
+    if found and not body.allergy_checked:
+        raise HTTPException(status.HTTP_409_CONFLICT, {
+            "message": "; ".join(f"{c['medicine']} may clash with the patient's {c['allergen']} allergy" for c in found),
+            "allergy_clashes": found})
+
+    appt = None
+    if body.appointment_id:
+        appt = db.get(Appointment, body.appointment_id)
+        if not appt or appt.citizen_id != citizen.id or appt.hospital_id != hospital.id:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown appointment")
+    when = action_time(request)
+
+    if body.vitals:
+        data = body.vitals.model_dump()
+        if any(v not in (None, "") for k, v in data.items() if k != "sugar_type"):
+            from .clinical import _actor_name
+            db.add(VitalSigns(citizen_id=citizen.id, hospital_id=hospital.id, doctor_id=doctor.id if doctor else None,
+                              appointment_id=appt.id if appt else None, recorded_by_user_id=current.id,
+                              recorded_by_name=_actor_name(db, current, hospital, doctor),
+                              recorded_at=when.replace(tzinfo=None), **data))
+
+    rx = None
+    if meds:
+        rx = Prescription(prescription_number=services.gen_prescription_number(db), citizen_id=citizen.id,
+                          doctor_id=doctor.id if doctor else None, hospital_id=hospital.id,
+                          diagnosis=diagnosis or complaint, notes=(body.advice or None))
+        for m in meds:
+            rx.items.append(PrescriptionItem(medicine_name=m.medicine_name.strip(), dosage=m.dosage, frequency=m.frequency,
+                                             duration=m.duration, instructions=m.instructions))
+        db.add(rx)
+        db.flush()
+
+    note = [{"label": k, "value": v} for k, v in (
+        ("Complaint", complaint), ("Diagnosis", diagnosis),
+        ("Medicines", "; ".join(" ".join(p for p in (m.medicine_name, m.dosage, m.frequency, m.duration) if p) for m in meds)),
+        ("Tests", ", ".join(tests)), ("Advice", (body.advice or "").strip())) if v]
+    visit = Visit(citizen_id=citizen.id, hospital_id=hospital.id, doctor_id=doctor.id if doctor else None,
+                  visit_type="OPD", reason=(diagnosis or complaint)[:255], description=complaint or None,
+                  visit_date=when, created_by_user_id=current.id, follow_up_date=body.follow_up_date,
+                  appointment_id=appt.id if appt else None, note_data=json.dumps(note))
+    db.add(visit)
+    if appt and appt.status in ("scheduled", "waiting", "in_consultation"):
+        appt.status, appt.completed_at = "completed", when.replace(tzinfo=None)
+    msg = f"Visit at {hospital.hospital_name}: {(diagnosis or complaint)[:120]}"
+    if rx:
+        msg += f". Prescription {rx.prescription_number} ({len(meds)} medicines)"
+    if body.follow_up_date:
+        msg += f". Come back on {body.follow_up_date:%d %b %Y}"
+    db.add(Notification(user_id=citizen.user_id, title="Visit recorded", message=msg, category="visit"))
+    db.commit()
+    db.refresh(visit)
+    write_audit(db, user_id=current.id, role=current.role, action="visit.consult_finished",
+                request=request, target_citizen_id=citizen.id)
+    return {"visit_id": visit.id, "prescription_id": rx.id if rx else None,
+            "prescription_number": rx.prescription_number if rx else None}
 
 
 @router.get("", response_model=list[schemas.VisitSchema])

@@ -17,7 +17,7 @@ from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
 from . import services
-from .models import CareAccess, Citizen, Hospital, Notification, User
+from .models import CareAccess, Citizen, Hospital, Notification, ShareCode, User
 
 METHODS = ("otp", "app", "break_glass")
 DEFAULT_DAYS = 30
@@ -52,7 +52,8 @@ def _refresh(db: Session, grant: CareAccess) -> CareAccess:
     return grant
 
 
-def active_grant(db: Session, citizen_id: str, hospital_id: str | None) -> CareAccess | None:
+def active_grant(db: Session, citizen_id: str, hospital_id: str | None, scope: str | None = None) -> CareAccess | None:
+    """The hospital's current grant. Full access wins over emergency-only when both exist."""
     if not hospital_id:
         return None
     grants = (
@@ -61,14 +62,13 @@ def active_grant(db: Session, citizen_id: str, hospital_id: str | None) -> CareA
                 CareAccess.status == "active")
         .all()
     )
-    for g in grants:
-        if _refresh(db, g).status == "active":
-            return g
-    return None
+    live = [g for g in grants if _refresh(db, g).status == "active" and (scope is None or (g.scope or "full") == scope)]
+    live.sort(key=lambda g: (g.scope or "full") != "full")
+    return live[0] if live else None
 
 
 def has_full_access(db: Session, citizen_id: str, hospital_id: str | None) -> bool:
-    return active_grant(db, citizen_id, hospital_id) is not None
+    return active_grant(db, citizen_id, hospital_id, scope="full") is not None
 
 
 def can_see(record_hospital_id: str | None, viewer_hospital_id: str | None, full: bool) -> bool:
@@ -95,6 +95,8 @@ def _activate(grant: CareAccess) -> None:
     grant.decided_at = now
     if grant.method == "break_glass":
         grant.expires_at = now + timedelta(hours=BREAK_GLASS_HOURS)
+    elif grant.duration_hours:
+        grant.expires_at = now + timedelta(hours=grant.duration_hours)
     else:
         grant.expires_at = now + timedelta(days=grant.duration_days or DEFAULT_DAYS)
 
@@ -209,8 +211,106 @@ def serialize(db: Session, g: CareAccess) -> dict:
         "status": g.status,
         "reason": g.reason,
         "duration_days": g.duration_days,
+        "duration_hours": g.duration_hours,
+        "scope": g.scope or "full",
+        "opened_by": _staff_name(db, g.requested_by_user_id),
         "requested_via": g.requested_via,
         "requested_at": _aware(g.requested_at).isoformat() if g.requested_at else None,
         "decided_at": _aware(g.decided_at).isoformat() if g.decided_at else None,
         "expires_at": _aware(g.expires_at).isoformat() if g.expires_at else None,
     }
+
+
+def _staff_name(db: Session, user_id: str | None) -> str | None:
+    if not user_id:
+        return None
+    from .deps import actor_names
+    try:
+        from types import SimpleNamespace
+        name = actor_names(db, [SimpleNamespace(user_id=user_id)]).get(user_id)
+        return name.split(", ")[0] if name else None
+    except Exception:  # a name is a nicety, never a reason to fail
+        return None
+
+
+# ------------------------------------------------------------ share codes
+SHARE_SCOPES = ("full", "emergency")
+SHARE_HOURS = (24, 24 * 7, 24 * 30)
+CODE_MINUTES = 10
+
+
+def _hash(code: str) -> str:
+    import hashlib
+    return hashlib.sha256(f"cmb-share:{code}".encode()).hexdigest()
+
+
+def _naive(dt: datetime) -> datetime:
+    return dt.replace(tzinfo=None) if dt.tzinfo else dt
+
+
+def make_code(db: Session, *, citizen: Citizen, scope: str, hours: int) -> tuple[ShareCode, str]:
+    """A fresh 6-digit code; the patient's older unused codes stop working."""
+    import secrets
+    if scope not in SHARE_SCOPES:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose everything or emergency details only")
+    if hours not in SHARE_HOURS:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose 24 hours, 7 days or 30 days")
+    now = _naive(_now())
+    for old in db.query(ShareCode).filter(ShareCode.citizen_id == citizen.id, ShareCode.used_at.is_(None),
+                                          ShareCode.cancelled.is_(False)):
+        old.cancelled = True
+    for _ in range(20):
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        clash = db.query(ShareCode).filter(ShareCode.code_hash == _hash(code), ShareCode.used_at.is_(None),
+                                           ShareCode.cancelled.is_(False), ShareCode.expires_at > now).first()
+        if not clash:
+            break
+    row = ShareCode(citizen_id=citizen.id, code_hash=_hash(code), scope=scope, hours=hours,
+                    created_at=now, expires_at=now + timedelta(minutes=CODE_MINUTES))
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return row, code
+
+
+def code_status(db: Session, row: ShareCode) -> dict:
+    now = _naive(_now())
+    state = ("used" if row.used_at else "cancelled" if row.cancelled
+             else "expired" if _naive(row.expires_at) <= now else "waiting")
+    out = {"id": row.id, "status": state, "scope": row.scope, "hours": row.hours,
+           "expires_at": _aware(row.expires_at).isoformat()}
+    if row.grant_id:
+        g = db.get(CareAccess, row.grant_id)
+        if g:
+            out["grant"] = serialize(db, g)
+    return out
+
+
+def redeem_code(db: Session, *, code: str, hospital: Hospital, user_id: str | None) -> CareAccess:
+    code = "".join(ch for ch in (code or "") if ch.isdigit())
+    if len(code) != 6:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "A share code has 6 digits")
+    if hospital.status != "approved":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Hospital is not approved yet")
+    now = _naive(_now())
+    row = db.query(ShareCode).filter(ShareCode.code_hash == _hash(code), ShareCode.used_at.is_(None),
+                                     ShareCode.cancelled.is_(False), ShareCode.expires_at > now).first()
+    if not row:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST,
+                            "That code is wrong or has expired. Ask the patient to make a new one.")
+    citizen = db.get(Citizen, row.citizen_id)
+    grant = CareAccess(citizen_id=citizen.id, hospital_id=hospital.id, requested_by_user_id=user_id,
+                       requested_via="portal", method="code", scope=row.scope, duration_hours=row.hours,
+                       duration_days=max(1, row.hours // 24))
+    db.add(grant)
+    db.flush()
+    _activate(grant)
+    row.used_at, row.grant_id = now, grant.id
+    who = _staff_name(db, user_id)
+    what = "your full medical history" if row.scope == "full" else "your emergency details"
+    _notify(db, citizen, "Your share code was used",
+            f"{(who + ' at ') if who and who != hospital.hospital_name else ''}{hospital.hospital_name} opened {what}. "
+            "You can stop sharing any time on your Sharing page.")
+    db.commit()
+    db.refresh(grant)
+    return grant

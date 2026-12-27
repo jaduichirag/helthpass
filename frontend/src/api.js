@@ -176,8 +176,9 @@ async function request(method, path, body, auth = true, opts = {}) {
   }
   if (!res.ok) {
     const msg = (data && (data.detail || data.message)) || `Request failed (${res.status})`;
-    const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+    const err = new Error(typeof msg === "string" ? msg : (msg.message || (Array.isArray(msg) ? msg.map((m) => m.msg).join("; ") : JSON.stringify(msg))));
     err.status = res.status;
+    err.data = typeof msg === "object" ? msg : null;   // extra details, e.g. allergy_clashes
     err.code = data && data.code;   // e.g. "take_over": the number is on an old, unused account
     throw err;
   }

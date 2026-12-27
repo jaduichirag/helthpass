@@ -11,7 +11,9 @@ if (OLD_HOSTS.includes(window.location.hostname)) {
   window.location.replace("https://caremybit.in" + window.location.pathname + window.location.search + window.location.hash);
 }
 import { AuthProvider, useAuth } from "./auth";
-import { Protected, BusyBar } from "./components";
+import { Protected, BusyBar, AccountTabs, Toasts } from "./components";
+import { Records } from "./pages/records";
+import { Consult } from "./pages/consult";
 
 import { Login, Register, HospitalRegister, PublicVerify } from "./pages/auth";
 import { Landing } from "./pages/landing";
@@ -62,6 +64,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
     <AuthProvider>
       <BrowserRouter>
         <BusyBar />
+        <Toasts />
         <UpdateReady />
         <Routes>
           <Route path="/" element={<Landing />} />
@@ -73,17 +76,18 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
 
           {/* Citizen */}
           <Route path="/dashboard" element={<Protected roles={C}><CitizenDashboard /></Protected>} />
-          <Route path="/profile" element={<Protected roles={C}><Profile /></Protected>} />
-          <Route path="/history" element={<Protected roles={C}><History /></Protected>} />
+          <Route path="/profile" element={<Protected roles={C}><AccountTabs><Profile /></AccountTabs></Protected>} />
+          <Route path="/history" element={<Protected roles={C}><Records /></Protected>} />
+          <Route path="/account" element={<Navigate to="/profile" replace />} />
           <Route path="/documents" element={<Protected roles={C}><Documents /></Protected>} />
           <Route path="/family" element={<Protected roles={C}><Family /></Protected>} />
-          <Route path="/diseases" element={<Protected roles={C}><Diseases /></Protected>} />
-          <Route path="/prescriptions" element={<Protected roles={C}><Prescriptions /></Protected>} />
-          <Route path="/surgeries" element={<Protected roles={C}><Surgeries /></Protected>} />
-          <Route path="/reports" element={<Protected roles={C}><Reports /></Protected>} />
-          <Route path="/vaccinations" element={<Protected roles={C}><Vaccinations /></Protected>} />
-          <Route path="/certificates" element={<Protected roles={C}><Certificates /></Protected>} />
-          <Route path="/emergency" element={<Protected roles={C}><Emergency /></Protected>} />
+          <Route path="/diseases" element={<Navigate to="/history?type=Conditions" replace />} />
+          <Route path="/prescriptions" element={<Navigate to="/history?type=Prescriptions" replace />} />
+          <Route path="/surgeries" element={<Navigate to="/history?type=Visits" replace />} />
+          <Route path="/reports" element={<Navigate to="/history?type=Reports" replace />} />
+          <Route path="/vaccinations" element={<Navigate to="/history?type=Vaccinations" replace />} />
+          <Route path="/certificates" element={<Navigate to="/history?type=Certificates" replace />} />
+          <Route path="/emergency" element={<Protected roles={C}><AccountTabs><Emergency /></AccountTabs></Protected>} />
           <Route path="/sharing" element={<Protected roles={C}><Sharing /></Protected>} />
           <Route path="/consent" element={<Navigate to="/sharing?tab=organizations" replace />} />
           <Route path="/requests" element={<Navigate to="/sharing?tab=requests" replace />} />
@@ -96,6 +100,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/h/patients" element={<Protected roles={H}><PatientSearch /></Protected>} />
           <Route path="/h/register-patient" element={<Protected roles={H}><RegisterPatient /></Protected>} />
           <Route path="/h/patients/:id" element={<Protected roles={H}><PatientProfile /></Protected>} />
+          <Route path="/h/consult/:id" element={<Protected roles={CL}><Consult /></Protected>} />
           <Route path="/h/activity" element={<Protected roles={H}><HospitalActivity /></Protected>} />
           <Route path="/h/doctors" element={<Navigate to="/h/staff" replace />} />
           <Route path="/h/staff" element={<Protected roles={["hospital_admin"]}><Staff /></Protected>} />
@@ -110,7 +115,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/app" element={<AppStart />} />
           <Route path="/privacy" element={<Privacy />} />
           <Route path="/terms" element={<Terms />} />
-          <Route path="/my-data" element={<Protected roles={["citizen"]}><MyData /></Protected>} />
+          <Route path="/my-data" element={<Protected roles={["citizen"]}><AccountTabs><MyData /></AccountTabs></Protected>} />
           <Route path="/h/record-keeping" element={<Protected roles={["hospital_admin"]}><RecordKeeping /></Protected>} />
           <Route path="/scans/:id" element={<Protected roles={[...C, ...CL]} bare><ScanViewer /></Protected>} />
           <Route path="/h/departments" element={<Protected roles={H}><Departments /></Protected>} />
@@ -122,7 +127,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/print/bill/:id" element={<PrintBill />} />
           <Route path="/print/my-bill/:id" element={<PrintBill />} />
           <Route path="/print/day-totals" element={<PrintDayTotals />} />
-          <Route path="/bills" element={<Protected roles={C}><MyBills /></Protected>} />
+          <Route path="/bills" element={<Navigate to="/history?type=Bills" replace />} />
           <Route path="/h/access" element={<Protected roles={H}><HospitalGrants /></Protected>} />
           <Route path="/h/api-keys" element={<Protected roles={["hospital_admin"]}><ApiKeys /></Protected>} />
 
@@ -141,9 +146,9 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/a/support" element={<Protected roles={["admin"]}><SupportPage /></Protected>} />
           <Route path="/a/audit" element={<Protected roles={A}><AdminAudit /></Protected>} />
 
-          <Route path="/security" element={<Protected><Security /></Protected>} />
-          <Route path="/settings" element={<Protected><Settings /></Protected>} />
-          <Route path="/help" element={<Protected><Help /></Protected>} />
+          <Route path="/security" element={<Protected><AccountTabs><Security /></AccountTabs></Protected>} />
+          <Route path="/settings" element={<Protected><AccountTabs><Settings /></AccountTabs></Protected>} />
+          <Route path="/help" element={<Protected><AccountTabs><Help /></AccountTabs></Protected>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

@@ -320,7 +320,9 @@ def timeline(citizen: Citizen = Depends(get_current_citizen), db: Session = Depe
         entries.append(schemas.TimelineEntry(
             kind="prescription", title=f"Prescription {p.prescription_number}",
             description=(p.diagnosis or "") + (f" — {meds}" if meds else ""), date=p.prescription_date,
-            hospital=_hosp_name(db, p.hospital_id), doctor=_doc_name(db, p.doctor_id), ref_id=p.id))
+            hospital=_hosp_name(db, p.hospital_id), doctor=_doc_name(db, p.doctor_id), ref_id=p.id,
+            items=[{"medicine": i.medicine_name, "dosage": i.dosage, "frequency": i.frequency,
+                    "duration": i.duration, "instructions": i.instructions} for i in p.items] or None))
     for s in db.query(Surgery).filter(Surgery.citizen_id == citizen.id):
         entries.append(schemas.TimelineEntry(
             kind="surgery", title=s.surgery_name, description=s.outcome,
@@ -336,6 +338,13 @@ def timeline(citizen: Citizen = Depends(get_current_citizen), db: Session = Depe
             entries.append(schemas.TimelineEntry(
                 kind="diagnosis", title=f"Diagnosis: {d.disease_name}", description=d.status,
                 date=dt, hospital=_hosp_name(db, d.hospital_id), doctor=_doc_name(db, d.doctor_id), ref_id=d.id))
+    for vx in db.query(Vaccination).filter(Vaccination.citizen_id == citizen.id):
+        if vx.vaccination_date:
+            entries.append(schemas.TimelineEntry(
+                kind="vaccination", title=vx.vaccine_name + (f" · dose {vx.dose_number}" if vx.dose_number else ""),
+                description=f"Next due {vx.next_due_date:%d %b %Y}" if vx.next_due_date else None,
+                date=datetime.combine(vx.vaccination_date, datetime.min.time()),
+                hospital=_hosp_name(db, vx.hospital_id), ref_id=vx.id))
     for c in db.query(Certificate).filter(Certificate.citizen_id == citizen.id):
         entries.append(schemas.TimelineEntry(
             kind="certificate", title=f"{c.certificate_type} — {c.title or c.certificate_number}",

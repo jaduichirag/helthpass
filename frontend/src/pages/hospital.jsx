@@ -4,7 +4,7 @@ import { useNavigate, useParams, Link, useSearchParams } from "react-router-dom"
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted, PageLoader } from "../components";
+import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted, PageLoader, toast } from "../components";
 import { AccessPanel, SourceTag } from "./interop";
 import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDeskPanel, fmtTime } from "./operations";
 import { ScanList, ScanUploadForm } from "./imaging";
@@ -146,6 +146,15 @@ export function PatientSearch() {
     setErr("");
     const s = parseScan(text);
     if (s.kind === "certificate") { setErr(t("That is a certificate QR, not a patient's health card.")); return; }
+    if (s.kind === "share") {
+      try {
+        const g = await api.post("/care-access/redeem", { code: s.code });
+        toast(g.scope === "full" ? t("{name} shared their full records with you", { name: g.patient_name })
+          : t("{name} shared their emergency details with you", { name: g.patient_name }));
+        nav(`/h/patients/${g.citizen_id}`);
+      } catch (e) { setErr(e.message); }
+      return;
+    }
     const query = s.kind === "patient" ? s.id : text.trim();
     try {
       const rows = await api.get(`/hospitals/patients/search?q=${encodeURIComponent(query)}`);
@@ -160,10 +169,10 @@ export function PatientSearch() {
       <PageTitle title="Find a patient" />
       <div className="card">
         <form onSubmit={search} className="find-row">
-          <div><label htmlFor="ps-q">{t("CareMyBit ID, mobile number, full Aadhaar, or name (3+ letters)")}</label>
-            <input id="ps-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder="CMB-IND-GJ-…, 98765 43210 or Ravi" minLength={3} autoFocus /></div>
+          <div><label htmlFor="ps-q">{t("CareMyBit ID, mobile number, Aadhaar, name, or the patient's 6-digit share code")}</label>
+            <input id="ps-q" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("CMB-IND-GJ-…, 98765 43210, Ravi or 482 913")} minLength={3} autoFocus /></div>
           <button className="btn">{t("Search")}</button>
-          <ScanButton onClick={() => setScan(true)} label={t("Scan health card")} />
+          <ScanButton onClick={() => setScan(true)} label={t("Scan card or share code")} />
         </form>
       </div>
       {scan && <QrScanner title={t("Scan the patient's health card")} hint={t("Point the camera at the QR code on the patient's CareMyBit card or phone.")}
@@ -180,7 +189,7 @@ export function PatientSearch() {
       ) : <Empty text="No patient found. Check the ID or number, or register them as a new patient." />)}
       {!results && (
         <p className="muted" style={{ fontSize: 13.5 }}>
-          {t("Scan the QR on the patient's health card, or ask for their CareMyBit ID or mobile number. Without their consent you see their identity and your own hospital's records; you can then request access to their full history.")}
+          {t("Scan the QR on the patient's health card or share screen, or ask for their CareMyBit ID or mobile number. If the patient made a share code in their app, type it here to open what they shared.")}
         </p>
       )}
     </>
@@ -189,7 +198,7 @@ export function PatientSearch() {
 
 export function RegisterPatient() {
   const nav = useNavigate();
-  const [form, setForm] = useState({ aadhaar_number: "", mobile_number: "", first_name: "", last_name: "", gender: "", blood_group: "" });
+  const [form, setForm] = useState({ aadhaar_number: "", mobile_number: new URLSearchParams(window.location.search).get("mobile") || "", first_name: "", last_name: "", gender: "", blood_group: "" });
   const [err, setErr] = useState("");
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
@@ -391,13 +400,14 @@ export function PatientProfile() {
         </div>
         <div className="ph-actions">
           {["hospital_admin", "receptionist"].includes(session?.role) && <DeskMobileButton citizenId={id} name={p.first_name} />}
+          {["hospital_admin", "doctor", "nurse"].includes(session?.role) && <Link className="btn" to={`/h/consult/${id}${appt ? `?appt=${appt}` : ""}`}>{t("Start visit")}</Link>}
           <AddRecordMenu onPick={setModal} role={session?.role} />
         </div>
       </div>
       {appt && (
         <div className="alert-strip info">
-          <div><b>In consultation.</b> Write the visit note to finish this patient's appointment in the queue.</div>
-          <button className="btn sm" onClick={() => setModal("visit")}>Write visit note</button>
+          <div><b>{t("In consultation.")}</b> {t("Write up the whole visit on one screen to finish this appointment.")}</div>
+          <Link className="btn sm" to={`/h/consult/${id}?appt=${appt}`}>{t("Open the visit")}</Link>
         </div>
       )}
 

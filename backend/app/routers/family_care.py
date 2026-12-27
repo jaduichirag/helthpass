@@ -217,6 +217,17 @@ def stop_reminder(rid: str, me: Citizen = Depends(get_current_citizen), db: Sess
     return {"message": "Reminder stopped"}
 
 
+@router.post("/medicines/{rid}/resume")
+def resume_reminder(rid: str, me: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    """Undo a stop: the same reminder runs again."""
+    r = db.get(MedicineReminder, rid)
+    if not r or not fc.can_care(db, me, r.citizen_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Reminder not found")
+    r.active = True
+    db.commit()
+    return fc.reminder_row(r)
+
+
 class DoseBody(BaseModel):
     slot: str = Field(pattern=r"^\d{2}:\d{2}$")
     status: str = Field(pattern="^(taken|skipped|undo)$")

@@ -13,7 +13,8 @@ from sqlalchemy.orm import Session
 from .. import care_access as ca
 from ..database import get_db
 from ..deps import require_active_staff, CurrentUser, get_current_citizen, get_current_hospital, require_roles, write_audit
-from ..models import CareAccess, Citizen, Hospital
+from ..models import CareAccess, Citizen, Hospital, ShareCode
+from .. import ratelimit
 
 router = APIRouter(prefix="/api/v1/care-access", tags=["care-access"], dependencies=[Depends(require_active_staff)])
 
@@ -29,6 +30,64 @@ class AccessRequestBody(BaseModel):
 
 class OtpBody(BaseModel):
     otp: str
+
+
+class ShareBody(BaseModel):
+    scope: str = "full"
+    hours: int = 24
+
+
+class RedeemBody(BaseModel):
+    code: str
+
+
+@router.post("/share-code")
+def make_share_code(body: ShareBody, request: Request, citizen: Citizen = Depends(get_current_citizen),
+                    db: Session = Depends(get_db)):
+    """The patient makes a one-time code (and QR) for the doctor in front of them."""
+    ratelimit.check(request, "share-code", citizen.id, per_id=(30, 3600))
+    row, code = ca.make_code(db, citizen=citizen, scope=body.scope, hours=body.hours)
+    write_audit(db, user_id=citizen.user_id, role="citizen", action=f"care_access.code_made:{row.scope}",
+                request=request, target_citizen_id=citizen.id)
+    from .. import services
+    return {**ca.code_status(db, row), "code": code, "qr": f"CMBSHARE:{code}",
+            "qr_image": services.qr_png_base64(f"CMBSHARE:{code}")}
+
+
+@router.get("/share-code/{code_id}")
+def share_code_status(code_id: str, citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    row = db.get(ShareCode, code_id)
+    if not row or row.citizen_id != citizen.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Share code not found")
+    return ca.code_status(db, row)
+
+
+@router.delete("/share-code/{code_id}")
+def cancel_share_code(code_id: str, citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    row = db.get(ShareCode, code_id)
+    if not row or row.citizen_id != citizen.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Share code not found")
+    if not row.used_at:
+        row.cancelled = True
+        db.commit()
+    return ca.code_status(db, row)
+
+
+@router.post("/redeem")
+def redeem_share_code(
+    body: RedeemBody,
+    current: CurrentUser = Depends(HospitalStaff),
+    hospital: Hospital = Depends(get_current_hospital),
+    db: Session = Depends(get_db),
+    request: Request = None,
+):
+    """Staff type or scan the patient's share code; the hospital gets the access the patient chose."""
+    # Six digits are few: a hospital gets a handful of tries, not a million.
+    ratelimit.check(request, "share-redeem", hospital.id, per_ip=(20, 600), per_id=(20, 600))
+    grant = ca.redeem_code(db, code=body.code, hospital=hospital, user_id=current.id)
+    write_audit(db, user_id=current.id, role=current.role, action=f"care_access.granted:code:{grant.scope}",
+                request=request, target_citizen_id=grant.citizen_id)
+    return ca.serialize(db, grant)
 
 
 @router.post("/request")

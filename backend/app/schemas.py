@@ -472,6 +472,31 @@ class VisitCreate(BaseModel):
     note: list[NoteValue] | None = None
 
 
+class ConsultVitals(BaseModel):
+    bp_systolic: int | None = Field(default=None, ge=40, le=300)
+    bp_diastolic: int | None = Field(default=None, ge=20, le=200)
+    pulse: int | None = Field(default=None, ge=20, le=250)
+    temperature_f: float | None = Field(default=None, ge=85, le=115)
+    spo2: int | None = Field(default=None, ge=40, le=100)
+    weight_kg: float | None = Field(default=None, gt=0, le=400)
+    blood_sugar: int | None = Field(default=None, ge=10, le=1000)
+    sugar_type: str | None = Field(default=None, max_length=20)
+
+
+class ConsultCreate(BaseModel):
+    """The whole visit in one go: complaint, vitals, diagnosis, medicines, tests, advice, follow-up."""
+    citizen_id: str
+    appointment_id: str | None = None
+    complaint: str | None = Field(default=None, max_length=2000)
+    diagnosis: str | None = Field(default=None, max_length=1000)
+    vitals: ConsultVitals | None = None
+    medicines: list[PrescriptionItemSchema] = Field(default_factory=list, max_length=40)
+    tests: list[str] = Field(default_factory=list, max_length=40)
+    advice: str | None = Field(default=None, max_length=5000)
+    follow_up_date: date | None = None
+    allergy_checked: bool = False   # the doctor saw the allergy warning and still wants this medicine
+
+
 class VisitSchema(ORMModel):
     id: str
     citizen_id: str
@@ -518,6 +543,8 @@ class TimelineEntry(BaseModel):
     # Extra labelled lines (a visit note in the hospital's format, vitals readings...).
     details: list[dict] | None = None
     printable: bool = False
+    # Medicines on a prescription, for the Records page.
+    items: list[dict] | None = None
 
 
 class ActivityEntry(BaseModel):
