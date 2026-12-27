@@ -105,7 +105,9 @@ export function AccessPanel({ citizenId, access, onChange }) {
     <>
       <div className="access-banner locked">
         <div>
-          <b>Showing only {access.hospital_name}'s records.</b>{" "}
+          {access.scope === "some"
+            ? <b>{t("Showing {hospital}'s records, the {n} records the patient picked, and their allergies.", { hospital: access.hospital_name, n: access.grant?.items_count || 0 })}</b>
+            : <b>Showing only {access.hospital_name}'s records.</b>}{" "}
           {access.hidden_records > 0
             ? <>This patient has <b>{access.hidden_records}</b> record(s) from other hospitals.</>
             : <>Other hospitals' records stay hidden until the patient agrees.</>}

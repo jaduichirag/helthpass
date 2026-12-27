@@ -333,9 +333,10 @@ def patient_profile(
                 "access": {"full_access": grant is not None, "grant": care_access.serialize(db, grant) if grant else None,
                            "hidden_records": 0, "hospital_name": hospital.hospital_name}}
     full = grant is not None and (grant.scope or "full") == "full"
-    emergency = grant is not None and not full   # allergies and conditions from every hospital
+    emergency = not full and care_access.active_grant(db, citizen.id, hospital.id, scope="emergency") is not None
+    shared = frozenset() if full else care_access.shared_ids(db, citizen.id, hospital.id)   # picked one by one
     write_audit(db, user_id=current.id, role=current.role,
-                action="patient.profile.viewed:" + ("full" if full else "emergency" if emergency else "own-records"),
+                action="patient.profile.viewed:" + ("full" if full else "emergency" if emergency else "some" if shared else "own-records"),
                 request=request, target_citizen_id=citizen.id)
 
     names: dict[str | None, str | None] = {None: None}
@@ -355,7 +356,7 @@ def patient_profile(
     def visible(rows):
         out = []
         for r in rows:
-            if care_access.can_see(r.hospital_id, hospital.id, full):
+            if care_access.can_see(r.hospital_id, hospital.id, full, r.id, shared):
                 out.append(r)
             else:
                 hidden["count"] += 1
@@ -378,7 +379,8 @@ def patient_profile(
         "reports": dump(schemas.ReportSchema, q(Report)),
         "vaccinations": dump(schemas.VaccinationSchema, q(Vaccination)),
         "certificates": dump(schemas.CertificateSchema, q(Certificate)),
-        "allergies": dump(schemas.AllergySchema, q(Allergy), every=True) if full or emergency else [],
+        # Allergies go with any sharing, so no one prescribes without them.
+        "allergies": dump(schemas.AllergySchema, q(Allergy), every=True) if full or emergency or shared else [],
         "visits": [_visit_row(db, v, label, hospital.id) for v in visits],
         "vitals": dump(schemas.VitalsSchema, q(VitalSigns).order_by(VitalSigns.recorded_at.desc())),
         "admissions": [{**r, "doctor_name": _doc_label(r["doctor_id"])}
@@ -386,10 +388,10 @@ def patient_profile(
         "referrals": [{**schemas.ReferralSchema.model_validate(r).model_dump(), "hospital_name": label(r.hospital_id),
                        "own_record": r.hospital_id == hospital.id, "doctor_name": _doc_label(r.doctor_id)}
                       for r in q(Referral).order_by(Referral.created_date.desc())
-                      if r.to_hospital_id == hospital.id or care_access.can_see(r.hospital_id, hospital.id, full)],
+                      if r.to_hospital_id == hospital.id or care_access.can_see(r.hospital_id, hospital.id, full, r.id, shared)],
         "scans": [imaging_router.study_row(db, st, hospital.id)
                   for st in q(ImagingStudy).filter(ImagingStudy.status == "ready").order_by(ImagingStudy.created_date.desc())
-                  if care_access.can_see(st.hospital_id, hospital.id, full)],
+                  if care_access.can_see(st.hospital_id, hospital.id, full, st.id, shared)],
         "documents": [
             {"id": d.id, "category": d.category, "title": d.title, "filename": d.filename,
              "created_date": d.created_date.isoformat(), "hospital_name": label(d.hospital_id),

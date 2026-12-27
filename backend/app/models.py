@@ -630,12 +630,14 @@ class CareAccess(Base):
     scope: Mapped[str | None] = mapped_column(String(20), default="full")
     # Set for access given with a share code ("this visit" = 24 hours); else duration_days applies.
     duration_hours: Mapped[int | None] = mapped_column(Integer)
+    # scope "some": a JSON list of the record ids the patient picked.
+    items: Mapped[str | None] = mapped_column(Text)
 
 
 class ShareCode(Base):
     """A short code (and QR) a patient makes to let one hospital see their records.
 
-    The patient picks what (full or emergency) and for how long. The code works once,
+    The patient picks what (full, emergency, or some records) and for how long. The code works once,
     for 10 minutes; the hospital that types or scans it gets a CareAccess grant.
     Only a hash of the code is stored."""
     __tablename__ = "share_codes"
@@ -649,6 +651,7 @@ class ShareCode(Base):
     used_at: Mapped[datetime | None] = mapped_column(DateTime)
     cancelled: Mapped[bool] = mapped_column(Boolean, default=False)
     grant_id: Mapped[str | None] = mapped_column(String(36))
+    items: Mapped[str | None] = mapped_column(Text)   # scope "some": JSON list of record ids
 
 
 class HospitalApiKey(Base):

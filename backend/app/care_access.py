@@ -63,7 +63,8 @@ def active_grant(db: Session, citizen_id: str, hospital_id: str | None, scope: s
         .all()
     )
     live = [g for g in grants if _refresh(db, g).status == "active" and (scope is None or (g.scope or "full") == scope)]
-    live.sort(key=lambda g: (g.scope or "full") != "full")
+    rank = {"full": 0, "emergency": 1, "some": 2}
+    live.sort(key=lambda g: rank.get(g.scope or "full", 3))
     return live[0] if live else None
 
 
@@ -71,8 +72,38 @@ def has_full_access(db: Session, citizen_id: str, hospital_id: str | None) -> bo
     return active_grant(db, citizen_id, hospital_id, scope="full") is not None
 
 
-def can_see(record_hospital_id: str | None, viewer_hospital_id: str | None, full: bool) -> bool:
-    return full or (viewer_hospital_id is not None and record_hospital_id == viewer_hospital_id)
+def can_see(record_hospital_id: str | None, viewer_hospital_id: str | None, full: bool,
+            record_id: str | None = None, shared: frozenset | set = frozenset()) -> bool:
+    """Full access, the viewer's own record, or a record the patient picked to share."""
+    return (full or (viewer_hospital_id is not None and record_hospital_id == viewer_hospital_id)
+            or (record_id is not None and record_id in shared))
+
+
+def _items(raw: str | None) -> list[str]:
+    import json
+    try:
+        v = json.loads(raw or "[]")
+        return [str(x) for x in v] if isinstance(v, list) else []
+    except ValueError:
+        return []
+
+
+def shared_ids(db: Session, citizen_id: str, hospital_id: str | None) -> frozenset:
+    """Ids of the records the patient picked to share with this hospital ("some records" grants)."""
+    if not hospital_id:
+        return frozenset()
+    out: set[str] = set()
+    for g in db.query(CareAccess).filter(CareAccess.citizen_id == citizen_id, CareAccess.hospital_id == hospital_id,
+                                         CareAccess.status == "active", CareAccess.scope == "some"):
+        if _refresh(db, g).status == "active":
+            out.update(_items(g.items))
+    return frozenset(out)
+
+
+def access(db: Session, citizen_id: str, hospital_id: str | None) -> tuple[bool, frozenset]:
+    """(full access?, ids shared one by one): what can_see needs."""
+    full = has_full_access(db, citizen_id, hospital_id)
+    return full, (frozenset() if full else shared_ids(db, citizen_id, hospital_id))
 
 
 def latest_for(db: Session, citizen_id: str, hospital_id: str) -> CareAccess | None:
@@ -213,6 +244,7 @@ def serialize(db: Session, g: CareAccess) -> dict:
         "duration_days": g.duration_days,
         "duration_hours": g.duration_hours,
         "scope": g.scope or "full",
+        "items_count": len(_items(g.items)) if g.scope == "some" else None,
         "opened_by": _staff_name(db, g.requested_by_user_id),
         "requested_via": g.requested_via,
         "requested_at": _aware(g.requested_at).isoformat() if g.requested_at else None,
@@ -234,7 +266,8 @@ def _staff_name(db: Session, user_id: str | None) -> str | None:
 
 
 # ------------------------------------------------------------ share codes
-SHARE_SCOPES = ("full", "emergency")
+SHARE_SCOPES = ("full", "emergency", "some")
+MAX_ITEMS = 500
 SHARE_HOURS = (24, 24 * 7, 24 * 30)
 CODE_MINUTES = 10
 
@@ -248,13 +281,38 @@ def _naive(dt: datetime) -> datetime:
     return dt.replace(tzinfo=None) if dt.tzinfo else dt
 
 
-def make_code(db: Session, *, citizen: Citizen, scope: str, hours: int) -> tuple[ShareCode, str]:
+def own_record_ids(db: Session, citizen_id: str, ids: list[str]) -> list[str]:
+    """Keep only ids of this patient's own records, in any record table."""
+    from .models import (Admission, Certificate, Disease, Document, ImagingStudy, Prescription, Referral, Report,
+                         Surgery, Vaccination, Visit, VitalSigns)
+    want = {str(i) for i in ids if i}
+    found: set[str] = set()
+    for model in (Visit, VitalSigns, Admission, Referral, Prescription, Surgery, Report, Disease, Vaccination,
+                  Certificate, Document, ImagingStudy):
+        left = list(want - found)
+        if not left:
+            break
+        found.update(r[0] for r in db.query(model.id).filter(model.citizen_id == citizen_id, model.id.in_(left)))
+    return sorted(found)
+
+
+def make_code(db: Session, *, citizen: Citizen, scope: str, hours: int,
+              items: list[str] | None = None) -> tuple[ShareCode, str]:
     """A fresh 6-digit code; the patient's older unused codes stop working."""
+    import json
     import secrets
     if scope not in SHARE_SCOPES:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose everything or emergency details only")
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose everything, emergency details or some records")
     if hours not in SHARE_HOURS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose 24 hours, 7 days or 30 days")
+    picked = None
+    if scope == "some":
+        if len(items or []) > MAX_ITEMS:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "That is too many records for one code. Choose Everything instead.")
+        ids = own_record_ids(db, citizen.id, items or [])
+        if not ids:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Pick at least one visit to share")
+        picked = json.dumps(ids)
     now = _naive(_now())
     for old in db.query(ShareCode).filter(ShareCode.citizen_id == citizen.id, ShareCode.used_at.is_(None),
                                           ShareCode.cancelled.is_(False)):
@@ -265,7 +323,7 @@ def make_code(db: Session, *, citizen: Citizen, scope: str, hours: int) -> tuple
                                            ShareCode.cancelled.is_(False), ShareCode.expires_at > now).first()
         if not clash:
             break
-    row = ShareCode(citizen_id=citizen.id, code_hash=_hash(code), scope=scope, hours=hours,
+    row = ShareCode(citizen_id=citizen.id, code_hash=_hash(code), scope=scope, hours=hours, items=picked,
                     created_at=now, expires_at=now + timedelta(minutes=CODE_MINUTES))
     db.add(row)
     db.commit()
@@ -278,6 +336,7 @@ def code_status(db: Session, row: ShareCode) -> dict:
     state = ("used" if row.used_at else "cancelled" if row.cancelled
              else "expired" if _naive(row.expires_at) <= now else "waiting")
     out = {"id": row.id, "status": state, "scope": row.scope, "hours": row.hours,
+           "items_count": len(_items(row.items)) if row.scope == "some" else None,
            "expires_at": _aware(row.expires_at).isoformat()}
     if row.grant_id:
         g = db.get(CareAccess, row.grant_id)
@@ -300,14 +359,15 @@ def redeem_code(db: Session, *, code: str, hospital: Hospital, user_id: str | No
                             "That code is wrong or has expired. Ask the patient to make a new one.")
     citizen = db.get(Citizen, row.citizen_id)
     grant = CareAccess(citizen_id=citizen.id, hospital_id=hospital.id, requested_by_user_id=user_id,
-                       requested_via="portal", method="code", scope=row.scope, duration_hours=row.hours,
+                       requested_via="portal", method="code", scope=row.scope, items=row.items, duration_hours=row.hours,
                        duration_days=max(1, row.hours // 24))
     db.add(grant)
     db.flush()
     _activate(grant)
     row.used_at, row.grant_id = now, grant.id
     who = _staff_name(db, user_id)
-    what = "your full medical history" if row.scope == "full" else "your emergency details"
+    what = {"full": "your full medical history", "emergency": "your emergency details"}.get(
+        row.scope, f"the {len(_items(row.items))} records you picked")
     _notify(db, citizen, "Your share code was used",
             f"{(who + ' at ') if who and who != hospital.hospital_name else ''}{hospital.hospital_name} opened {what}. "
             "You can stop sharing any time on your Sharing page.")

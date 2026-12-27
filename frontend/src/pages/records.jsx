@@ -43,6 +43,22 @@ function groupTitle(items) {
   return pick.title;
 }
 
+// Records from the same day at the same hospital belong to one visit. Newest first if rows are.
+export function groupVisits(rows) {
+  const map = new Map();
+  for (const e of rows) {
+    const k = `${dayKey(e.date)}|${e.hospital || ""}`;
+    if (!map.has(k)) map.set(k, { key: k, date: e.date, hospital: e.hospital, items: [] });
+    map.get(k).items.push(e);
+  }
+  return [...map.values()].map((g) => {
+    const items = [...g.items].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+    return { ...g, title: groupTitle(g.items), doctor: g.items.map((e) => e.doctor).find(Boolean),
+      items, kinds: [...new Set(items.map((e) => e.kind))] };
+  });
+}
+export const kindLabel = (k) => t(KIND[k]?.[0] || k);
+
 export function Records() {
   const q = useData("/citizens/timeline");
   const bills = useData("/billing/mine");
@@ -74,19 +90,7 @@ export function Records() {
 
   const words = find.toLowerCase().split(/\s+/).filter(Boolean);
   const groups = useMemo(() => {
-    const map = new Map();
-    for (const e of all) {
-      const k = `${dayKey(e.date)}|${e.hospital || ""}`;
-      if (!map.has(k)) map.set(k, { key: k, date: e.date, hospital: e.hospital, items: [] });
-      map.get(k).items.push(e);
-    }
-    const list = [...map.values()].map((g) => ({
-      ...g, title: groupTitle(g.items),
-      doctor: g.items.map((e) => e.doctor).find(Boolean),
-      items: [...g.items].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)),
-      kinds: [...new Set([...g.items].sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind)).map((e) => e.kind))],
-    }));
-    return list.filter((g) => {
+    return groupVisits(all).filter((g) => {
       if (type && !g.items.some((e) => (GROUP[e.kind] || "Visits") === type)) return false;
       if (!words.length) return true;
       const text = g.items.flatMap((e) => [e.title, e.description, e.hospital, e.doctor, t(KIND[e.kind]?.[0] || e.kind),

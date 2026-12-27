@@ -127,8 +127,8 @@ def list_documents(
     if current.role in HOSPITAL_ROLES:
         hospital, _ = _hospital_and_doctor(db, current)
         hid = hospital.id if hospital else None
-        full = care_access.has_full_access(db, target, hid)
-        docs = [d for d in docs if care_access.can_see(d.hospital_id, hid, full)]
+        full, shared = care_access.access(db, target, hid)
+        docs = [d for d in docs if care_access.can_see(d.hospital_id, hid, full, d.id, shared)]
     elif current.role == "verifier":
         if not _has_active_consent(db, target, current.id):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Citizen consent required")
@@ -155,7 +155,8 @@ def download_document(
     elif current.role in HOSPITAL_ROLES:
         hospital, _ = _hospital_and_doctor(db, current)
         hid = hospital.id if hospital else None
-        allowed = care_access.can_see(doc.hospital_id, hid, care_access.has_full_access(db, doc.citizen_id, hid))
+        full, shared = care_access.access(db, doc.citizen_id, hid)
+        allowed = care_access.can_see(doc.hospital_id, hid, full, doc.id, shared)
         if not allowed:
             raise HTTPException(status.HTTP_403_FORBIDDEN,
                                 "This document is from another hospital. Ask the patient for access first.")

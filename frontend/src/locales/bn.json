@@ -908,5 +908,15 @@
 "Weight (kg)": "ওজন (কেজি)",
 "SpO₂ (%)": "SpO₂ (%)",
 "Temp (°F)": "তাপমাত্রা (°F)",
-"Language and settings": "ভাষা ও সেটিংস"
+"Language and settings": "ভাষা ও সেটিংস",
+"Only some records": "শুধু কিছু রেকর্ড",
+"Pick the visits to share": "শেয়ার করতে ভিজিট বেছে নিন",
+"{n} records you picked": "আপনার বাছা {n}টি রেকর্ড",
+"Pick at least one visit to share": "শেয়ার করতে অন্তত একটি ভিজিট বাছুন",
+"Share {n} visits": "{n}টি ভিজিট শেয়ার করুন",
+"{n} picked": "{n}টি বাছা",
+"Clear": "মুছুন",
+"Your allergies are always shared too, so no one prescribes something you react to.": "আপনার অ্যালার্জি সবসময় সঙ্গে শেয়ার হয়, যাতে কেউ এমন ওষুধ না লেখেন যাতে আপনার প্রতিক্রিয়া হয়।",
+"{name} shared {n} records with you": "{name} {n}টি রেকর্ড আপনার সঙ্গে শেয়ার করেছেন",
+"Showing {hospital}'s records, the {n} records the patient picked, and their allergies.": "{hospital}-এর রেকর্ড, রোগীর বাছা {n}টি রেকর্ড এবং তাঁর অ্যালার্জি দেখানো হচ্ছে।"
 }

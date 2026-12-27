@@ -35,6 +35,7 @@ class OtpBody(BaseModel):
 class ShareBody(BaseModel):
     scope: str = "full"
     hours: int = 24
+    items: list[str] | None = None   # scope "some": ids of the records picked
 
 
 class RedeemBody(BaseModel):
@@ -46,7 +47,7 @@ def make_share_code(body: ShareBody, request: Request, citizen: Citizen = Depend
                     db: Session = Depends(get_db)):
     """The patient makes a one-time code (and QR) for the doctor in front of them."""
     ratelimit.check(request, "share-code", citizen.id, per_id=(30, 3600))
-    row, code = ca.make_code(db, citizen=citizen, scope=body.scope, hours=body.hours)
+    row, code = ca.make_code(db, citizen=citizen, scope=body.scope, hours=body.hours, items=body.items)
     write_audit(db, user_id=citizen.user_id, role="citizen", action=f"care_access.code_made:{row.scope}",
                 request=request, target_citizen_id=citizen.id)
     from .. import services

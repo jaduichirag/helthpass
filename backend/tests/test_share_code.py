@@ -64,3 +64,35 @@ def test_share_code_choices_are_checked(client, ravi, metro):
     # Only patients make codes; only hospital staff use them.
     assert client.post("/api/v1/care-access/share-code", json={"scope": "full", "hours": 24}, headers=metro).status_code in (401, 403)
     assert client.post("/api/v1/care-access/redeem", json={"code": "123456"}, headers=ravi).status_code in (401, 403)
+
+
+def test_some_records_code_shares_only_the_picked_records(client, metro, ravi, ravi_id):
+    _revoke_all(client, ravi)
+    # Nothing picked, or only ids that are not this patient's: refused.
+    assert client.post("/api/v1/care-access/share-code", json={"scope": "some", "hours": 24, "items": []},
+                       headers=ravi).status_code == 400
+    assert client.post("/api/v1/care-access/share-code", json={"scope": "some", "hours": 24, "items": ["not-a-record"]},
+                       headers=ravi).status_code == 400
+
+    before = client.get(f"/api/v1/hospitals/patients/{ravi_id}", headers=metro).json()
+    others = [e for e in client.get("/api/v1/citizens/timeline", headers=ravi).json()
+              if e["kind"] in ("prescription", "visit", "document", "report") and e["hospital"] != "Metro Care Hospital"]
+    assert len(others) >= 2, "the demo patient has records from another hospital"
+    picked, left_out = others[0], others[1:]
+
+    made = _code(client, ravi, scope="some", hours=24, items=[picked["ref_id"], "not-a-record"])
+    assert made["items_count"] == 1
+    g = client.post("/api/v1/care-access/redeem", json={"code": made["code"]}, headers=metro).json()
+    assert g["scope"] == "some" and g["items_count"] == 1
+
+    body = client.get(f"/api/v1/hospitals/patients/{ravi_id}", headers=metro).json()
+    assert body["access"]["full_access"] is False and body["access"]["scope"] == "some"
+    seen = {r["id"] for k in ("prescriptions", "visits", "documents", "reports") for r in body[k]}
+    assert picked["ref_id"] in seen
+    assert not any(e["ref_id"] in seen for e in left_out if e["ref_id"] != picked["ref_id"])
+    assert body["access"]["hidden_records"] == before["access"]["hidden_records"] - 1
+    assert body["allergies"], "allergies always go with shared records"
+
+    client.post(f"/api/v1/care-access/{g['id']}/revoke", headers=ravi)
+    after = client.get(f"/api/v1/hospitals/patients/{ravi_id}", headers=metro).json()
+    assert picked["ref_id"] not in {r["id"] for k in ("prescriptions", "visits", "documents", "reports") for r in after[k]}

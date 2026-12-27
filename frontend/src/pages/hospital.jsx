@@ -150,6 +150,7 @@ export function PatientSearch() {
       try {
         const g = await api.post("/care-access/redeem", { code: s.code });
         toast(g.scope === "full" ? t("{name} shared their full records with you", { name: g.patient_name })
+          : g.scope === "some" ? t("{name} shared {n} records with you", { name: g.patient_name, n: g.items_count || 0 })
           : t("{name} shared their emergency details with you", { name: g.patient_name }));
         nav(`/h/patients/${g.citizen_id}`);
       } catch (e) { setErr(e.message); }
@@ -455,7 +456,7 @@ export function PatientProfile() {
             </div>
             <div className="card">
               <h3>Allergies</h3>
-              {d.access?.full_access
+              {d.access?.full_access || d.access?.scope   /* any sharing brings allergies */
                 ? (d.allergies?.length ? <div className="pill-list warn">{d.allergies.map((a) => <span key={a.id}>{a.allergen}{a.severity ? ` · ${a.severity}` : ""}</span>)}</div>
                   : <p className="muted small">No known allergies.</p>)
                 : <p className="muted small">Visible once the patient grants access.</p>}

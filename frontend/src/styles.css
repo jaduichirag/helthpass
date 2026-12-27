@@ -1854,3 +1854,15 @@ body.has-modal { overflow: hidden; }
   .qb-frow .rec-search { flex-basis: 100%; }
   .qb-frow > button { flex: 1; }
 }
+/* Share: pick visits */
+.sh-pick legend { display: flex; justify-content: space-between; align-items: baseline; width: 100%; gap: 8px; }
+.sh-pick .rec-search { margin-bottom: 8px; }
+.sh-plist { max-height: 340px; overflow-y: auto; display: grid; gap: 6px; padding: 2px; margin-bottom: 8px; }
+.sh-pv { display: flex; gap: 10px; align-items: center; border: 1px solid #e3e8ec; border-radius: 12px; padding: 8px 10px; cursor: pointer; background: #fff; }
+.sh-pv.on { border: 2px solid #0b7a75; padding: 7px 9px; background: #f3fbfa; }
+.sh-pv input { width: 18px; height: 18px; accent-color: #0b7a75; flex: none; }
+.sh-pv .rec-day { flex: none; }
+.sh-pvm { min-width: 0; display: grid; }
+.sh-pvm b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-pvm small { color: #5b6b78; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-pvk { color: #0b7a75 !important; }

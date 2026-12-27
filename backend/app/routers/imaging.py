@@ -111,7 +111,8 @@ def _viewable(db: Session, current: CurrentUser, s: ImagingStudy) -> bool:
         hid = _staff_hospital_id(db, current)
         if s.status != "ready" and s.hospital_id != hid:
             return False
-        return care_access.can_see(s.hospital_id, hid, care_access.has_full_access(db, s.citizen_id, hid))
+        full, shared = care_access.access(db, s.citizen_id, hid)
+        return care_access.can_see(s.hospital_id, hid, full, s.id, shared)
     return False
 
 
@@ -252,11 +253,11 @@ def patient_studies(citizen_id: str, current: CurrentUser = Depends(Clinical), d
     """A patient's scans for the hospital profile. Other hospitals' scans are listed, but
     can only be opened with the patient's consent (like every other record)."""
     hid = _staff_hospital_id(db, current)
-    full = care_access.has_full_access(db, citizen_id, hid)
+    full, shared = care_access.access(db, citizen_id, hid)
     rows = (db.query(ImagingStudy).filter(ImagingStudy.citizen_id == citizen_id, ImagingStudy.status == "ready")
             .order_by(ImagingStudy.created_date.desc()).all())
-    return [study_row(db, s, hid, visible=care_access.can_see(s.hospital_id, hid, full)) for s in rows
-            if care_access.can_see(s.hospital_id, hid, full)]
+    return [study_row(db, s, hid, visible=True) for s in rows
+            if care_access.can_see(s.hospital_id, hid, full, s.id, shared)]
 
 
 @router.get("/mine")

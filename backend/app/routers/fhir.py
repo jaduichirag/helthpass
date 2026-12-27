@@ -209,11 +209,15 @@ def _row_hospital(rtype: str, row) -> str | None:
     return row[1].hospital_id if rtype == "MedicationRequest" else row.hospital_id
 
 
+def _row_id(rtype: str, row) -> str:
+    return row[1].id if rtype == "MedicationRequest" else row.id
+
+
 def _visible(c: Client, citizen_id: str, rtype: str) -> tuple[list[dict], int]:
-    full = care_access.has_full_access(c.db, citizen_id, c.hospital.id)
+    full, shared = care_access.access(c.db, citizen_id, c.hospital.id)
     shown, hidden = [], 0
     for row in _rows(c, rtype, citizen_id):
-        if care_access.can_see(_row_hospital(rtype, row), c.hospital.id, full):
+        if care_access.can_see(_row_hospital(rtype, row), c.hospital.id, full, _row_id(rtype, row), shared):
             shown.append(_to_fhir(c, rtype, row))
         else:
             hidden += 1
@@ -417,8 +421,8 @@ def read_binary(bid: str, c: Client = Depends(client)):
     doc = c.db.get(Document, bid)
     if not doc:
         raise FhirError(404, f"Binary/{bid} not found", "not-found")
-    full = care_access.has_full_access(c.db, doc.citizen_id, c.hospital.id)
-    if not care_access.can_see(doc.hospital_id, c.hospital.id, full):
+    full, shared = care_access.access(c.db, doc.citizen_id, c.hospital.id)
+    if not care_access.can_see(doc.hospital_id, c.hospital.id, full, doc.id, shared):
         raise FhirError(403, "This file is from another hospital; the patient's consent is required", "forbidden")
     content = services.storage.load(doc.file_path)
     if content is None:
@@ -454,8 +458,8 @@ def read_resource(rtype: str, rid: str, c: Client = Depends(client)):
         citizen_id = row.citizen_id if row else None
     if not row:
         raise FhirError(404, f"{rtype}/{rid} not found", "not-found")
-    full = care_access.has_full_access(c.db, citizen_id, c.hospital.id)
-    if not care_access.can_see(_row_hospital(rtype, row), c.hospital.id, full):
+    full, shared = care_access.access(c.db, citizen_id, c.hospital.id)
+    if not care_access.can_see(_row_hospital(rtype, row), c.hospital.id, full, _row_id(rtype, row), shared):
         raise FhirError(403, "This record is from another hospital; the patient's consent is required", "forbidden")
     c.audit(f"{rtype}.read", citizen_id)
     return ok(_to_fhir(c, rtype, row))

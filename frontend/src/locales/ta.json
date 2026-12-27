@@ -908,5 +908,15 @@
 "Weight (kg)": "எடை (கிலோ)",
 "SpO₂ (%)": "SpO₂ (%)",
 "Temp (°F)": "வெப்பநிலை (°F)",
-"Language and settings": "மொழியும் அமைப்புகளும்"
+"Language and settings": "மொழியும் அமைப்புகளும்",
+"Only some records": "சில பதிவுகள் மட்டும்",
+"Pick the visits to share": "பகிர வருகைகளைத் தேர்ந்தெடுக்கவும்",
+"{n} records you picked": "நீங்கள் தேர்ந்த {n} பதிவுகள்",
+"Pick at least one visit to share": "பகிர குறைந்தது ஒரு வருகையைத் தேர்ந்தெடுக்கவும்",
+"Share {n} visits": "{n} வருகைகளைப் பகிர்",
+"{n} picked": "{n} தேர்வு",
+"Clear": "அழி",
+"Your allergies are always shared too, so no one prescribes something you react to.": "உங்கள் ஒவ்வாமைகள் எப்போதும் சேர்த்துப் பகிரப்படும், எனவே உங்களுக்கு ஒவ்வாத மருந்தை யாரும் எழுத மாட்டார்கள்.",
+"{name} shared {n} records with you": "{name} {n} பதிவுகளை உங்களுடன் பகிர்ந்தார்",
+"Showing {hospital}'s records, the {n} records the patient picked, and their allergies.": "{hospital} பதிவுகள், நோயாளி தேர்ந்த {n} பதிவுகள் மற்றும் அவரது ஒவ்வாமைகள் காட்டப்படுகின்றன."
 }

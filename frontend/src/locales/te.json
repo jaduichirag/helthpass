@@ -908,5 +908,15 @@
 "Weight (kg)": "బరువు (కిలో)",
 "SpO₂ (%)": "SpO₂ (%)",
 "Temp (°F)": "ఉష్ణోగ్రత (°F)",
-"Language and settings": "భాష మరియు సెట్టింగ్‌లు"
+"Language and settings": "భాష మరియు సెట్టింగ్‌లు",
+"Only some records": "కొన్ని రికార్డులు మాత్రమే",
+"Pick the visits to share": "షేర్ చేయడానికి సందర్శనలు ఎంచుకోండి",
+"{n} records you picked": "మీరు ఎంచుకున్న {n} రికార్డులు",
+"Pick at least one visit to share": "షేర్ చేయడానికి కనీసం ఒక సందర్శన ఎంచుకోండి",
+"Share {n} visits": "{n} సందర్శనలు షేర్ చేయండి",
+"{n} picked": "{n} ఎంచుకున్నారు",
+"Clear": "తీసివేయండి",
+"Your allergies are always shared too, so no one prescribes something you react to.": "మీ అలర్జీలు ఎప్పుడూ కలిపి షేర్ అవుతాయి, కాబట్టి మీకు సరిపడని మందు ఎవరూ రాయరు.",
+"{name} shared {n} records with you": "{name} {n} రికార్డులు మీతో షేర్ చేశారు",
+"Showing {hospital}'s records, the {n} records the patient picked, and their allergies.": "{hospital} రికార్డులు, రోగి ఎంచుకున్న {n} రికార్డులు మరియు వారి అలర్జీలు చూపబడుతున్నాయి."
 }

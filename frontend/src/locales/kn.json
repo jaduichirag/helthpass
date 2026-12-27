@@ -908,5 +908,15 @@
 "Weight (kg)": "ತೂಕ (ಕೆಜಿ)",
 "SpO₂ (%)": "SpO₂ (%)",
 "Temp (°F)": "ತಾಪಮಾನ (°F)",
-"Language and settings": "ಭಾಷೆ ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು"
+"Language and settings": "ಭಾಷೆ ಮತ್ತು ಸೆಟ್ಟಿಂಗ್‌ಗಳು",
+"Only some records": "ಕೆಲವು ದಾಖಲೆಗಳು ಮಾತ್ರ",
+"Pick the visits to share": "ಹಂಚಲು ಭೇಟಿಗಳನ್ನು ಆರಿಸಿ",
+"{n} records you picked": "ನೀವು ಆರಿಸಿದ {n} ದಾಖಲೆಗಳು",
+"Pick at least one visit to share": "ಹಂಚಲು ಕನಿಷ್ಠ ಒಂದು ಭೇಟಿ ಆರಿಸಿ",
+"Share {n} visits": "{n} ಭೇಟಿಗಳನ್ನು ಹಂಚಿ",
+"{n} picked": "{n} ಆರಿಸಲಾಗಿದೆ",
+"Clear": "ತೆರವುಗೊಳಿಸಿ",
+"Your allergies are always shared too, so no one prescribes something you react to.": "ನಿಮ್ಮ ಅಲರ್ಜಿಗಳು ಯಾವಾಗಲೂ ಜೊತೆಗೆ ಹಂಚಿಕೆಯಾಗುತ್ತವೆ, ಆದ್ದರಿಂದ ನಿಮಗೆ ಆಗದ ಔಷಧಿಯನ್ನು ಯಾರೂ ಬರೆಯುವುದಿಲ್ಲ.",
+"{name} shared {n} records with you": "{name} {n} ದಾಖಲೆಗಳನ್ನು ನಿಮ್ಮೊಂದಿಗೆ ಹಂಚಿಕೊಂಡರು",
+"Showing {hospital}'s records, the {n} records the patient picked, and their allergies.": "{hospital} ದಾಖಲೆಗಳು, ರೋಗಿ ಆರಿಸಿದ {n} ದಾಖಲೆಗಳು ಮತ್ತು ಅವರ ಅಲರ್ಜಿಗಳು ಕಾಣುತ್ತಿವೆ."
 }

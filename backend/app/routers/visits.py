@@ -214,8 +214,8 @@ def patient_visits(
     if current.role in CLINICAL_ROLES:
         # Other hospitals' visits only with the patient's consent.
         hospital_id = staff_hospital_id(db, current.id)
-        full = care_access.has_full_access(db, citizen_id, hospital_id)
-        visits = [v for v in visits if care_access.can_see(v.hospital_id, hospital_id, full)]
+        full, shared = care_access.access(db, citizen_id, hospital_id)
+        visits = [v for v in visits if care_access.can_see(v.hospital_id, hospital_id, full, v.id, shared)]
     return [_decorate(db, v) for v in visits]
 
 
@@ -244,7 +244,8 @@ def print_visit(
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Visit not found")
     elif current.role in CLINICAL_ROLES:
         hid = staff_hospital_id(db, current.id)
-        if not care_access.can_see(v.hospital_id, hid, care_access.has_full_access(db, v.citizen_id, hid)):
+        full, shared = care_access.access(db, v.citizen_id, hid)
+        if not care_access.can_see(v.hospital_id, hid, full, v.id, shared):
             raise HTTPException(status.HTTP_403_FORBIDDEN, "This visit is from another hospital. Ask the patient for access.")
     else:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not permitted")
