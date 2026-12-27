@@ -120,6 +120,7 @@ def run():
     if settings.seed_demo_data:
         seed_demo()
         seed_demo_extras()
+        seed_demo_family()
         seed_demo_scan()
         sync_demo_passwords()
     if settings.is_production or not settings.seed_demo_data:
@@ -169,6 +170,81 @@ def sync_demo_passwords():
     finally:
         db.close()
 
+
+
+def seed_demo_family():
+    """Ravi looks after his son Aarav (9, no phone) and his mother Kamla (72, no phone):
+    Aarav's vaccination card is up to date apart from the Td due at 10; Kamla takes medicines
+    for diabetes and blood pressure, with reminders that come to Ravi. Added once; safe on
+    every start."""
+    from datetime import date as _date
+    from app import familycare as fc
+    from app.models import Guardianship, MedicineReminder
+    db = SessionLocal()
+    try:
+        ravi = db.query(Citizen).join(User, User.id == Citizen.user_id).filter(User.mobile_number == "9990000001").first()
+        city = db.query(Hospital).filter(Hospital.email == "city.hospital@caremybit.in").first()
+        sharma = db.query(Doctor).filter(Doctor.email == "dr.sharma@cityhospital.in").first()
+        if not ravi or not city:
+            return
+        mine = {db.get(Citizen, g.ward_citizen_id).first_name for g in db.query(Guardianship).filter(
+            Guardianship.guardian_citizen_id == ravi.id)}
+        today = _date.today()
+
+        def ward(first, dob, gender, blood, rel):
+            u = User(user_type="citizen", mobile_number=None, status="active")
+            db.add(u); db.flush()
+            c = Citizen(user_id=u.id, healthpass_id=services.gen_healthpass_id(db), first_name=first,
+                        last_name="Patel", dob=dob, gender=gender, blood_group=blood)
+            db.add(c); db.flush()
+            db.add(Guardianship(ward_citizen_id=c.id, guardian_citizen_id=ravi.id, relationship_type=rel))
+            db.add(FamilyMember(citizen_id=ravi.id, member_citizen_id=c.id, member_healthpass_id=c.healthpass_id,
+                                name=f"{first} Patel", relationship_type=rel, shared_scope="none",
+                                access_granted=False, share_history=True))
+            db.add(EmergencyContact(citizen_id=c.id, name="Ravi Patel", relationship_type="Son" if rel == "Mother" else "Father",
+                                    mobile_number="9990000001"))
+            db.add(EmergencyContact(citizen_id=c.id, name="Meera Patel", relationship_type="Daughter-in-law" if rel == "Mother" else "Mother",
+                                    mobile_number="9990000002"))
+            return c
+
+        if "Aarav" not in mine:
+            # He turns 10 in six days, so the Td vaccine is coming up.
+            dob = fc._add_months(today, -120) + timedelta(days=6)
+            a = ward("Aarav", dob, "Male", "O+", "Son")
+            db.add(Allergy(citizen_id=a.id, allergen="Peanuts", severity="mild"))
+            for code, name, dose, (n, unit), until_m, note in fc.SCHEDULE:
+                if code in fc.OPTIONAL or code in ("td10", "td16") or (code in fc.BORN_FROM and dob < fc.BORN_FROM[code]):
+                    continue
+                db.add(Vaccination(citizen_id=a.id, hospital_id=city.id, vaccine_name=fc.label(code), dose_number=dose,
+                                   vaccination_date=fc._due(dob, n, unit) + timedelta(days=3)))
+        if "Kamla" not in mine:
+            k = ward("Kamla", _date(today.year - 72, 8, 14), "Female", "B+", "Mother")
+            db.add(Allergy(citizen_id=k.id, allergen="Sulfa drugs", severity="severe"))
+            db.add(Disease(citizen_id=k.id, hospital_id=city.id, disease_name="Type 2 diabetes", status="active",
+                           diagnosis_date=_date(today.year - 9, 3, 1)))
+            db.add(Disease(citizen_id=k.id, hospital_id=city.id, disease_name="High blood pressure", status="active",
+                           diagnosis_date=_date(today.year - 6, 11, 20)))
+            rx = Prescription(prescription_number=services.gen_prescription_number(db), citizen_id=k.id,
+                              doctor_id=sharma.id if sharma else None, hospital_id=city.id,
+                              diagnosis="Type 2 diabetes, high blood pressure: review in 3 months",
+                              prescription_date=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=12))
+            items = [("Metformin", "500 mg", "1-0-1", "Ongoing", "After food"),
+                     ("Amlodipine", "5 mg", "Once daily", "Ongoing", "Morning"),
+                     ("Atorvastatin", "10 mg", "At night", "Ongoing", None)]
+            for name, dose, freq, dur, ins in items:
+                rx.items.append(PrescriptionItem(medicine_name=name, dosage=dose, frequency=freq, duration=dur,
+                                                 instructions=ins))
+            db.add(rx); db.flush()
+            # Ravi set up reminders for the first two; the third is waiting in "From prescriptions".
+            for it in rx.items[:2]:
+                db.add(MedicineReminder(citizen_id=k.id, medicine_name=it.medicine_name, dose=it.dosage,
+                                        times=",".join(fc.parse_frequency(it.frequency)), instructions=it.instructions,
+                                        start_date=today - timedelta(days=12), prescription_item_id=it.id,
+                                        created_by_user_id=ravi.user_id,
+                                        created_date=datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=12)))
+        db.commit()
+    finally:
+        db.close()
 
 def seed_demo_extras():
     """Demo staff added after the first release: a nurse and a receptionist at City

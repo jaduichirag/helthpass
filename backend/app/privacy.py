@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from . import services
 from .database import Base
+from .models import CareNotice
 from .models import (
     AuditLog, Bill, BillItem, CareAccess, Certificate, Citizen, Doctor, Document, FamilyMember, Hospital,
     IdempotencyRecord, ImagingInstance, ImagingStudy, Implant, Notification, Prescription,
@@ -316,6 +317,10 @@ def erase(db: Session, user: User) -> None:
         # Other people's family lists keep their entry, without the link to this account.
         db.query(FamilyMember).filter(FamilyMember.member_citizen_id == cid).update(
             {FamilyMember.member_citizen_id: None}, synchronize_session=False)
+        from .models import MedicineDose, MedicineReminder
+        mr = db.query(MedicineReminder.id).filter(MedicineReminder.citizen_id == cid).subquery()
+        db.query(MedicineDose).filter(MedicineDose.reminder_id.in_(mr.select())).delete(synchronize_session=False)
+        db.query(CareNotice).filter(CareNotice.key.like(f"%:{cid}:%")).delete(synchronize_session=False)
         for m in Base.registry.mappers:
             M = m.class_
             if M is not Citizen and "citizen_id" in M.__table__.c and M.__table__.c.citizen_id.foreign_keys:

@@ -7,10 +7,12 @@ from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
+from .. import familycare
 from ..contact import clean_optional_mobile
 from .. import schemas, services
 from ..database import get_db
 from ..deps import actor_names, CurrentUser, get_current_citizen, get_current_user, write_audit
+from ..models import User as User
 from ..models import (
     CitizenPhoto,
     ImagingStudy,
@@ -86,8 +88,16 @@ def get_citizen_qr(citizen: Citizen = Depends(get_current_citizen)):
     return {"healthpass_id": citizen.healthpass_id, "payload": payload, "qr_image": services.qr_png_base64(payload)}
 
 
+def _care_notices(db: Session, citizen: Citizen) -> None:
+    try:
+        familycare.refresh_notices(db, db.get(User, citizen.user_id))
+    except Exception:  # reminders must never stop the dashboard loading
+        db.rollback()
+
+
 @router.get("/dashboard", response_model=dict)
 def dashboard(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    _care_notices(db, citizen)
     active_diseases = db.query(Disease).filter(Disease.citizen_id == citizen.id, Disease.status == "active").all()
     recent_rx = (
         db.query(Prescription)
@@ -204,6 +214,10 @@ def remove_family(member_id: str, citizen: Citizen = Depends(get_current_citizen
 # --------------------------- Notifications & access logs --------------------------- #
 @router.get("/notifications", response_model=list[schemas.NotificationSchema])
 def notifications(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    try:
+        familycare.refresh_notices(db, current.user)
+    except Exception:  # reminders must never stop the notifications list loading
+        db.rollback()
     return (
         db.query(Notification)
         .filter(Notification.user_id == current.id)

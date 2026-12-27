@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { MobileInput, isMobile } from "../mobile";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
 import { t, locale } from "../i18n";
 import { Badge, PageTitle, Empty, Modal, BrandMark, ActivityFeed, GettingStarted, PageLoader } from "../components";
 import { PeopleILookAfter, MyCarers } from "./family";
+import { MedicinesPanel, VaccinesPanel, SummaryPanel, FamilyToday } from "./familycare";
 
 function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
 
@@ -45,6 +46,7 @@ export function CitizenDashboard() {
       </div>
 
       <MyCarers compact />
+      <FamilyToday />
       {del.data?.scheduled && (
         <div className="alert-strip danger-strip">
           <div><b>{t("Your account is closed")}</b>{del.data.keep_forever ? `. ${t("Your records are kept permanently.")}` : ` ${t("and will be deleted on {date}.", { date: new Date(del.data.delete_on).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" }) })}`}</div>
@@ -609,7 +611,12 @@ const SCOPES = [
   ["full", "Full records"],
 ];
 
+const FAMILY_TABS = [["people", "People"], ["medicines", "Medicines"], ["vaccines", "Vaccines"], ["summary", "Health summary"]];
+
 export function Family() {
+  const [params, setParams] = useSearchParams();
+  const tab = FAMILY_TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "people";
+  const setTab = (k) => setParams(k === "people" ? {} : { tab: k }, { replace: true });
   const fam = useData("/family");
   const shared = useData("/family/shared-with-me");
   const hist = useData("/family/history");
@@ -635,7 +642,14 @@ export function Family() {
   return (
     <>
       <PageTitle title="My family" />
-      <p className="muted" style={{ marginTop: -6 }}>{t("Look after family members who have no phone, and connect with relatives who have their own CareMyBit.")}</p>
+      <p className="muted no-print" style={{ marginTop: -6 }}>{t("Look after family members who have no phone, and connect with relatives who have their own CareMyBit.")}</p>
+      <div className="seg fam-tabs no-print" role="tablist">{FAMILY_TABS.map(([k, l]) => (
+        <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{t(l)}</button>
+      ))}</div>
+      {tab === "medicines" && <MedicinesPanel />}
+      {tab === "vaccines" && <VaccinesPanel />}
+      {tab === "summary" && <div className="summary-print"><SummaryPanel /></div>}
+      {tab === "people" && (<>
       <MyCarers />
       <PeopleILookAfter />
       {err && <div className="error">{err}</div>}
@@ -742,6 +756,7 @@ export function Family() {
               onClick={() => api.download(`/documents/${d.id}/download`, d.filename).catch((e) => alert(e.message))}>⬇ {d.title || d.filename}</button></div>)}</>)}
         </Modal>
       )}
+      </>)}
     </>
   );
 }

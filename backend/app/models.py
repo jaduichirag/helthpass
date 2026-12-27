@@ -933,3 +933,45 @@ class Payment(Base):
     received_by_user_id: Mapped[str | None] = mapped_column(String(36))
     received_by_name: Mapped[str | None] = mapped_column(String(200))
     paid_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+
+
+# --------------------------------------------------------------------------- #
+# Family care: medicine reminders and reminders already sent
+# --------------------------------------------------------------------------- #
+class MedicineReminder(Base):
+    """A medicine someone takes on a schedule. Whoever looks after them (a guardian) and the
+    person themselves, if they have their own login, see today's doses and get told when
+    one is missed."""
+    __tablename__ = "medicine_reminders"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    medicine_name: Mapped[str] = mapped_column(String(255))
+    dose: Mapped[str | None] = mapped_column(String(100))          # "500 mg", "1 tablet"
+    times: Mapped[str] = mapped_column(String(100))                # "08:00,20:00" (India time)
+    instructions: Mapped[str | None] = mapped_column(String(255))  # "after food"
+    start_date: Mapped[datetime] = mapped_column(Date)
+    end_date: Mapped[datetime | None] = mapped_column(Date)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    prescription_item_id: Mapped[str | None] = mapped_column(String(36))
+    created_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class MedicineDose(Base):
+    """One dose marked as taken or skipped (doses with no row are due, or missed once late)."""
+    __tablename__ = "medicine_doses"
+    __table_args__ = (UniqueConstraint("reminder_id", "day", "slot", name="uq_medicine_dose"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    reminder_id: Mapped[str] = mapped_column(ForeignKey("medicine_reminders.id"), index=True)
+    day: Mapped[datetime] = mapped_column(Date, index=True)
+    slot: Mapped[str] = mapped_column(String(5))                   # "08:00"
+    status: Mapped[str] = mapped_column(String(10))                # taken | skipped
+    marked_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    marked_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class CareNotice(Base):
+    """Remembers which reminder notifications were already sent, so each goes out once."""
+    __tablename__ = "care_notices"
+    key: Mapped[str] = mapped_column(String(200), primary_key=True)
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)

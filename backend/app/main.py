@@ -20,6 +20,7 @@ from .security import decode_token
 from .fhir import outcome
 from .routers import (
     account,
+    family_care,
     beds,
     admin,
     api_keys,
@@ -231,7 +232,7 @@ def public_config():
 
 
 for r in (auth, citizens, medical, certificates, consent, verification,
-          api_keys, staff, queue, clinical, beds, hospital, admin, documents, visits, family, care_access, fhir):
+          api_keys, staff, queue, clinical, beds, hospital, admin, documents, visits, family_care, family, care_access, fhir):
     app.include_router(r.router)
 app.include_router(queue.citizen_router)
 app.include_router(display.admin_router)
