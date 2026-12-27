@@ -47,3 +47,20 @@ def test_public_certificate_check_is_masked_but_verifier_sees_all(client):
     full = client.post("/api/v1/verify/certificate", json={"certificate_number": "MF-2026-000001"},
                        headers={"Authorization": f"Bearer {tok}"}).json()
     assert full["masked"] is False and full["citizen_name"] == "Ravi Patel" and full["certificate_type"]
+
+
+def test_new_otp_when_an_expired_one_is_still_stored(client):
+    """An expired code left in the table used to be deleted mid-request, and asking for a
+    new OTP then crashed with a server error."""
+    from datetime import datetime, timedelta
+    services.otp.send("9990000001")
+    with SessionLocal() as db:
+        row = db.get(OtpCode, "9990000001")
+        row.expires_at = datetime.utcnow() - timedelta(minutes=10)
+        db.commit()
+    r = client.post("/api/v1/auth/request-otp", json={"identifier": "9990000001"})
+    assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        assert db.get(OtpCode, "9990000001").expires_at > datetime.utcnow()
+    # and twice in a row is fine too
+    assert client.post("/api/v1/auth/request-otp", json={"identifier": "9990000001"}).status_code == 200

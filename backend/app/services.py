@@ -65,12 +65,17 @@ class _OTPService:
         otp = _DEV_OTP if settings.demo_otp else f"{secrets.randbelow(1_000_000):06d}"
         now = _naive_utc()
         with self._session(db) as db:
-            row = db.get(OtpCode, identifier) or OtpCode(identifier=identifier)
+            # Tidy up codes nobody used first, so the table stays small. (Doing this after
+            # loading this number's old code deleted it under our feet: the update then
+            # matched no row and sending a new OTP crashed.)
+            db.query(OtpCode).filter(OtpCode.expires_at < now).delete(synchronize_session=False)
+            db.flush()
+            row = db.get(OtpCode, identifier, populate_existing=True)
+            if row is None:
+                row = OtpCode(identifier=identifier)
+                db.add(row)
             row.code_hash, row.attempts, row.created_at = _otp_hash(identifier, otp), 0, now
             row.expires_at = datetime.fromtimestamp(now.timestamp() + OTP_TTL_SECONDS)
-            db.merge(row)
-            # Tidy up codes nobody used, so the table stays small.
-            db.query(OtpCode).filter(OtpCode.expires_at < now).delete(synchronize_session=False)
             db.commit()
         # MOCK SMS gateway: never log a real OTP; there is nothing to log in demo mode.
         print(f"[MOCK SMS] OTP requested for ...{identifier[-4:]} (valid 5 min)")

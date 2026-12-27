@@ -87,7 +87,14 @@ async def security_guard(request: Request, call_next):
         if not ratelimit.allow_global(request):
             return JSONResponse({"detail": "Too many requests. Please slow down."}, status_code=429,
                                 headers={"Retry-After": "60"})
-    response = await call_next(request)
+    try:
+        response = await call_next(request)
+    except Exception:
+        # Answer with a normal JSON error (inside the CORS layer, so the browser can read
+        # it) instead of a bare crash, which browsers report as "can't reach the server".
+        import traceback
+        traceback.print_exc()
+        response = JSONResponse({"detail": "Something went wrong on our side. Please try again."}, status_code=500)
     for name, value in _SECURITY_HEADERS.items():
         response.headers.setdefault(name, value)
     if not path.startswith(("/api/docs", "/api/redoc")):
