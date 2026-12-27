@@ -467,5 +467,15 @@
 "Take a selfie": "സെൽഫി എടുക്കുക",
 "Two-sided card: front, back, and a sheet to print at home": "ഇരുവശ കാർഡ്: മുൻവശം, പിൻവശം, വീട്ടിൽ പ്രിന്റ് ചെയ്യാൻ ഒരു ഷീറ്റ്",
 "Upload photo": "ഫോട്ടോ അപ്‌ലോഡ് ചെയ്യുക",
-"Your photo": "നിങ്ങളുടെ ഫോട്ടോ"
+"Your photo": "നിങ്ങളുടെ ഫോട്ടോ",
+"Add more beds (optional)": "കൂടുതൽ കിടക്കകൾ ചേർക്കുക (ഐച്ഛികം)",
+"Beds in this ward": "ഈ വാർഡിലെ കിടക്കകൾ",
+"Leave at 0 to only save the name, type, floor and charge.": "പേര്, തരം, നില, നിരക്ക് മാത്രം സേവ് ചെയ്യാൻ 0 ആയി വിടുക.",
+"New name for bed {bed}": "കിടക്ക {bed}ന് പുതിയ പേര്",
+"No beds yet.": "ഇതുവരെ കിടക്കകളില്ല.",
+"Patients are in {name}. Move or discharge them first.": "{name}ൽ രോഗികളുണ്ട്. ആദ്യം അവരെ മാറ്റുക അല്ലെങ്കിൽ ഡിസ്ചാർജ് ചെയ്യുക.",
+"Remove bed {bed}?": "കിടക്ക {bed} നീക്കണോ?",
+"Removing…": "നീക്കുന്നു…",
+"Rename": "പേര് മാറ്റുക",
+"{n} new beds will be added. Numbers carry on from the last bed, and rooms that already exist are skipped.": "{n} പുതിയ കിടക്കകൾ ചേർക്കും. നമ്പറുകൾ അവസാന കിടക്കയിൽ നിന്ന് തുടരും, നിലവിലുള്ള മുറികൾ ഒഴിവാക്കും."
 }

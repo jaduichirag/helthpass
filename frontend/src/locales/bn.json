@@ -467,5 +467,15 @@
 "Take a selfie": "সেলফি তুলুন",
 "Two-sided card: front, back, and a sheet to print at home": "দুই পাশের কার্ড: সামনে, পেছনে এবং বাড়িতে ছাপার একটি পাতা",
 "Upload photo": "ছবি আপলোড করুন",
-"Your photo": "আপনার ছবি"
+"Your photo": "আপনার ছবি",
+"Add more beds (optional)": "আরও বেড যোগ করুন (ঐচ্ছিক)",
+"Beds in this ward": "এই ওয়ার্ডের বেড",
+"Leave at 0 to only save the name, type, floor and charge.": "শুধু নাম, ধরন, তলা ও চার্জ সংরক্ষণ করতে 0 রাখুন।",
+"New name for bed {bed}": "বেড {bed}-এর নতুন নাম",
+"No beds yet.": "এখনও কোনো বেড নেই।",
+"Patients are in {name}. Move or discharge them first.": "{name}-এ রোগী আছেন। আগে তাঁদের সরান বা ছুটি দিন।",
+"Remove bed {bed}?": "বেড {bed} সরাবেন?",
+"Removing…": "সরানো হচ্ছে…",
+"Rename": "নাম বদলান",
+"{n} new beds will be added. Numbers carry on from the last bed, and rooms that already exist are skipped.": "{n}টি নতুন বেড যোগ হবে। নম্বর শেষ বেড থেকে এগোবে, আর আগে থেকে থাকা ঘর বাদ যাবে।"
 }

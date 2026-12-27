@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -255,26 +256,65 @@ class WardBody(BaseModel):
     features: str | None = Field(default=None, max_length=255)
 
 
+def _guess_prefix(labels: list[str]) -> str | None:
+    """How this ward names its beds, e.g. "G-" for G-1, G-2 (None if they are room numbers)."""
+    import re
+    pre = {m.group(1) for l in labels if (m := re.fullmatch(r"(.*?\D)(\d+)", l))}
+    return pre.pop() if len(pre) == 1 else None
+
+
 def _add_beds(db: Session, hospital: Hospital, w: Ward, body: WardBody) -> int:
-    existing = db.query(Bed).filter(Bed.ward_id == w.id, Bed.active.is_(True)).count()
+    """Add beds without ever repeating a bed name in the ward: numbers carry on from the
+    highest one in use, and a room that already has beds is skipped."""
+    import re
+    active = [b for b in db.query(Bed).filter(Bed.ward_id == w.id, Bed.active.is_(True))]
+    taken = {b.label.strip().lower() for b in active}
+    rooms_taken = {(b.room or "").strip().lower() for b in active if b.room}
     made = 0
     if body.rooms:
-        if len(body.rooms) * body.beds_per_room > 200:
+        rooms = list(dict.fromkeys(r.strip()[:50] for r in body.rooms if r and r.strip()))
+        if len(rooms) * body.beds_per_room > 200:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "At most 200 beds at a time")
-        for room in body.rooms:
-            room = room.strip()[:50]
-            if not room:
+        dup = [r for r in rooms if r.lower() in rooms_taken]
+        if dup and len(dup) == len(rooms):
+            raise HTTPException(status.HTTP_409_CONFLICT,
+                                f"Room {', '.join(dup)} is already in this ward" if len(dup) == 1
+                                else f"Rooms {', '.join(dup)} are already in this ward")
+        for room in rooms:
+            if room.lower() in rooms_taken:
                 continue
             for i in range(body.beds_per_room):
                 label = room if body.beds_per_room == 1 else f"{room}-{chr(65 + i)}"
+                if label.lower() in taken:
+                    continue
                 db.add(Bed(hospital_id=hospital.id, ward_id=w.id, room=room, label=label, features=body.features))
+                taken.add(label.lower())
                 made += 1
-    else:
-        prefix = (body.prefix if body.prefix is not None else (w.name[:1].upper() + "-")).strip()
-        for i in range(body.beds):
-            db.add(Bed(hospital_id=hospital.id, ward_id=w.id, label=f"{prefix}{existing + i + 1}", features=body.features))
+    elif body.beds:
+        prefix = body.prefix.strip() if body.prefix and body.prefix.strip() else \
+            (_guess_prefix([b.label for b in active]) or (w.name[:1].upper() + "-"))
+        # carry on after the highest number with this prefix, counting removed beds too
+        used = [int(m.group(1)) for (l,) in db.query(Bed.label).filter(Bed.ward_id == w.id)
+                if (m := re.fullmatch(re.escape(prefix) + r"(\d+)", l.strip(), re.I))]
+        n = max(used, default=0)
+        while made < body.beds:
+            n += 1
+            label = f"{prefix}{n}"
+            if label.lower() in taken:
+                continue
+            db.add(Bed(hospital_id=hospital.id, ward_id=w.id, label=label, features=body.features))
+            taken.add(label.lower())
             made += 1
     return made
+
+
+def _name_free(db: Session, hospital: Hospital, name: str, except_id: str | None = None):
+    q = db.query(Ward).filter(Ward.hospital_id == hospital.id, Ward.active.is_(True),
+                              func.lower(Ward.name) == name.strip().lower())
+    if except_id:
+        q = q.filter(Ward.id != except_id)
+    if q.first():
+        raise HTTPException(status.HTTP_409_CONFLICT, f"There is already a ward called {name.strip()}. Edit that one, or use another name.")
 
 
 @router.post("/wards")
@@ -282,6 +322,7 @@ def create_ward(body: WardBody, request: Request, current: CurrentUser = Depends
                 hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
     if body.category not in CAT_KEYS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose a ward type from the list")
+    _name_free(db, hospital, body.name)
     n = db.query(Ward).filter(Ward.hospital_id == hospital.id).count()
     w = Ward(hospital_id=hospital.id, name=body.name.strip(), category=body.category, floor=body.floor,
              daily_rate=body.daily_rate, notes=body.notes, sort_order=n)
@@ -299,6 +340,7 @@ def update_ward(ward_id: str, body: WardBody, request: Request, current: Current
     w = _ward(db, hospital, ward_id)
     if body.category not in CAT_KEYS:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Choose a ward type from the list")
+    _name_free(db, hospital, body.name, except_id=w.id)
     w.name, w.category, w.floor, w.daily_rate, w.notes = body.name.strip(), body.category, body.floor, body.daily_rate, body.notes
     made = _add_beds(db, hospital, w, body)
     db.commit()
@@ -329,6 +371,10 @@ class BedEdit(BaseModel):
 def edit_bed(bed_id: str, body: BedEdit, current: CurrentUser = Depends(Admin),
              hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
     b = _bed(db, hospital, bed_id)
+    label = body.label.strip()
+    if db.query(Bed).filter(Bed.ward_id == b.ward_id, Bed.active.is_(True), Bed.id != b.id,
+                            func.lower(Bed.label) == label.lower()).first():
+        raise HTTPException(status.HTTP_409_CONFLICT, f"There is already a bed {label} in this ward")
     b.label, b.room, b.features = body.label.strip(), (body.room or "").strip() or None, body.features
     db.commit()
     return {"id": b.id}

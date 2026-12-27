@@ -467,5 +467,15 @@
 "Take a selfie": "సెల్ఫీ తీయండి",
 "Two-sided card: front, back, and a sheet to print at home": "రెండు వైపుల కార్డు: ముందు, వెనుక, ఇంట్లో ప్రింట్ చేయడానికి ఒక షీట్",
 "Upload photo": "ఫోటో అప్‌లోడ్ చేయండి",
-"Your photo": "మీ ఫోటో"
+"Your photo": "మీ ఫోటో",
+"Add more beds (optional)": "మరిన్ని పడకలు జోడించండి (ఐచ్ఛికం)",
+"Beds in this ward": "ఈ వార్డులోని పడకలు",
+"Leave at 0 to only save the name, type, floor and charge.": "పేరు, రకం, అంతస్తు, ఛార్జీ మాత్రమే సేవ్ చేయడానికి 0గా ఉంచండి.",
+"New name for bed {bed}": "పడక {bed}కి కొత్త పేరు",
+"No beds yet.": "ఇంకా పడకలు లేవు.",
+"Patients are in {name}. Move or discharge them first.": "{name}లో రోగులు ఉన్నారు. ముందుగా వారిని మార్చండి లేదా డిశ్చార్జ్ చేయండి.",
+"Remove bed {bed}?": "పడక {bed} తీసివేయాలా?",
+"Removing…": "తీసివేస్తోంది…",
+"Rename": "పేరు మార్చు",
+"{n} new beds will be added. Numbers carry on from the last bed, and rooms that already exist are skipped.": "{n} కొత్త పడకలు జోడించబడతాయి. నంబర్లు చివరి పడక నుండి కొనసాగుతాయి, ఇప్పటికే ఉన్న గదులు వదిలివేయబడతాయి."
 }

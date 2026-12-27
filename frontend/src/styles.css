@@ -1140,3 +1140,11 @@ small.block { display: block; font-size: 12px; }
 .photo-card .row.tight { align-items: center; }
 .photo-card label.btn.mobile-only { display: none; }
 @media (max-width: 720px) { .photo-card label.btn.mobile-only { display: inline-flex; } }
+.bed-edit-list { display: flex; flex-wrap: wrap; gap: 6px; max-height: 160px; overflow: auto; padding: 2px 0 6px; }
+.bed-edit { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--border); border-radius: 8px; padding: 3px 4px 3px 9px; font-size: 13px; background: #fff; }
+.bed-edit.occ { background: #eef4fe; border-color: #c4d6f6; }
+.bed-edit.clean { background: #fff8eb; border-color: #f2dcaa; }
+.bed-edit.fix { background: #fdf1f1; border-color: #f2caca; }
+.bed-edit button { border: 0; background: transparent; cursor: pointer; width: 22px; height: 22px; border-radius: 6px; font-size: 13px; color: var(--muted); line-height: 1; }
+.bed-edit button:hover { background: #eef2f7; color: var(--text); }
+.linkish { background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--blue); margin-bottom: 6px; }

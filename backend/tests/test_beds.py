@@ -94,3 +94,37 @@ def test_reception_sees_beds_not_reasons_and_only_admin_builds_wards(client, cit
     assert client.get(f"{H}/beds/board", headers=metro).json()["totals"]["total"] == 0
     assert client.post(f"{H}/admissions/{a['id']}/move", headers=metro, json={"to_bed_id": bed}).status_code == 404
     client.put(f"{H}/admissions/{a['id']}/discharge", headers=doc, json={"discharge_summary": "ok"})
+
+
+def test_ward_edits_never_make_duplicate_beds(client, city):
+    _setup(client, city)
+    w = client.post(f"{H}/wards", headers=city, json={"name": "General", "category": "general", "beds": 4, "prefix": "G-"}).json()
+    # same name twice (double click) is refused
+    assert client.post(f"{H}/wards", headers=city, json={"name": "general ", "beds": 4}).status_code == 409
+    labels = lambda: sorted(b["label"] for x in client.get(f"{H}/beds/board", headers=city).json()["wards"]  # noqa: E731
+                            if x["id"] == w["id"] for b in x["beds"])
+    assert labels() == ["G-1", "G-2", "G-3", "G-4"]
+    # remove G-2 and G-4, then add 2: numbering carries on (G-5, G-6), no second G-4
+    board = client.get(f"{H}/beds/board", headers=city).json()
+    ids = {b["label"]: b["id"] for x in board["wards"] for b in x["beds"]}
+    assert client.delete(f"{H}/beds/{ids['G-2']}", headers=city).status_code == 200
+    assert client.delete(f"{H}/beds/{ids['G-4']}", headers=city).status_code == 200
+    # editing without a prefix keeps the ward's own naming
+    r = client.put(f"{H}/wards/{w['id']}", headers=city, json={"name": "General", "category": "general", "beds": 2})
+    assert r.json()["beds_added"] == 2
+    assert labels() == ["G-1", "G-3", "G-5", "G-6"]
+    # saving only the name/charge adds nothing
+    assert client.put(f"{H}/wards/{w['id']}", headers=city, json={"name": "General Ward", "category": "general", "daily_rate": 900}).json()["beds_added"] == 0
+    assert len(labels()) == 4
+    # renaming a bed to a name in use is refused
+    assert client.put(f"{H}/beds/{ids['G-1']}", headers=city, json={"label": "g-3"}).status_code == 409
+    # rooms: existing rooms are skipped, all-existing is refused
+    p = client.post(f"{H}/wards", headers=city, json={"name": "Private", "category": "private", "rooms": ["201", "202"]}).json()
+    assert client.put(f"{H}/wards/{p['id']}", headers=city, json={"name": "Private", "category": "private", "rooms": ["201"]}).status_code == 409
+    r = client.put(f"{H}/wards/{p['id']}", headers=city, json={"name": "Private", "category": "private", "rooms": ["202", "203", "203"]})
+    assert r.json()["beds_added"] == 1
+    # two wards can't share a name when renamed either
+    assert client.put(f"{H}/wards/{p['id']}", headers=city, json={"name": "General Ward", "category": "private"}).status_code == 409
+    # a removed ward frees its name
+    assert client.delete(f"{H}/wards/{p['id']}", headers=city).status_code == 200
+    assert client.post(f"{H}/wards", headers=city, json={"name": "Private", "category": "private", "rooms": ["201"]}).status_code == 200

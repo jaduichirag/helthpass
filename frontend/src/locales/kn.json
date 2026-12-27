@@ -467,5 +467,15 @@
 "Take a selfie": "ಸೆಲ್ಫಿ ತೆಗೆಯಿರಿ",
 "Two-sided card: front, back, and a sheet to print at home": "ಎರಡು ಬದಿಯ ಕಾರ್ಡ್: ಮುಂಭಾಗ, ಹಿಂಭಾಗ ಮತ್ತು ಮನೆಯಲ್ಲಿ ಮುದ್ರಿಸಲು ಒಂದು ಹಾಳೆ",
 "Upload photo": "ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
-"Your photo": "ನಿಮ್ಮ ಫೋಟೋ"
+"Your photo": "ನಿಮ್ಮ ಫೋಟೋ",
+"Add more beds (optional)": "ಇನ್ನಷ್ಟು ಹಾಸಿಗೆ ಸೇರಿಸಿ (ಐಚ್ಛಿಕ)",
+"Beds in this ward": "ಈ ವಾರ್ಡ್‌ನ ಹಾಸಿಗೆಗಳು",
+"Leave at 0 to only save the name, type, floor and charge.": "ಹೆಸರು, ಪ್ರಕಾರ, ಮಹಡಿ ಮತ್ತು ಶುಲ್ಕ ಮಾತ್ರ ಉಳಿಸಲು 0 ಇರಲಿ.",
+"New name for bed {bed}": "ಹಾಸಿಗೆ {bed}ಗೆ ಹೊಸ ಹೆಸರು",
+"No beds yet.": "ಇನ್ನೂ ಹಾಸಿಗೆಗಳಿಲ್ಲ.",
+"Patients are in {name}. Move or discharge them first.": "{name}ನಲ್ಲಿ ರೋಗಿಗಳಿದ್ದಾರೆ. ಮೊದಲು ಅವರನ್ನು ಸ್ಥಳಾಂತರಿಸಿ ಅಥವಾ ಬಿಡುಗಡೆ ಮಾಡಿ.",
+"Remove bed {bed}?": "ಹಾಸಿಗೆ {bed} ತೆಗೆಯಬೇಕೆ?",
+"Removing…": "ತೆಗೆಯಲಾಗುತ್ತಿದೆ…",
+"Rename": "ಹೆಸರು ಬದಲಿಸಿ",
+"{n} new beds will be added. Numbers carry on from the last bed, and rooms that already exist are skipped.": "{n} ಹೊಸ ಹಾಸಿಗೆಗಳನ್ನು ಸೇರಿಸಲಾಗುತ್ತದೆ. ಸಂಖ್ಯೆಗಳು ಕೊನೆಯ ಹಾಸಿಗೆಯಿಂದ ಮುಂದುವರಿಯುತ್ತವೆ, ಈಗಾಗಲೇ ಇರುವ ಕೊಠಡಿಗಳನ್ನು ಬಿಡಲಾಗುತ್ತದೆ."
 }

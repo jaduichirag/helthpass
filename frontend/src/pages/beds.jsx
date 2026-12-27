@@ -128,18 +128,55 @@ function BedModal({ ward, bed, canManage, onClose, onMove }) {
 // ---------------------------------------------------------------- wards (admin)
 const BLANK = { name: "", category: "general", floor: "", daily_rate: "", notes: "", mode: "beds", beds: 10, prefix: "", rooms: "", beds_per_room: 1, features: "" };
 
-function WardForm({ ward, cats, onDone }) {
-  const [f, setF] = useState(ward ? { ...BLANK, ...ward, daily_rate: ward.daily_rate ?? "", beds: 0, floor: ward.floor || "", notes: ward.notes || "" } : BLANK);
+// How an existing ward names its beds, so "add more" carries on the same way.
+function styleOf(ward) {
+  const beds = ward?.beds || [];
+  const roomBeds = beds.filter((b) => b.room);
+  if (roomBeds.length && roomBeds.length >= beds.length / 2) {
+    const per = {};
+    roomBeds.forEach((b) => { per[b.room] = (per[b.room] || 0) + 1; });
+    const counts = Object.values(per);
+    return { mode: "rooms", beds_per_room: Math.max(1, Math.round(counts.reduce((x, y) => x + y, 0) / counts.length)) };
+  }
+  const pre = new Set(beds.map((b) => (b.label.match(/^(.*?\D)\d+$/) || [])[1]).filter(Boolean));
+  return { mode: "beds", prefix: pre.size === 1 ? [...pre][0] : "" };
+}
+
+function WardForm({ ward, cats, onDone, onChanged }) {
+  const [f, setF] = useState(() => (ward
+    ? { ...BLANK, name: ward.name, category: ward.category, floor: ward.floor || "", notes: ward.notes || "",
+      daily_rate: ward.daily_rate ?? "", beds: 0, rooms: "", ...styleOf(ward) }
+    : BLANK));
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const rooms = f.rooms.split(/[,\s]+/).filter(Boolean);
+  const adding = f.mode === "rooms" ? rooms.length * (Number(f.beds_per_room) || 1) : Number(f.beds) || 0;
   const save = async () => {
-    setErr("");
-    const body = { name: f.name, category: f.category, floor: f.floor || null, notes: f.notes || null,
+    if (busy) return;
+    setErr(""); setBusy(true);
+    const body = { name: f.name.trim(), category: f.category, floor: f.floor || null, notes: f.notes || null,
       daily_rate: f.daily_rate === "" ? null : Number(f.daily_rate), features: f.features || null,
-      ...(f.mode === "rooms" ? { rooms: f.rooms.split(/[,\s]+/).filter(Boolean), beds_per_room: Number(f.beds_per_room) || 1 }
+      ...(f.mode === "rooms" ? { rooms, beds_per_room: Number(f.beds_per_room) || 1 }
         : { beds: Number(f.beds) || 0, prefix: f.prefix || null }) };
-    try { ward ? await api.put(`/hospitals/wards/${ward.id}`, body) : await api.post("/hospitals/wards", body); onDone(); }
-    catch (x) { setErr(x.message); }
+    try {
+      if (ward) await api.put(`/hospitals/wards/${ward.id}`, body); else await api.post("/hospitals/wards", body);
+      onDone();
+    } catch (x) { setErr(x.message); setBusy(false); }
+  };
+  const bedAct = async (bed, kind) => {
+    setErr("");
+    try {
+      if (kind === "rename") {
+        const label = window.prompt(t("New name for bed {bed}", { bed: bed.label }), bed.label);
+        if (!label || !label.trim() || label.trim() === bed.label) return;
+        await api.put(`/hospitals/beds/${bed.id}`, { label: label.trim(), room: bed.room, features: bed.features });
+      } else {
+        if (!window.confirm(t("Remove bed {bed}?", { bed: bed.label }))) return;
+        await api.del(`/hospitals/beds/${bed.id}`);
+      }
+      onChanged();
+    } catch (x) { setErr(x.message); }
   };
   return (<>
     {err && <div className="error">{err}</div>}
@@ -147,7 +184,19 @@ function WardForm({ ward, cats, onDone }) {
       <div style={{ flex: 1 }}><label>{t("Type")}</label><select value={f.category} onChange={set("category")}>{cats.map((c) => <option key={c.key} value={c.key}>{t(c.label)}</option>)}</select></div></div>
     <div className="row"><div style={{ flex: 1 }}><label>{t("Floor / block")}</label><input value={f.floor} onChange={set("floor")} /></div>
       <div style={{ flex: 1 }}><label>{t("Charge per day (₹)")}</label><input type="number" min="0" value={f.daily_rate} onChange={set("daily_rate")} /></div></div>
-    <label>{ward ? t("Add more beds") : t("Beds")}</label>
+    {ward && (<>
+      <label>{t("Beds in this ward")} <span className="muted small">({ward.beds.length})</span></label>
+      {ward.beds.length ? (
+        <div className="bed-edit-list">{ward.beds.map((b) => (
+          <span key={b.id} className={`bed-edit ${STATUS[b.status]?.[1]}`} title={t(STATUS[b.status]?.[0] || b.status)}>
+            <b>{b.room && b.room !== b.label ? `${b.room} · ` : ""}{b.label}</b>
+            <button type="button" aria-label={t("Rename")} title={t("Rename")} onClick={() => bedAct(b, "rename")}>✎</button>
+            {b.status !== "occupied" && <button type="button" aria-label={t("Remove")} title={t("Remove")} onClick={() => bedAct(b, "remove")}>×</button>}
+          </span>
+        ))}</div>
+      ) : <p className="muted small">{t("No beds yet.")}</p>}
+    </>)}
+    <label>{ward ? t("Add more beds (optional)") : t("Beds")}</label>
     <div className="seg">{[["beds", "Beds in one hall"], ["rooms", "Rooms"]].map(([k, l]) => <button type="button" key={k} className={f.mode === k ? "on" : ""} onClick={() => setF({ ...f, mode: k })}>{t(l)}</button>)}</div>
     {f.mode === "beds" ? (
       <div className="row"><div style={{ flex: 1 }}><label>{t("How many beds")}</label><input type="number" min="0" max="200" value={f.beds} onChange={set("beds")} /></div>
@@ -156,38 +205,58 @@ function WardForm({ ward, cats, onDone }) {
       <div className="row"><div style={{ flex: 2 }}><label>{t("Room numbers")}</label><input value={f.rooms} onChange={set("rooms")} placeholder="201, 202, 203" /></div>
         <div style={{ flex: 1 }}><label>{t("Beds in each room")}</label><input type="number" min="1" max="12" value={f.beds_per_room} onChange={set("beds_per_room")} /></div></div>
     )}
+    {ward && <p className="muted small">{adding ? t("{n} new beds will be added. Numbers carry on from the last bed, and rooms that already exist are skipped.", { n: adding }) : t("Leave at 0 to only save the name, type, floor and charge.")}</p>}
     <label>{t("Equipment at these beds (optional)")}</label><input value={f.features} onChange={set("features")} placeholder={t("e.g. Oxygen, Monitor, Ventilator")} />
-    <button className="btn section-gap" style={{ width: "100%" }} disabled={!f.name.trim()} onClick={save}>{ward ? t("Save ward") : t("Add ward")}</button>
+    <button className="btn section-gap" style={{ width: "100%" }} disabled={busy || !f.name.trim()} onClick={save}>
+      {busy ? t("Saving…") : ward ? t("Save ward") : t("Add ward")}</button>
   </>);
 }
 
 function WardsModal({ board, onClose }) {
-  const [edit, setEdit] = useState(null);   // null list · "new" · ward
+  const [edit, setEdit] = useState(null);   // null list · "new" · ward id
   const [err, setErr] = useState("");
+  const [busy, setBusy] = useState("");
   const [changed, setChanged] = useState(false);
-  const done = () => { setEdit(null); setChanged(true); onClose(true, true); };
+  const refresh = () => { setChanged(true); onClose(true, true); };
+  const done = () => { setEdit(null); refresh(); };
+  const ward = edit && edit !== "new" ? board.wards.find((w) => w.id === edit) : null;
   const del = async (w) => {
+    if (busy) return;
+    const occupied = w.counts.occupied || 0;
+    if (occupied) { setErr(t("Patients are in {name}. Move or discharge them first.", { name: w.name })); return; }
     if (!window.confirm(t("Remove {name} and all its beds?", { name: w.name }))) return;
-    try { await api.delete(`/hospitals/wards/${w.id}`); setChanged(true); onClose(true, true); } catch (x) { setErr(x.message); }
+    setErr(""); setBusy(w.id);
+    try { await api.del(`/hospitals/wards/${w.id}`); refresh(); } catch (x) { setErr(x.message); }
+    setBusy("");
   };
-  const starter = async () => { try { await api.post("/hospitals/wards/starter", {}); setChanged(true); onClose(true, true); } catch (x) { setErr(x.message); } };
+  const starter = async () => {
+    if (busy) return;
+    setBusy("starter"); setErr("");
+    try { await api.post("/hospitals/wards/starter", {}); refresh(); } catch (x) { setErr(x.message); }
+    setBusy("");
+  };
+  const title = edit === "new" ? t("Add a ward") : ward ? t("Edit {name}", { name: ward.name }) : t("Wards and rooms");
   return (
-    <Modal title={edit === "new" ? t("Add a ward") : edit ? t("Edit {name}", { name: edit.name }) : t("Wards and rooms")} onClose={() => onClose(changed)}>
+    <Modal title={title} onClose={() => onClose(changed)}>
       {err && <div className="error">{err}</div>}
-      {edit ? <WardForm ward={edit === "new" ? null : edit} cats={board.categories} onDone={done} /> : (<>
+      {edit ? (<>
+        <button type="button" className="back-link linkish" onClick={() => { setEdit(null); setErr(""); }}>← {t("All wards")}</button>
+        {(edit === "new" || ward) && <WardForm key={edit} ward={ward} cats={board.categories} onDone={done} onChanged={refresh} />}
+      </>) : (<>
         {board.wards.length ? (
           <ul className="grant-list">{board.wards.map((w) => (
             <li key={w.id}><div className="grant-main"><b>{w.name}</b><div className="muted small">{t(w.category_label)} · {t("{n} beds", { n: w.counts.total })}{w.floor && ` · ${w.floor}`}{w.daily_rate != null && ` · ${inr(w.daily_rate)}/${t("day")}`}</div></div>
-              <div className="row grant-acts"><button className="btn sm ghost" onClick={() => setEdit(w)}>{t("Edit")}</button><button className="btn sm ghost danger" onClick={() => del(w)}>{t("Remove")}</button></div></li>
+              <div className="row grant-acts"><button className="btn sm ghost" onClick={() => { setErr(""); setEdit(w.id); }}>{t("Edit")}</button>
+                <button className="btn sm ghost danger-text" disabled={busy === w.id} onClick={() => del(w)}>{busy === w.id ? t("Removing…") : t("Remove")}</button></div></li>
           ))}</ul>
         ) : (
           <div className="card soft" style={{ marginBottom: 12 }}>
             <b>{t("Start with a typical layout")}</b>
             <p className="muted small">{t("General ward (12 beds), Semi-private (4 rooms × 2 beds), Private rooms (4) and ICU (6). Rename, re-price or remove anything after.")}</p>
-            <button className="btn" onClick={starter}>{t("Use this layout")}</button>
+            <button className="btn" disabled={busy === "starter"} onClick={starter}>{busy === "starter" ? t("Saving…") : t("Use this layout")}</button>
           </div>
         )}
-        <button className="btn ghost section-gap" style={{ width: "100%" }} onClick={() => setEdit("new")}>+ {t("Add a ward or room type")}</button>
+        <button className="btn ghost section-gap" style={{ width: "100%" }} onClick={() => { setErr(""); setEdit("new"); }}>+ {t("Add a ward or room type")}</button>
       </>)}
     </Modal>
   );

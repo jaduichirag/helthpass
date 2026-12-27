@@ -467,5 +467,15 @@
 "Take a selfie": "செல்ஃபி எடு",
 "Two-sided card: front, back, and a sheet to print at home": "இருபக்க அட்டை: முன், பின், வீட்டில் அச்சிட ஒரு தாள்",
 "Upload photo": "புகைப்படத்தைப் பதிவேற்று",
-"Your photo": "உங்கள் புகைப்படம்"
+"Your photo": "உங்கள் புகைப்படம்",
+"Add more beds (optional)": "மேலும் படுக்கைகளைச் சேர் (விருப்பம்)",
+"Beds in this ward": "இந்த வார்டின் படுக்கைகள்",
+"Leave at 0 to only save the name, type, floor and charge.": "பெயர், வகை, தளம், கட்டணத்தை மட்டும் சேமிக்க 0 ஆக விடவும்.",
+"New name for bed {bed}": "படுக்கை {bed}க்கான புதிய பெயர்",
+"No beds yet.": "இன்னும் படுக்கைகள் இல்லை.",
+"Patients are in {name}. Move or discharge them first.": "{name}இல் நோயாளிகள் உள்ளனர். முதலில் அவர்களை மாற்றவும் அல்லது டிஸ்சார்ஜ் செய்யவும்.",
+"Remove bed {bed}?": "படுக்கை {bed}ஐ நீக்கவா?",
+"Removing…": "நீக்குகிறது…",
+"Rename": "பெயர் மாற்று",
+"{n} new beds will be added. Numbers carry on from the last bed, and rooms that already exist are skipped.": "{n} புதிய படுக்கைகள் சேர்க்கப்படும். எண்கள் கடைசிப் படுக்கையிலிருந்து தொடரும், ஏற்கெனவே உள்ள அறைகள் தவிர்க்கப்படும்."
 }
