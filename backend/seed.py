@@ -121,6 +121,7 @@ def run():
         seed_demo()
         seed_demo_extras()
         seed_demo_scan()
+        sync_demo_passwords()
     if settings.is_production or not settings.seed_demo_data:
         ensure_admin()
 
@@ -135,6 +136,38 @@ def _demo_passwords() -> dict | None:
         print("[demo] WARNING: DEMO_PASSWORD (12+ characters) is required to load demo accounts in production.")
         return None
     return {"admin": None, "gov": pw, "hospital": pw, "doctor": pw, "verifier": pw}
+
+
+DEMO_STAFF_EMAILS = (
+    "city.hospital@caremybit.in", "sunrise.clinic@caremybit.in", "dr.sharma@cityhospital.in",
+    "dr.verma@cityhospital.in", "nurse.asha@cityhospital.in", "reception@cityhospital.in",
+    "airport@caremybit.in", "claims@acmeinsure.in", "gov@caremybit.in",
+)
+
+
+def sync_demo_passwords():
+    """Demo accounts get their password once, when they are created. So that changing
+    DEMO_PASSWORD on the server takes effect, every start in production sets the demo
+    staff accounts to the current DEMO_PASSWORD (only those whose password differs).
+    Never touches the real platform admin or anyone else's account."""
+    if not settings.is_production:
+        return
+    pw = _demo_passwords()
+    if pw is None:
+        return
+    from app.security import verify_password
+    db = SessionLocal()
+    try:
+        changed = 0
+        for u in db.query(User).filter(User.email.in_(DEMO_STAFF_EMAILS), User.user_type != "admin"):
+            if not u.password_hash or not verify_password(pw["hospital"], u.password_hash):
+                u.password_hash = hash_password(pw["hospital"])
+                changed += 1
+        db.commit()
+        if changed:
+            print(f"[demo] {changed} demo account(s) now use the current DEMO_PASSWORD.")
+    finally:
+        db.close()
 
 
 def seed_demo_extras():
