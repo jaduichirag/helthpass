@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MobileInput, isMobile } from "../mobile";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
@@ -412,8 +413,8 @@ export function Emergency() {
         <div className="row section-gap">
           <input placeholder="Name" value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} />
           <input placeholder="Relationship" value={c.relationship_type} onChange={(e) => setC({ ...c, relationship_type: e.target.value })} />
-          <input placeholder="Mobile" value={c.mobile_number} onChange={(e) => setC({ ...c, mobile_number: e.target.value })} />
-          <button className="btn" onClick={add} disabled={!c.name}>Add</button>
+          <MobileInput value={c.mobile_number} onChange={(v) => setC({ ...c, mobile_number: v })} placeholder={t("Mobile number")} />
+          <button className="btn" onClick={add} disabled={!c.name || (c.mobile_number && !isMobile(c.mobile_number))}>Add</button>
         </div>
       </div>
     </>

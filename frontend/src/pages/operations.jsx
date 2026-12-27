@@ -2,6 +2,7 @@
 // doctors, nurses, reception), in-patients, referrals, the hospital's own
 // visit-note formats, and the printable visit note.
 import { Letterhead, BrandFooterLine } from "./branding";
+import { MobileInput, isMobile } from "../mobile";
 import { usePref } from "../prefs";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
@@ -505,9 +506,11 @@ function StaffList({ role, setCreated, setErr }) {
       <div className="row">
         {[["first_name", "First name"], ["last_name", "Last name"], ["email", "Email (login)"], ["mobile", "Mobile"],
           ["department", role === "nurse" ? "Ward / department" : "Desk / department"], ["shift", "Shift, e.g. Morning"]].map(([k, l]) => (
-          <input key={k} placeholder={l} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+          k === "mobile"
+            ? <div key={k} style={{ flex: 1, minWidth: 180 }}><MobileInput value={form.mobile} onChange={(v) => setForm({ ...form, mobile: v })} placeholder={t("Mobile (optional)")} /></div>
+            : <input key={k} placeholder={l} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
         ))}
-        <button className="btn" onClick={add} disabled={!form.first_name || !form.email}>Add</button>
+        <button className="btn" onClick={add} disabled={!form.first_name || !form.email || (form.mobile && !isMobile(form.mobile))}>Add</button>
       </div>
       <p className="muted small">{role === "nurse"
         ? "Nurses see the queue and patient records (with the patient's consent), record vitals and visit notes. They can't prescribe or issue certificates."

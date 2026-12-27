@@ -45,6 +45,13 @@ def clean_mobile(m: str) -> str:
     return digits
 
 
+def clean_optional_mobile(m: str | None) -> str | None:
+    """For fields where a number is optional (staff, emergency contacts): blank means none."""
+    if m is None or not str(m).strip():
+        return None
+    return clean_mobile(m)
+
+
 def clean_email(e: str) -> str:
     e = (e or "").strip().lower()
     if len(e) > 254 or "@" not in e or "." not in e.split("@")[-1] or " " in e:

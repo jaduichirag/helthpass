@@ -1,6 +1,7 @@
 // Family: people you look after (children and elders without a phone), the
 // grow-up handover, and who looks after you.
 import { useState } from "react";
+import { MobileInput, isMobile } from "../mobile";
 import { api, getSession, isActing, openFamilyAccount } from "../api";
 import { useData } from "../hooks";
 import { t } from "../i18n";
@@ -130,12 +131,12 @@ function OwnPhone({ d, onClose, onDone }) {
         {err && <div className="error">{err}</div>}
         <p className="muted small">{t("{name} will log in with this number and see their own records, and hospital OTPs will go to it. You still look after the account until they turn 18.", { name: first })}</p>
         <label htmlFor="op-m">{t("{name}'s mobile number", { name: first })}</label>
-        <input id="op-m" value={mobile} onChange={(e) => { setMobile(e.target.value); setSent(false); }} inputMode="tel" placeholder="98765 43210" required />
+        <MobileInput id="op-m" value={mobile} onChange={(v) => { setMobile(v); setSent(false); }} required />
         {sent && (<>
           <label htmlFor="op-o">{t("OTP sent to that number")}</label>
           <input id="op-o" value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder={t("6-digit code")} autoFocus required />
         </>)}
-        <button className="btn btn-block section-gap" disabled={busy}>{sent ? t("Confirm") : t("Send OTP")}</button>
+        <button className="btn btn-block section-gap" disabled={busy || !isMobile(mobile)}>{sent ? t("Confirm") : t("Send OTP")}</button>
       </form>
     </Modal>
   );

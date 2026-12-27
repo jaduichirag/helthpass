@@ -303,12 +303,8 @@ class DecisionBody(BaseModel):
 
 
 def _clean_mobile(m: str) -> str:
-    digits = "".join(ch for ch in m if ch.isdigit())
-    if digits.startswith("91") and len(digits) == 12:
-        digits = digits[2:]
-    if len(digits) != 10:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter a 10-digit mobile number")
-    return digits
+    from ..contact import clean_mobile
+    return clean_mobile(m)
 
 
 def _my_guardianship(db: Session, citizen: Citizen, gid: str) -> Guardianship:

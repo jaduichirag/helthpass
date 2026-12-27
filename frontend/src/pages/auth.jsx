@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { MobileInput, toMobile } from "../mobile";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { api, getSession } from "../api";
 import { useAuth } from "../auth";
@@ -65,7 +66,9 @@ function PatientLogin({ onDone, setNote }) {
       {err && <div className="error">{err}</div>}
       <form onSubmit={submit}>
         <label htmlFor="pl-id">{byEmail ? t("CareMyBit ID or email") : t("Mobile number or CareMyBit ID")}</label>
-        <input id="pl-id" value={identifier} onChange={(e) => { setId(e.target.value); setOtpSent(false); setAskDob(false); }}
+        <input id="pl-id" value={identifier} onChange={(e) => {
+            // A number (no letters) is a mobile: digits only, at most 10. An ID or email is left as typed.
+            const v = e.target.value; setId(/[a-z@]/i.test(v) ? v : toMobile(v)); setOtpSent(false); setAskDob(false); }}
           placeholder={byEmail ? "CMB-IND-GJ-2026-00000001" : "99900 00001"} inputMode="text" autoComplete="username" required />
         {otpSent && (<>
           <label htmlFor="pl-otp">{byEmail ? t("Code from your email") : t("OTP")}</label>
@@ -216,9 +219,9 @@ export function Register() {
             <div><label>{t("Last name")}</label><input value={form.last_name} onChange={set("last_name")} /></div>
           </div>
           <label>{t("Aadhaar number (12 digits)")}</label>
-          <input value={form.aadhaar_number} onChange={set("aadhaar_number")} maxLength={12} placeholder="111122223333" required />
+          <input value={form.aadhaar_number} onChange={(e) => setForm({ ...form, aadhaar_number: e.target.value.replace(/\D/g, "").slice(0, 12) })} inputMode="numeric" maxLength={12} placeholder="111122223333" required />
           <label>{t("Mobile number")}</label>
-          <input value={form.mobile_number} onChange={set("mobile_number")} placeholder="9990000009" required />
+          <MobileInput value={form.mobile_number} onChange={(v) => setForm({ ...form, mobile_number: v })} placeholder="99900 00009" required />
           {takeOver !== null && (
             <label className="fam-check take-over">
               <input type="checkbox" checked={!!takeOver} onChange={(e) => setTakeOver(e.target.checked)} required />

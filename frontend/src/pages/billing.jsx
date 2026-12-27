@@ -2,6 +2,7 @@
 // making a bill from the price list, taking payment (cash, UPI, card), refunds and
 // cancelling, the printable receipt, the price list, and the patient's own bills.
 import { Letterhead, BrandFooterLine } from "./branding";
+import { MobileInput } from "../mobile";
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api";
@@ -116,7 +117,7 @@ export function NewBillModal({ patient, appointment, onClose }) {
       {noAccount ? (
         <div className="row">
           <input style={{ flex: 2 }} value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} placeholder="Patient's name" aria-label="Patient's name" />
-          <input style={{ flex: 1 }} value={guest.ref} onChange={(e) => setGuest({ ...guest, ref: e.target.value })} placeholder="Mobile (optional)" aria-label="Mobile" inputMode="tel" />
+          <div style={{ flex: 1 }}><MobileInput value={guest.ref} onChange={(v) => setGuest({ ...guest, ref: v })} placeholder="Mobile (optional)" /></div>
         </div>
       ) : <PatientPicker value={p} onChange={setP} />}
       {!patient && <button type="button" className="linkbtn small" onClick={() => setNoAccount(!noAccount)}>

@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from ..contact import clean_optional_mobile
 from .. import ratelimit, schemas
 from ..database import get_db
 from ..deps import (HOSPITAL_ROLES, CurrentUser, doctor_hospital_id, get_current_hospital, require_active_staff,
@@ -221,6 +222,7 @@ def add_staff(
     if db.query(User).filter(func.lower(User.email) == email).first():
         raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")
     temp = temporary_password()
+    body.mobile = clean_optional_mobile(body.mobile)
     user = User(user_type=body.role, email=email, mobile_number=body.mobile,
                 password_hash=hash_password(temp), status="active")
     db.add(user)

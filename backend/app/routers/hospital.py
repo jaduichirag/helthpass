@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from . import imaging as imaging_router
 from .account import DeskMobileChange, desk_change
+from ..contact import clean_mobile, clean_optional_mobile, holder_of
 from .. import care_access, ratelimit, schemas, services
 from ..database import get_db
 from ..deps import (CLINICAL_ROLES, HOSPITAL_ROLES, actor_names, require_active_staff, staff_hospital, staff_member,
@@ -250,6 +251,7 @@ def register_patient(
     """Hospital-initiated patient registration (SRS 37). Links/creates a CareMyBit account."""
     if not services.aadhaar.verify(body.aadhaar_number):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid Aadhaar number")
+    body.mobile_number = clean_mobile(body.mobile_number)
     last4 = services.aadhaar.last4(body.aadhaar_number)
     enc = services.aadhaar.encrypt(body.aadhaar_number)
     existing = db.query(Citizen).filter(Citizen.aadhaar_last4 == last4).all()
@@ -259,6 +261,10 @@ def register_patient(
                 citizen_id=c.id, healthpass_id=c.healthpass_id,
                 name=f"{c.first_name} {c.last_name or ''}".strip(), age=_age(c.dob), gender=c.gender,
             )
+    if holder_of(db, body.mobile_number):
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "This mobile number is already on a CareMyBit account. Search for the patient "
+                            "with this number, or register them with their own number.")
     user = User(user_type="citizen", mobile_number=body.mobile_number, status="active")
     db.add(user)
     db.flush()
@@ -467,6 +473,7 @@ def add_doctor(
 ):
     user = None
     temp_password = None
+    body.mobile = clean_optional_mobile(body.mobile)
     if body.email:
         if db.query(User).filter(func.lower(User.email) == body.email.strip().lower()).first():
             raise HTTPException(status.HTTP_409_CONFLICT, "An account with this email already exists")

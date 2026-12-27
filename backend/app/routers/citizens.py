@@ -7,6 +7,7 @@ from datetime import date, datetime, timezone
 from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
+from ..contact import clean_optional_mobile
 from .. import schemas, services
 from ..database import get_db
 from ..deps import actor_names, CurrentUser, get_current_citizen, get_current_user, write_audit
@@ -145,7 +146,7 @@ def add_emergency_contact(
         citizen_id=citizen.id,
         name=body.name,
         relationship_type=body.relationship_type,
-        mobile_number=body.mobile_number,
+        mobile_number=clean_optional_mobile(body.mobile_number),
     )
     db.add(contact)
     db.commit()

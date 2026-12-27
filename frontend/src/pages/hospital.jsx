@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MobileInput, isMobile } from "../mobile";
 import { useNavigate, useParams, Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -217,13 +218,13 @@ export function RegisterPatient() {
             <div><label>First name</label><input value={form.first_name} onChange={set("first_name")} required /></div>
             <div><label>Last name</label><input value={form.last_name} onChange={set("last_name")} /></div>
           </div>
-          <label>Aadhaar (12 digits)</label><input value={form.aadhaar_number} onChange={set("aadhaar_number")} maxLength={12} required />
-          <label>Mobile</label><input value={form.mobile_number} onChange={set("mobile_number")} required />
+          <label>Aadhaar (12 digits)</label><input value={form.aadhaar_number} onChange={(e) => setForm({ ...form, aadhaar_number: e.target.value.replace(/\D/g, "").slice(0, 12) })} inputMode="numeric" maxLength={12} required />
+          <label>{t("Mobile number")}</label><MobileInput value={form.mobile_number} onChange={(v) => setForm({ ...form, mobile_number: v })} required />
           <div className="row">
             <div><label>Gender</label><select value={form.gender} onChange={set("gender")}><option value="">—</option><option>Male</option><option>Female</option><option>Other</option></select></div>
             <div><label>Blood group</label><select value={form.blood_group} onChange={set("blood_group")}><option value="">—</option>{["O+","O-","A+","A-","B+","B-","AB+","AB-"].map(b=> <option key={b}>{b}</option>)}</select></div>
           </div>
-          <button className="btn section-gap">Register & open profile</button>
+          <button className="btn section-gap" disabled={!isMobile(form.mobile_number) || form.aadhaar_number.replace(/\D/g, "").length !== 12}>Register & open profile</button>
           <p className="muted" style={{ fontSize: 12 }}>If the Aadhaar already exists, the existing CareMyBit account is linked instead of duplicated.</p>
         </form>
       </div>

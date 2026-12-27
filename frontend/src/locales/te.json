@@ -477,5 +477,9 @@
 "Remove bed {bed}?": "పడక {bed} తీసివేయాలా?",
 "Removing…": "తీసివేస్తోంది…",
 "Rename": "పేరు మార్చు",
-"{n} new beds will be added. Numbers carry on from the last bed, and rooms that already exist are skipped.": "{n} కొత్త పడకలు జోడించబడతాయి. నంబర్లు చివరి పడక నుండి కొనసాగుతాయి, ఇప్పటికే ఉన్న గదులు వదిలివేయబడతాయి."
+"{n} new beds will be added. Numbers carry on from the last bed, and rooms that already exist are skipped.": "{n} కొత్త పడకలు జోడించబడతాయి. నంబర్లు చివరి పడక నుండి కొనసాగుతాయి, ఇప్పటికే ఉన్న గదులు వదిలివేయబడతాయి.",
+"Enter a 10-digit mobile number": "10 అంకెల మొబైల్ నంబర్ నమోదు చేయండి",
+"Indian mobile numbers start with 6, 7, 8 or 9": "భారతీయ మొబైల్ నంబర్లు 6, 7, 8 లేదా 9తో మొదలవుతాయి",
+"{n} more digits needed": "ఇంకా {n} అంకెలు కావాలి",
+"Mobile (optional)": "మొబైల్ (ఐచ్ఛికం)"
 }

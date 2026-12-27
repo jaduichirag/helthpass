@@ -1,5 +1,6 @@
 // Change mobile number / email; hospital desk and support help with a lost or recycled number.
 import { useState } from "react";
+import { MobileInput, isMobile } from "../mobile";
 import { api, isActing } from "../api";
 import { useData } from "../hooks";
 import { t } from "../i18n";
@@ -40,7 +41,7 @@ function MobileForm({ path, extra = {}, intro, onDone, deskMode = false }) {
         </label>
       )}
       <label htmlFor="cm-m">{t("New mobile number")}</label>
-      <input id="cm-m" value={mobile} onChange={(e) => { setMobile(e.target.value); reset(); }} inputMode="tel" placeholder="98765 43210" required />
+      <MobileInput id="cm-m" value={mobile} onChange={(v) => { setMobile(v); reset(); }} required />
       {takeOver !== null && (
         <label className="fam-check take-over">
           <input type="checkbox" checked={!!takeOver} onChange={(e) => setTakeOver(e.target.checked)} required />
@@ -53,7 +54,7 @@ function MobileForm({ path, extra = {}, intro, onDone, deskMode = false }) {
         <input id="cm-o" value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" autoComplete="one-time-code"
           maxLength={6} placeholder={t("6-digit code")} autoFocus required />
       </>)}
-      <button className="btn btn-block section-gap" disabled={busy}>{sent ? t("Save number") : t("Send OTP")}</button>
+      <button className="btn btn-block section-gap" disabled={busy || !isMobile(mobile)}>{sent ? t("Save number") : t("Send OTP")}</button>
     </form>
   );
 }
