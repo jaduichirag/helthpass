@@ -453,5 +453,19 @@
 "{a} of {b} free": "{b} ਵਿੱਚੋਂ {a} ਖਾਲੀ",
 "{n} beds": "{n} ਬੈੱਡ",
 "{n} free": "{n} ਖਾਲੀ",
-"Give beds, move patients between beds, mark beds clean": "ਬੈੱਡ ਦੇਣਾ, ਮਰੀਜ਼ਾਂ ਦੇ ਬੈੱਡ ਬਦਲਣਾ, ਬੈੱਡ ਸਾਫ਼ ਨਿਸ਼ਾਨਬੱਧ ਕਰਨਾ"
+"Give beds, move patients between beds, mark beds clean": "ਬੈੱਡ ਦੇਣਾ, ਮਰੀਜ਼ਾਂ ਦੇ ਬੈੱਡ ਬਦਲਣਾ, ਬੈੱਡ ਸਾਫ਼ ਨਿਸ਼ਾਨਬੱਧ ਕਰਨਾ",
+"Add photo": "ਫ਼ੋਟੋ ਜੋੜੋ",
+"Change photo": "ਫ਼ੋਟੋ ਬਦਲੋ",
+"It appears on your health card and next to your name when a hospital opens your file, so staff can see it's you. Face the camera on a plain background, without sunglasses or a cap.": "ਇਹ ਤੁਹਾਡੇ ਹੈਲਥ ਕਾਰਡ ਤੇ ਅਤੇ ਹਸਪਤਾਲ ਵਿੱਚ ਤੁਹਾਡੀ ਫ਼ਾਈਲ ਖੁੱਲ੍ਹਣ ਤੇ ਤੁਹਾਡੇ ਨਾਮ ਨਾਲ ਦਿਖਦੀ ਹੈ, ਤਾਂ ਜੋ ਸਟਾਫ਼ ਦੇਖ ਸਕੇ ਕਿ ਇਹ ਤੁਸੀਂ ਹੀ ਹੋ। ਸਾਦੇ ਪਿਛੋਕੜ ਤੇ ਕੈਮਰੇ ਵੱਲ ਦੇਖੋ, ਐਨਕ ਜਾਂ ਟੋਪੀ ਤੋਂ ਬਿਨਾਂ।",
+"JPG, PNG or WebP, up to 8 MB. It is cropped to passport shape and any location data in the file is removed.": "JPG, PNG ਜਾਂ WebP, 8 MB ਤੱਕ। ਇਸਨੂੰ ਪਾਸਪੋਰਟ ਆਕਾਰ ਵਿੱਚ ਕੱਟਿਆ ਜਾਂਦਾ ਹੈ ਅਤੇ ਫ਼ਾਈਲ ਦੀ ਲੋਕੇਸ਼ਨ ਜਾਣਕਾਰੀ ਹਟਾਈ ਜਾਂਦੀ ਹੈ।",
+"No photo": "ਕੋਈ ਫ਼ੋਟੋ ਨਹੀਂ",
+"Patient photo": "ਮਰੀਜ਼ ਦੀ ਫ਼ੋਟੋ",
+"Photo for your health card": "ਹੈਲਥ ਕਾਰਡ ਲਈ ਫ਼ੋਟੋ",
+"Photo saved. Download your card again to get it with the new photo.": "ਫ਼ੋਟੋ ਸੰਭਾਲੀ ਗਈ। ਨਵੀਂ ਫ਼ੋਟੋ ਵਾਲਾ ਕਾਰਡ ਲੈਣ ਲਈ ਮੁੜ ਡਾਊਨਲੋਡ ਕਰੋ।",
+"Remove your photo?": "ਆਪਣੀ ਫ਼ੋਟੋ ਹਟਾਉਣੀ ਹੈ?",
+"Saving…": "ਸੰਭਾਲ ਰਹੇ ਹਾਂ…",
+"Take a selfie": "ਸੈਲਫ਼ੀ ਲਓ",
+"Two-sided card: front, back, and a sheet to print at home": "ਦੋ ਪਾਸਿਆਂ ਵਾਲਾ ਕਾਰਡ: ਅੱਗਾ, ਪਿੱਛਾ ਅਤੇ ਘਰ ਛਾਪਣ ਲਈ ਇੱਕ ਸ਼ੀਟ",
+"Upload photo": "ਫ਼ੋਟੋ ਅੱਪਲੋਡ ਕਰੋ",
+"Your photo": "ਤੁਹਾਡੀ ਫ਼ੋਟੋ"
 }

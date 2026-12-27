@@ -143,7 +143,9 @@ async function request(method, path, body, auth = true, opts = {}) {
   const fromCache = async () => {
     const hit = await offline.recall(path);
     if (hit) { offline.servedFromCache(hit.at); return hit.data; }
-    throw new Error("You're offline, and this page hasn't been opened on this device before.");
+    throw new Error(navigator.onLine !== false
+      ? "The CareMyBit server is starting up. This page opens by itself in a moment."
+      : "You're offline, and this page hasn't been opened on this device before.");
   };
   let res;
   try {
@@ -154,9 +156,12 @@ async function request(method, path, body, auth = true, opts = {}) {
     offline.setOnline(false);
     if (method === "GET" && auth) return fromCache();
     if (kind) return save();
-    throw new Error("You're offline. This needs the internet; try again when it's back.");
+    throw new Error(navigator.onLine !== false
+      ? "The CareMyBit server is starting up. Try again in a few seconds."
+      : "You're offline. This needs the internet; try again when it's back.");
   }
   if (UNREACHABLE.includes(res.status)) {
+    offline.setOnline(false);
     if (method === "GET" && auth) { try { return await fromCache(); } catch { /* fall through to the error */ } }
     if (kind) return save();
   } else offline.setOnline(true);
@@ -236,3 +241,10 @@ export const api = {
 };
 
 offline.configure((path, init) => authedFetch(path, init));
+// Is the server awake? /config is public and tiny.
+offline.configureProbe(async () => {
+  const ctl = new AbortController();
+  const stop = setTimeout(() => ctl.abort(), 20000);
+  try { const r = await fetch(`${API_BASE}/config`, { cache: "no-store", signal: ctl.signal }); return r.ok; }
+  finally { clearTimeout(stop); }
+});

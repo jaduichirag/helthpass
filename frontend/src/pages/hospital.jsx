@@ -377,7 +377,7 @@ export function PatientProfile() {
       <Link to="/h/patients" className="back-link">← Patients</Link>
 
       <div className="card patient-head">
-        <div className="ph-avatar">{initialsOf(p)}</div>
+        {d.photo ? <img className="ph-avatar photo" src={d.photo} alt={t("Patient photo")} /> : <div className="ph-avatar">{initialsOf(p)}</div>}
         <div className="ph-main">
           <h1>{p.first_name} {p.last_name || ""}</h1>
           <div className="ph-id">{p.healthpass_id}</div>
@@ -702,7 +702,7 @@ function FrontDeskProfile({ d, id, reload }) {
     <>
       <Link to="/h/patients" className="back-link">← Patients</Link>
       <div className="card patient-head">
-        <div className="ph-avatar">{initialsOf(p)}</div>
+        {d.photo ? <img className="ph-avatar photo" src={d.photo} alt={t("Patient photo")} /> : <div className="ph-avatar">{initialsOf(p)}</div>}
         <div className="ph-main">
           <h1>{p.first_name} {p.last_name || ""}</h1>
           <div className="ph-id">{p.healthpass_id}</div>

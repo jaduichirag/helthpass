@@ -453,5 +453,19 @@
 "{a} of {b} free": "{b} ମଧ୍ୟରୁ {a} ଖାଲି",
 "{n} beds": "{n} ବେଡ",
 "{n} free": "{n} ଖାଲି",
-"Give beds, move patients between beds, mark beds clean": "ବେଡ ଦେବା, ରୋଗୀଙ୍କ ବେଡ ବଦଳାଇବା, ବେଡ ସଫା ବୋଲି ଚିହ୍ନିତ କରିବା"
+"Give beds, move patients between beds, mark beds clean": "ବେଡ ଦେବା, ରୋଗୀଙ୍କ ବେଡ ବଦଳାଇବା, ବେଡ ସଫା ବୋଲି ଚିହ୍ନିତ କରିବା",
+"Add photo": "ଫଟୋ ଯୋଡନ୍ତୁ",
+"Change photo": "ଫଟୋ ବଦଳାନ୍ତୁ",
+"It appears on your health card and next to your name when a hospital opens your file, so staff can see it's you. Face the camera on a plain background, without sunglasses or a cap.": "ଏହା ଆପଣଙ୍କ ହେଲଥ କାର୍ଡରେ ଏବଂ ହସ୍ପିଟାଲ ଆପଣଙ୍କ ଫାଇଲ ଖୋଲିଲେ ଆପଣଙ୍କ ନାମ ପାଖରେ ଦେଖାଯାଏ, ଯାହା ଦ୍ୱାରା କର୍ମଚାରୀ ଦେଖିପାରିବେ ଏହା ଆପଣ। ସାଧା ପୃଷ୍ଠଭୂମିରେ କ୍ୟାମେରା ଆଡ଼କୁ ଚାହାଁନ୍ତୁ, ଚଷମା କିମ୍ବା ଟୋପି ବିନା।",
+"JPG, PNG or WebP, up to 8 MB. It is cropped to passport shape and any location data in the file is removed.": "JPG, PNG କିମ୍ବା WebP, 8 MB ପର୍ଯ୍ୟନ୍ତ। ଏହାକୁ ପାସପୋର୍ଟ ଆକାରରେ କଟାଯାଏ ଏବଂ ଫାଇଲର ଲୋକେସନ ତଥ୍ୟ ହଟାଯାଏ।",
+"No photo": "କୌଣସି ଫଟୋ ନାହିଁ",
+"Patient photo": "ରୋଗୀଙ୍କ ଫଟୋ",
+"Photo for your health card": "ହେଲଥ କାର୍ଡ ପାଇଁ ଫଟୋ",
+"Photo saved. Download your card again to get it with the new photo.": "ଫଟୋ ସଞ୍ଚୟ ହେଲା। ନୂଆ ଫଟୋ ସହ କାର୍ଡ ପାଇବାକୁ ପୁଣି ଡାଉନଲୋଡ କରନ୍ତୁ।",
+"Remove your photo?": "ଆପଣଙ୍କ ଫଟୋ ହଟାଇବେ?",
+"Saving…": "ସଞ୍ଚୟ ହେଉଛି…",
+"Take a selfie": "ସେଲଫି ନିଅନ୍ତୁ",
+"Two-sided card: front, back, and a sheet to print at home": "ଦୁଇ ପାର୍ଶ୍ୱ କାର୍ଡ: ଆଗ, ପଛ ଏବଂ ଘରେ ଛାପିବା ପାଇଁ ଏକ ସିଟ",
+"Upload photo": "ଫଟୋ ଅପଲୋଡ କରନ୍ତୁ",
+"Your photo": "ଆପଣଙ୍କ ଫଟୋ"
 }

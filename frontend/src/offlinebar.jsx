@@ -22,7 +22,11 @@ export function OfflineBar() {
   const patient = useAuth().session?.role === "citizen";
   const n = s.pending;
   let cls = "", text = null;
-  if (!s.online) {
+  if (!s.online && s.waking) {
+    cls = "wake";
+    text = <><b>Connecting to CareMyBit…</b> Your internet is fine: our server sleeps when nobody has used it for a while and takes up to a minute to start.
+      {s.cachedAt ? ` Meanwhile you're seeing what this device saved at ${hhmm(s.cachedAt)}.` : ""} The page refreshes by itself when it's ready.</>;
+  } else if (!s.online) {
     cls = "off";
     text = patient
       ? <><b>You're offline.</b> {s.cachedAt ? `Showing your records as saved on this phone at ${hhmm(s.cachedAt)}. ` : ""}

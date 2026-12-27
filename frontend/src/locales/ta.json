@@ -453,5 +453,19 @@
 "{a} of {b} free": "{b}இல் {a} காலி",
 "{n} beds": "{n} படுக்கைகள்",
 "{n} free": "{n} காலி",
-"Give beds, move patients between beds, mark beds clean": "படுக்கை வழங்குதல், நோயாளிகளின் படுக்கையை மாற்றுதல், படுக்கையைச் சுத்தம் எனக் குறித்தல்"
+"Give beds, move patients between beds, mark beds clean": "படுக்கை வழங்குதல், நோயாளிகளின் படுக்கையை மாற்றுதல், படுக்கையைச் சுத்தம் எனக் குறித்தல்",
+"Add photo": "புகைப்படம் சேர்",
+"Change photo": "புகைப்படத்தை மாற்று",
+"It appears on your health card and next to your name when a hospital opens your file, so staff can see it's you. Face the camera on a plain background, without sunglasses or a cap.": "இது உங்கள் சுகாதார அட்டையிலும், மருத்துவமனை உங்கள் கோப்பைத் திறக்கும்போது உங்கள் பெயருடனும் தெரியும், அது நீங்கள்தான் என ஊழியர்கள் பார்க்கலாம். வெற்றுப் பின்னணியில் கேமராவைப் பாருங்கள், கண்ணாடி அல்லது தொப்பி இல்லாமல்.",
+"JPG, PNG or WebP, up to 8 MB. It is cropped to passport shape and any location data in the file is removed.": "JPG, PNG அல்லது WebP, 8 MB வரை. இது பாஸ்போர்ட் வடிவில் வெட்டப்பட்டு, கோப்பில் உள்ள இருப்பிடத் தகவல் நீக்கப்படும்.",
+"No photo": "புகைப்படம் இல்லை",
+"Patient photo": "நோயாளியின் புகைப்படம்",
+"Photo for your health card": "சுகாதார அட்டைக்கான புகைப்படம்",
+"Photo saved. Download your card again to get it with the new photo.": "புகைப்படம் சேமிக்கப்பட்டது. புதிய புகைப்படத்துடன் அட்டையைப் பெற மீண்டும் பதிவிறக்கவும்.",
+"Remove your photo?": "உங்கள் புகைப்படத்தை நீக்கவா?",
+"Saving…": "சேமிக்கிறது…",
+"Take a selfie": "செல்ஃபி எடு",
+"Two-sided card: front, back, and a sheet to print at home": "இருபக்க அட்டை: முன், பின், வீட்டில் அச்சிட ஒரு தாள்",
+"Upload photo": "புகைப்படத்தைப் பதிவேற்று",
+"Your photo": "உங்கள் புகைப்படம்"
 }

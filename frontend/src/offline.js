@@ -39,7 +39,9 @@ const NO_CACHE = [/^\/auth\//, /^\/admin/, /^\/config/, /api-keys/, /\/download/
 let sender = null;                       // authedFetch, set by api.js
 const listeners = new Set();
 const syncedListeners = new Set();
-const state = { online: navigator.onLine !== false, cachedAt: null, pending: 0, failed: 0, syncing: false };
+// online: the server answered last time. waking: it didn't, but this device has internet,
+// so the server is asleep (free hosting sleeps when idle) and is being woken up.
+const state = { online: navigator.onLine !== false, waking: false, cachedAt: null, pending: 0, failed: 0, syncing: false };
 
 const uid = () => {
   try { return JSON.parse(localStorage.getItem("hp_session") || "null")?.user_id || null; } catch { return null; }
@@ -122,15 +124,38 @@ function patchCache(prefix, fn) {
 }
 
 // ------------------------------------------------------------------ connection state
+const hasNetwork = () => navigator.onLine !== false;
+let probe = null, probeTimer = null;
+export function configureProbe(fn) { probe = fn; }
+// While the server is waking, ask it every few seconds; when it answers, refresh the page's data.
+function watchServer() {
+  if (probeTimer || !probe) return;
+  const tick = async () => {
+    if (!state.waking) { probeTimer = null; return; }
+    let up = false;
+    try { up = await probe(); } catch { up = false; }
+    if (up) { probeTimer = null; setOnline(true); syncedListeners.forEach((f) => f()); return; }
+    probeTimer = setTimeout(tick, 4000);
+  };
+  probeTimer = setTimeout(tick, 2500);
+}
 export function setOnline(on) {
-  if (on && !state.online) { state.online = true; state.cachedAt = null; emit(); if (state.pending) sync(); return; }
-  if (on && state.cachedAt) { state.cachedAt = null; emit(); }
-  if (!on && state.online) { state.online = false; emit(); }
+  if (on) {
+    const was = !state.online || state.waking || state.cachedAt;
+    state.online = true; state.waking = false; state.cachedAt = null;
+    if (was) { emit(); if (state.pending) sync(); }
+    return;
+  }
+  const waking = hasNetwork();
+  if (state.online || state.waking !== waking) { state.online = false; state.waking = waking; emit(); }
+  if (waking) watchServer();
 }
 export function servedFromCache(at) {
   state.online = false;
+  state.waking = hasNetwork();
   state.cachedAt = Math.min(state.cachedAt || at, at);
   emit();
+  if (state.waking) watchServer();
 }
 
 // ------------------------------------------------------------------ outbox

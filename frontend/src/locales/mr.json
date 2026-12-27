@@ -453,5 +453,19 @@
 "{a} of {b} free": "{b} पैकी {a} रिकामे",
 "{n} beds": "{n} बेड",
 "{n} free": "{n} रिकामे",
-"Give beds, move patients between beds, mark beds clean": "बेड देणे, रुग्णांचे बेड बदलणे, बेड स्वच्छ म्हणून चिन्हांकित करणे"
+"Give beds, move patients between beds, mark beds clean": "बेड देणे, रुग्णांचे बेड बदलणे, बेड स्वच्छ म्हणून चिन्हांकित करणे",
+"Add photo": "फोटो जोडा",
+"Change photo": "फोटो बदला",
+"It appears on your health card and next to your name when a hospital opens your file, so staff can see it's you. Face the camera on a plain background, without sunglasses or a cap.": "तो तुमच्या हेल्थ कार्डवर आणि रुग्णालयात तुमची फाइल उघडल्यावर तुमच्या नावासोबत दिसतो, जेणेकरून कर्मचाऱ्यांना कळेल की ते तुम्हीच आहात. साध्या पार्श्वभूमीवर कॅमेऱ्याकडे पहा, गॉगल किंवा टोपीशिवाय.",
+"JPG, PNG or WebP, up to 8 MB. It is cropped to passport shape and any location data in the file is removed.": "JPG, PNG किंवा WebP, 8 MB पर्यंत. तो पासपोर्ट आकारात कापला जातो आणि फाइलमधील लोकेशन माहिती काढली जाते.",
+"No photo": "फोटो नाही",
+"Patient photo": "रुग्णाचा फोटो",
+"Photo for your health card": "हेल्थ कार्डसाठी फोटो",
+"Photo saved. Download your card again to get it with the new photo.": "फोटो जतन केला. नवीन फोटोसह कार्ड मिळवण्यासाठी कार्ड पुन्हा डाउनलोड करा.",
+"Remove your photo?": "तुमचा फोटो काढायचा?",
+"Saving…": "जतन करत आहे…",
+"Take a selfie": "सेल्फी घ्या",
+"Two-sided card: front, back, and a sheet to print at home": "दोन बाजूंचे कार्ड: पुढची, मागची बाजू आणि घरी छापण्याची शीट",
+"Upload photo": "फोटो अपलोड करा",
+"Your photo": "तुमचा फोटो"
 }

@@ -2,15 +2,16 @@
 unified timeline and downloadable health card."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Request, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
 from .. import schemas, services
 from ..database import get_db
 from ..deps import actor_names, CurrentUser, get_current_citizen, get_current_user, write_audit
 from ..models import (
+    CitizenPhoto,
     ImagingStudy,
     Address,
     Admission,
@@ -342,13 +343,56 @@ def timeline(citizen: Citizen = Depends(get_current_citizen), db: Session = Depe
     return entries
 
 
+# --------------------------- Photo (health card) --------------------------- #
+def _photo_url(jpeg: bytes | None) -> str | None:
+    import base64
+    return "data:image/jpeg;base64," + base64.b64encode(jpeg).decode() if jpeg else None
+
+
+@router.get("/photo", response_model=dict)
+def get_photo(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    row = db.get(CitizenPhoto, citizen.id)
+    return {"photo": _photo_url(row.jpeg if row else None)}
+
+
+@router.post("/photo", response_model=dict)
+async def put_photo(request: Request, file: UploadFile = File(...),
+                    citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    from ..photos import MAX_UPLOAD, photo_from_upload
+    jpeg = photo_from_upload(await file.read(MAX_UPLOAD + 1))
+    row = db.get(CitizenPhoto, citizen.id)
+    if row:
+        row.jpeg, row.updated_at = jpeg, datetime.now(timezone.utc).replace(tzinfo=None)
+    else:
+        db.add(CitizenPhoto(citizen_id=citizen.id, jpeg=jpeg))
+    write_audit(db, user_id=citizen.user_id, role="citizen", action="profile.photo_changed",
+                request=request, target_citizen_id=citizen.id)
+    db.commit()
+    return {"photo": _photo_url(jpeg)}
+
+
+@router.delete("/photo", response_model=dict)
+def delete_photo(request: Request, citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    row = db.get(CitizenPhoto, citizen.id)
+    if row:
+        db.delete(row)
+        write_audit(db, user_id=citizen.user_id, role="citizen", action="profile.photo_removed",
+                    request=request, target_citizen_id=citizen.id)
+        db.commit()
+    return {"photo": None}
+
+
 @router.get("/health-card")
 def health_card(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db),
                 request: Request = None):
-    """Download a wallet-style CareMyBit card (PDF) with QR + key details."""
+    """Download the two-sided CareMyBit health card (PDF): front, back, and a print sheet."""
     address = db.query(Address).filter(Address.citizen_id == citizen.id).first()
     emergency = db.query(EmergencyContact).filter(EmergencyContact.citizen_id == citizen.id).first()
-    pdf = services.health_card_pdf(citizen, address, emergency)
+    allergies = [a.allergen for a in db.query(Allergy).filter(Allergy.citizen_id == citizen.id)]
+    photo = db.get(CitizenPhoto, citizen.id)
+    from ..healthcard import health_card_pdf
+    pdf = health_card_pdf(citizen, address=address, emergency=emergency, allergies=allergies,
+                          photo=photo.jpeg if photo else None)
     write_audit(db, user_id=citizen.user_id, role="citizen", action="health_card.downloaded",
                 request=request, target_citizen_id=citizen.id)
     return Response(content=pdf, media_type="application/pdf",

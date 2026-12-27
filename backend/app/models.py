@@ -15,6 +15,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -131,6 +132,15 @@ class Citizen(Base):
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
     user: Mapped[User] = relationship()
+
+
+class CitizenPhoto(Base):
+    """The patient's own photo for the health card and the hospital desk: a JPEG
+    re-drawn by the server (no metadata), at most 480 x 600 px."""
+    __tablename__ = "citizen_photos"
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), primary_key=True)
+    jpeg: Mapped[bytes] = mapped_column(LargeBinary)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
 class Address(Base):

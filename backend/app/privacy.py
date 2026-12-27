@@ -247,6 +247,10 @@ def export_zip(db: Session, citizen: Citizen) -> str:
         if skipped:
             data["files_not_included"] = {"files": skipped,
                                           "why": "Missing from storage or over the download size limit. Download them one by one in the app."}
+        from .models import CitizenPhoto
+        photo = db.get(CitizenPhoto, citizen.id)
+        if photo:
+            z.writestr("photo.jpg", photo.jpeg)
         z.writestr("my-data.json", json.dumps(data, indent=2, ensure_ascii=False, default=str))
         z.writestr("summary.html", summary_html(data))
         z.writestr("README.txt", README)

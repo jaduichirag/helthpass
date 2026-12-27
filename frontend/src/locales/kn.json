@@ -453,5 +453,19 @@
 "{a} of {b} free": "{b}ರಲ್ಲಿ {a} ಖಾಲಿ",
 "{n} beds": "{n} ಹಾಸಿಗೆಗಳು",
 "{n} free": "{n} ಖಾಲಿ",
-"Give beds, move patients between beds, mark beds clean": "ಹಾಸಿಗೆ ನೀಡುವುದು, ರೋಗಿಗಳ ಹಾಸಿಗೆ ಬದಲಿಸುವುದು, ಹಾಸಿಗೆ ಸ್ವಚ್ಛ ಎಂದು ಗುರುತಿಸುವುದು"
+"Give beds, move patients between beds, mark beds clean": "ಹಾಸಿಗೆ ನೀಡುವುದು, ರೋಗಿಗಳ ಹಾಸಿಗೆ ಬದಲಿಸುವುದು, ಹಾಸಿಗೆ ಸ್ವಚ್ಛ ಎಂದು ಗುರುತಿಸುವುದು",
+"Add photo": "ಫೋಟೋ ಸೇರಿಸಿ",
+"Change photo": "ಫೋಟೋ ಬದಲಿಸಿ",
+"It appears on your health card and next to your name when a hospital opens your file, so staff can see it's you. Face the camera on a plain background, without sunglasses or a cap.": "ಇದು ನಿಮ್ಮ ಹೆಲ್ತ್ ಕಾರ್ಡ್‌ನಲ್ಲಿ ಮತ್ತು ಆಸ್ಪತ್ರೆ ನಿಮ್ಮ ಫೈಲ್ ತೆರೆದಾಗ ನಿಮ್ಮ ಹೆಸರಿನ ಪಕ್ಕ ಕಾಣುತ್ತದೆ, ಅದು ನೀವೇ ಎಂದು ಸಿಬ್ಬಂದಿ ನೋಡಬಹುದು. ಸರಳ ಹಿನ್ನೆಲೆಯಲ್ಲಿ ಕ್ಯಾಮೆರಾ ನೋಡಿ, ಕನ್ನಡಕ ಅಥವಾ ಟೋಪಿ ಇಲ್ಲದೆ.",
+"JPG, PNG or WebP, up to 8 MB. It is cropped to passport shape and any location data in the file is removed.": "JPG, PNG ಅಥವಾ WebP, 8 MB ವರೆಗೆ. ಇದನ್ನು ಪಾಸ್‌ಪೋರ್ಟ್ ಆಕಾರಕ್ಕೆ ಕತ್ತರಿಸಲಾಗುತ್ತದೆ ಮತ್ತು ಫೈಲ್‌ನ ಸ್ಥಳ ಮಾಹಿತಿ ತೆಗೆಯಲಾಗುತ್ತದೆ.",
+"No photo": "ಫೋಟೋ ಇಲ್ಲ",
+"Patient photo": "ರೋಗಿಯ ಫೋಟೋ",
+"Photo for your health card": "ಹೆಲ್ತ್ ಕಾರ್ಡ್‌ಗಾಗಿ ಫೋಟೋ",
+"Photo saved. Download your card again to get it with the new photo.": "ಫೋಟೋ ಉಳಿಸಲಾಗಿದೆ. ಹೊಸ ಫೋಟೋದೊಂದಿಗೆ ಕಾರ್ಡ್ ಪಡೆಯಲು ಮತ್ತೆ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ.",
+"Remove your photo?": "ನಿಮ್ಮ ಫೋಟೋ ತೆಗೆಯಬೇಕೆ?",
+"Saving…": "ಉಳಿಸಲಾಗುತ್ತಿದೆ…",
+"Take a selfie": "ಸೆಲ್ಫಿ ತೆಗೆಯಿರಿ",
+"Two-sided card: front, back, and a sheet to print at home": "ಎರಡು ಬದಿಯ ಕಾರ್ಡ್: ಮುಂಭಾಗ, ಹಿಂಭಾಗ ಮತ್ತು ಮನೆಯಲ್ಲಿ ಮುದ್ರಿಸಲು ಒಂದು ಹಾಳೆ",
+"Upload photo": "ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ",
+"Your photo": "ನಿಮ್ಮ ಫೋಟೋ"
 }

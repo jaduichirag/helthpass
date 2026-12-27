@@ -20,6 +20,7 @@ function greeting() {
 export function CitizenDashboard() {
   const q = useData("/citizens/dashboard");
   const qr = useData("/citizens/qr");
+  const photo = useData("/citizens/photo");
   const tl = useData("/citizens/timeline");
   const access = useData("/care-access/mine");
   const notes = useData("/citizens/notifications");
@@ -68,7 +69,9 @@ export function CitizenDashboard() {
         <div className="hcard">
           <div className="hcard-top"><span className="hcard-brand"><BrandMark size={15} /> CareMyBit</span><span className="hcard-chip">{t("Health card")}</span></div>
           <div className="hcard-body">
-            <div>
+            {photo.data?.photo ? <img className="hcard-photo" src={photo.data.photo} alt="" />
+              : photo.data && <Link to="/profile#photo" className="hcard-photo add">{t("Add photo")}</Link>}
+            <div style={{ flex: 1, minWidth: 0 }}>
               <div className="hcard-name">{d.profile.name}</div>
               <div className="hcard-id">{d.profile.healthpass_id}</div>
               <div className="hcard-meta">
@@ -80,6 +83,7 @@ export function CitizenDashboard() {
             {qr.data?.qr_image && <img className="hcard-qr" src={qr.data.qr_image} alt="CareMyBit QR code" />}
           </div>
           <button className="hcard-dl" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>{t("Download card (PDF)")}</button>
+          <span className="hcard-note">{t("Two-sided card: front, back, and a sheet to print at home")}</span>
         </div>
 
         <div className="tiles">
@@ -131,8 +135,54 @@ export function CitizenDashboard() {
   );
 }
 
+// The patient's photo: on the health card, and next to their name at the hospital desk.
+function PhotoCard({ photo, onChange }) {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const pick = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setBusy(true); setMsg(null);
+    try {
+      const fd = new FormData(); fd.append("file", file);
+      const r = await api.upload("/citizens/photo", fd);
+      onChange(r.photo); setMsg({ ok: true, text: t("Photo saved. Download your card again to get it with the new photo.") });
+    } catch (x) { setMsg({ ok: false, text: x.message }); }
+    setBusy(false);
+  };
+  const remove = async () => {
+    if (!window.confirm(t("Remove your photo?"))) return;
+    try { await api.del("/citizens/photo"); onChange(null); setMsg(null); } catch (x) { setMsg({ ok: false, text: x.message }); }
+  };
+  return (
+    <div className="card photo-card" id="photo" style={{ marginTop: 16 }}>
+      <div className="photo-frame">{photo ? <img src={photo} alt={t("Your photo")} /> : <span>{t("No photo")}</span>}</div>
+      <div className="photo-main">
+        <h3 style={{ marginTop: 0 }}>{t("Photo for your health card")}</h3>
+        <p className="muted small">{t("It appears on your health card and next to your name when a hospital opens your file, so staff can see it's you. Face the camera on a plain background, without sunglasses or a cap.")}</p>
+        {msg && <div className={msg.ok ? "success" : "error"} style={{ margin: "8px 0" }}>{msg.text}</div>}
+        <div className="row tight" style={{ flexWrap: "wrap" }}>
+          <label className={`btn ${busy ? "disabled" : ""}`}>
+            {busy ? t("Saving…") : photo ? t("Change photo") : t("Upload photo")}
+            <input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={busy} onChange={pick} />
+          </label>
+          <label className={`btn ghost mobile-only ${busy ? "disabled" : ""}`}>
+            {t("Take a selfie")}
+            <input type="file" accept="image/*" capture="user" hidden disabled={busy} onChange={pick} />
+          </label>
+          {photo && <button className="btn ghost danger-text" onClick={remove}>{t("Remove")}</button>}
+        </div>
+        <p className="muted small" style={{ marginBottom: 0 }}>{t("JPG, PNG or WebP, up to 8 MB. It is cropped to passport shape and any location data in the file is removed.")}</p>
+      </div>
+    </div>
+  );
+}
+
 export function Profile() {
   const q = useData("/citizens/profile");
+  const ph = useData("/citizens/photo");
+  const photo = ph.data?.photo || null;
   const [form, setForm] = useState(null);
   const [msg, setMsg] = useState(null);
   if (q.loading || q.error) return <><PageTitle title="Profile" /><Loading q={q} /></>;
@@ -149,7 +199,8 @@ export function Profile() {
       <PageTitle title="Profile" />
       {msg && <div className={msg.ok ? "success" : "error"}>{msg.text}</div>}
       <div className="card patient-head">
-        <div className="ph-avatar">{`${(p.first_name || "?")[0]}${(p.last_name || "")[0] || ""}`.toUpperCase()}</div>
+        {photo ? <img className="ph-avatar photo" src={photo} alt="" />
+          : <div className="ph-avatar">{`${(p.first_name || "?")[0]}${(p.last_name || "")[0] || ""}`.toUpperCase()}</div>}
         <div className="ph-main">
           <h1>{p.first_name} {p.last_name || ""}</h1>
           <div className="ph-id">{p.healthpass_id}</div>
@@ -160,6 +211,8 @@ export function Profile() {
           </div>
         </div>
       </div>
+
+      <PhotoCard photo={photo} onChange={(v) => ph.setData({ photo: v })} />
 
       <div className="card section-gap-sm" style={{ marginTop: 16 }}>
         <h3>Personal details</h3>

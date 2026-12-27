@@ -311,6 +311,10 @@ def patient_profile(
     otp_to = guardians.mask(guardians.contact_mobile(db, citizen))
     family = {"looked_after_by": looked_after, "otp_goes_to": otp_to,
               "own_phone": guardians.has_phone(db, citizen)}
+    from ..models import CitizenPhoto
+    from .citizens import _photo_url
+    ph = db.get(CitizenPhoto, citizen.id)
+    photo = _photo_url(ph.jpeg if ph else None)   # the patient's own photo, to check who is at the desk
     if current.role == "receptionist":
         # The front desk sees who the patient is and their appointments here, never medical records.
         write_audit(db, user_id=current.id, role=current.role, action="patient.profile.viewed:front-desk",
@@ -319,7 +323,7 @@ def patient_profile(
         prof.pop("insurance_info", None)
         empty = {k: [] for k in ("diseases", "prescriptions", "surgeries", "reports", "vaccinations", "certificates",
                                  "allergies", "visits", "documents", "vitals", "admissions", "referrals", "scans")}
-        return {"profile": prof, "age": _age(citizen.dob), "front_desk": True, **empty, "family": family,
+        return {"profile": prof, "photo": photo, "age": _age(citizen.dob), "front_desk": True, **empty, "family": family,
                 "access": {"full_access": grant is not None, "grant": care_access.serialize(db, grant) if grant else None,
                            "hidden_records": 0, "hospital_name": hospital.hospital_name}}
     full = grant is not None
@@ -359,6 +363,7 @@ def patient_profile(
     documents = visible(q(Document).order_by(Document.created_date.desc()))
     result = {
         "profile": schemas.CitizenProfile.model_validate(citizen).model_dump(),
+        "photo": photo,
         "age": _age(citizen.dob),
         "diseases": dump(schemas.DiseaseSchema, q(Disease)),
         "prescriptions": dump(schemas.PrescriptionSchema, q(Prescription)),

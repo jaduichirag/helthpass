@@ -453,5 +453,19 @@
 "{a} of {b} free": "{b}లో {a} ఖాళీ",
 "{n} beds": "{n} పడకలు",
 "{n} free": "{n} ఖాళీ",
-"Give beds, move patients between beds, mark beds clean": "పడకలు ఇవ్వడం, రోగుల పడకలు మార్చడం, పడకలను శుభ్రంగా గుర్తించడం"
+"Give beds, move patients between beds, mark beds clean": "పడకలు ఇవ్వడం, రోగుల పడకలు మార్చడం, పడకలను శుభ్రంగా గుర్తించడం",
+"Add photo": "ఫోటో జోడించండి",
+"Change photo": "ఫోటో మార్చండి",
+"It appears on your health card and next to your name when a hospital opens your file, so staff can see it's you. Face the camera on a plain background, without sunglasses or a cap.": "ఇది మీ హెల్త్ కార్డుపై, ఆసుపత్రి మీ ఫైల్ తెరిచినప్పుడు మీ పేరు పక్కన కనిపిస్తుంది, మీరేనని సిబ్బంది చూడగలరు. సాదా నేపథ్యంలో కెమెరా వైపు చూడండి, కళ్లద్దాలు లేదా టోపీ లేకుండా.",
+"JPG, PNG or WebP, up to 8 MB. It is cropped to passport shape and any location data in the file is removed.": "JPG, PNG లేదా WebP, 8 MB వరకు. దీన్ని పాస్‌పోర్ట్ ఆకారంలో కత్తిరిస్తారు, ఫైల్‌లోని లొకేషన్ సమాచారం తీసివేయబడుతుంది.",
+"No photo": "ఫోటో లేదు",
+"Patient photo": "రోగి ఫోటో",
+"Photo for your health card": "హెల్త్ కార్డు కోసం ఫోటో",
+"Photo saved. Download your card again to get it with the new photo.": "ఫోటో సేవ్ అయింది. కొత్త ఫోటోతో కార్డు కోసం మళ్లీ డౌన్‌లోడ్ చేయండి.",
+"Remove your photo?": "మీ ఫోటో తీసివేయాలా?",
+"Saving…": "సేవ్ చేస్తోంది…",
+"Take a selfie": "సెల్ఫీ తీయండి",
+"Two-sided card: front, back, and a sheet to print at home": "రెండు వైపుల కార్డు: ముందు, వెనుక, ఇంట్లో ప్రింట్ చేయడానికి ఒక షీట్",
+"Upload photo": "ఫోటో అప్‌లోడ్ చేయండి",
+"Your photo": "మీ ఫోటో"
 }
