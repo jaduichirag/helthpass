@@ -3,22 +3,39 @@ import { MobileInput, toMobile } from "../mobile";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { api, getSession } from "../api";
 import { useAuth } from "../auth";
-import { Badge, Logo, LangPicker } from "../components";
+import { Badge, Logo, LangPicker, Icon } from "../components";
 import { t, tx } from "../i18n";
 import { usePublicConfig } from "../hooks";
 import { DASHBOARD_PATH } from "./landing";
 import { QrScanner, ScanButton } from "../qr/QrScanner";
 import { parseScan } from "../qr/parse";
 
+// The panel beside every sign-in screen: what CareMyBit is, in three lines.
+function BrandPanel() {
+  return (
+    <aside className="l2-panel" aria-label="CareMyBit">
+      <Logo light />
+      <div className="l2-pitch">
+        <h1>{t("Every bit of your health, in one place.")}</h1>
+        <ul>
+          <li><span><Icon name="records" size={20} /></span><div><b>{t("All your records together")}</b><small>{t("Prescriptions, reports, scans and certificates from every hospital you visit.")}</small></div></li>
+          <li><span><Icon name="shield" size={20} /></span><div><b>{t("You decide who sees them")}</b><small>{t("A hospital opens your history only after you approve, and every look is logged.")}</small></div></li>
+          <li><span><Icon name="family" size={20} /></span><div><b>{t("Look after your family")}</b><small>{t("Medicine reminders for elders and vaccine reminders for children.")}</small></div></li>
+        </ul>
+      </div>
+      <div className="l2-foot">{t("Available in 11 Indian languages")}</div>
+    </aside>
+  );
+}
+
 function AuthShell({ children }) {
   return (
-    <div className="auth-wrap">
-      <div className="auth-card">
-        <div className="auth-lang"><LangPicker /></div>
-        <div className="auth-brand"><Logo /><small>{t("Every bit of your health, in one place.")}</small></div>
-        {children}
-      </div>
-      <Link to="/" className="auth-back">← {t("Back to home")}</Link>
+    <div className="l2">
+      <BrandPanel />
+      <main className="l2-main">
+        <div className="l2-top"><Link to="/" className="auth-back">← {t("Back to home")}</Link><LangPicker /></div>
+        <div className="l2-card auth-card">{children}</div>
+      </main>
     </div>
   );
 }
@@ -150,27 +167,28 @@ export function Login() {
     login(data); nav(DASHBOARD_PATH[data.role] || "/");
   };
   return (
-    <div className="login-page">
-      <header className="login-top">
-        <div>
-          <Link to="/" className="login-brand">Care<span>My</span>Bit</Link>
-          <div className="login-tag">{t("Every bit of your health, in one place.")}</div>
+    <div className="l2">
+      <BrandPanel />
+      <main className="l2-main">
+        <div className="l2-top"><Link to="/" className="auth-back">← {t("Back to home")}</Link><LangPicker /></div>
+        <div className="l2-card">
+          <h2 className="l2-hello">{t("Welcome back")}</h2>
+          <p className="muted">{t("Log in to CareMyBit.")}</p>
+          {note && <div className="success login-note" role="status">{note}</div>}
+          <div className="l2-switch" role="tablist" aria-label={t("Who is logging in")}>
+            <button type="button" role="tab" aria-selected={side === "patient"} className={side === "patient" ? "on" : ""} onClick={() => setSide("patient")}>
+              <Icon name="heart" size={17} />{t("Patient")}</button>
+            <button type="button" role="tab" aria-selected={side === "staff"} className={side === "staff" ? "on" : ""} onClick={() => setSide("staff")}>
+              <Icon name="building" size={17} />{t("Hospital staff")}</button>
+          </div>
+          <div className={`l2-forms show-${side}`}>
+            {side === "patient" ? <PatientLogin onDone={done} setNote={setNote} /> : <StaffLogin onDone={done} />}
+          </div>
         </div>
-        <LangPicker />
-      </header>
-      {note && <div className="success login-note" role="status">{note}</div>}
-      <div className="login-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={side === "patient"} className={side === "patient" ? "on" : ""} onClick={() => setSide("patient")}>{t("Patient")}</button>
-        <button type="button" role="tab" aria-selected={side === "staff"} className={side === "staff" ? "on" : ""} onClick={() => setSide("staff")}>{t("Hospital staff")}</button>
-      </div>
-      <main className={`login-split show-${side}`}>
-        <PatientLogin onDone={done} setNote={setNote} />
-        <StaffLogin onDone={done} />
+        <div className="login-below">
+          {t("Checking a certificate?")} <Link to="/verify">{t("Verify a certificate")}</Link>
+        </div>
       </main>
-      <div className="login-below">
-        {t("Checking a certificate?")} <Link to="/verify">{t("Verify a certificate")}</Link>
-        <span aria-hidden="true">·</span><Link to="/">{t("Back to home")}</Link>
-      </div>
     </div>
   );
 }

@@ -1,0 +1,278 @@
+// The patient's home screen: what needs them today (their own and their family's
+// medicines, children's vaccines, access requests), their health card, and the
+// essentials at a glance.
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { api } from "../api";
+import { useData } from "../hooks";
+import { t, locale } from "../i18n";
+import { PageTitle, PageLoader, Modal, BrandMark, GettingStarted, Icon, refreshCounts } from "../components";
+import { MyCarers, Avatar } from "./family";
+import { GivenForm, hhmm } from "./familycare";
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 12 ? t("Good morning") : h < 17 ? t("Good afternoon") : t("Good evening");
+}
+const when = (v) => new Date(String(v).match(/Z|[+-]\d\d:\d\d$/) ? v : `${v}Z`);
+const day = (iso) => new Date(iso + "T00:00:00").toLocaleDateString(locale(), { day: "numeric", month: "long" });
+const shortDate = (v) => new Date(v).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
+
+const KIND = {
+  visit: ["visit", "Visit", "blue"], prescription: ["pill", "Prescription", "teal"], surgery: ["care", "Surgery", "violet"],
+  report: ["flask", "Report", "green"], diagnosis: ["alert", "Diagnosis", "red"], certificate: ["cert", "Certificate", "green"],
+  vaccination: ["syringe", "Vaccination", "amber"], document: ["records", "Document", "amber"], vitals: ["care", "Vitals", "blue"],
+  admission: ["bed", "Admission", "violet"], discharge: ["bed", "Discharge", "violet"], referral: ["share", "Referral", "blue"],
+  scan: ["scan", "Scan", "blue"],
+};
+
+// One thing that needs the patient, with its own buttons.
+function Need({ tone, icon, who, title, sub, children }) {
+  return (
+    <li className={`need ${tone}`}>
+      {who ? <Avatar name={who} size={42} /> : <span className="need-ico"><Icon name={icon} size={20} /></span>}
+      <div className="need-main"><b>{title}</b>{sub && <small>{sub}</small>}</div>
+      {children && <div className="need-acts">{children}</div>}
+    </li>
+  );
+}
+
+function HealthCardModal({ d, qr, onClose }) {
+  return (
+    <Modal title={t("My health card")} onClose={onClose}>
+      <div className="card-modal">
+        {qr ? <img src={qr} alt={t("CareMyBit QR code")} /> : <PageLoader />}
+        <b>{d.profile.name}</b>
+        <span className="mono">{d.profile.healthpass_id}</span>
+        <p className="muted small">{t("Show this at any hospital. Staff scan it to find you; they still need your approval to see your records.")}</p>
+        <button className="btn btn-block" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}><Icon name="download" size={17} />{t("Download card (PDF)")}</button>
+      </div>
+    </Modal>
+  );
+}
+
+export function CitizenDashboard() {
+  const [params, setParams] = useSearchParams();
+  const q = useData("/citizens/dashboard");
+  const qr = useData("/citizens/qr");
+  const photo = useData("/citizens/photo");
+  const tl = useData("/citizens/timeline");
+  const access = useData("/care-access/mine");
+  const ap = useData("/appointments/mine");
+  const del = useData("/citizens/me/deletion");
+  const med = useData("/family/care/medicines");
+  const vax = useData("/family/care/vaccines");
+  const sum = useData("/family/care/summary");
+  const [given, setGiven] = useState(null);
+  const [err, setErr] = useState("");
+  if (q.loading || q.error) return <>{q.error ? <><PageTitle title="Home" /><div className="error">{q.error}</div></> : <PageLoader />}</>;
+  const d = q.data;
+  const first = (d.profile.name || "").split(" ")[0];
+  const showCard = params.get("card") === "1";
+  const closeCard = () => setParams({}, { replace: true });
+
+  // ---- what needs the patient today
+  const people = med.data?.people || [];
+  const doses = people.flatMap((p) => p.today.filter((x) => x.status === "missed" || x.status === "due").map((x) => ({ ...x, who: p })));
+  const vaxNow = (vax.data?.children || []).flatMap((c) => c.plan.filter((x) => ["overdue", "due", "soon"].includes(x.status)).map((x) => ({ ...x, who: c })));
+  const pending = (access.data || []).filter((g) => g.status === "pending" && g.method === "app");
+  const withAccess = (access.data || []).filter((g) => g.status === "active");
+  const mark = async (x, status) => {
+    setErr("");
+    try { await api.post(`/family/care/medicines/${x.reminder_id}/dose`, { slot: x.slot, status }); med.reload(); refreshCounts(); }
+    catch (e) { setErr(e.message); }
+  };
+  const upcoming = (ap.data?.appointments || []).filter((a) => ["scheduled", "waiting", "in_consultation"].includes(a.status)
+    && when(a.scheduled_at) > Date.now() - 12 * 3600e3).sort((a, b) => when(a.scheduled_at) - when(b.scheduled_at));
+  const followUps = ap.data?.follow_ups || [];
+  const cancel = async (a) => {
+    if (!window.confirm(t("Cancel this appointment? The hospital is told."))) return;
+    try { await api.post(`/appointments/mine/${a.id}/cancel`, {}); ap.reload(); } catch (e) { setErr(e.message); }
+  };
+  const needCount = doses.length + vaxNow.filter((x) => x.status !== "soon" || x.days <= 7).length + pending.length + (d.emergency_profile_complete ? 0 : 1);
+  const whoName = (p) => (p.relation === "You" ? t("You") : p.first_name);
+  const doseTitle = (x) => (x.who.relation === "You"
+    ? (x.status === "missed" ? t("You missed {medicine}", { medicine: [x.medicine, x.dose].filter(Boolean).join(" ") }) : t("Time for {medicine}", { medicine: [x.medicine, x.dose].filter(Boolean).join(" ") }))
+    : (x.status === "missed" ? t("{name} missed {medicine}", { name: x.who.first_name, medicine: [x.medicine, x.dose].filter(Boolean).join(" ") })
+      : t("{name}: time for {medicine}", { name: x.who.first_name, medicine: [x.medicine, x.dose].filter(Boolean).join(" ") })));
+  const vaxTitle = (x) => (x.status === "soon" ? t("{name}'s {vaccine} vaccine is due in {n} days", { name: x.who.first_name, vaccine: t(x.vaccine), n: x.days })
+    : x.status === "due" ? t("{name}'s {vaccine} vaccine is due now", { name: x.who.first_name, vaccine: t(x.vaccine) })
+      : t("{name}'s {vaccine} vaccine is overdue", { name: x.who.first_name, vaccine: t(x.vaccine) }));
+
+  // ---- my health
+  const me = (sum.data?.people || []).find((p) => p.relation === "You");
+  const mine = people.find((p) => p.relation === "You");
+  const myMeds = mine?.reminders?.length ? mine.reminders.map((r) => ({ name: [r.medicine, r.dose].filter(Boolean).join(" "), when: r.times.map(hhmm).join(" · "), sub: r.instructions }))
+    : (mine?.suggestions || []).map((s) => ({ name: [s.medicine, s.dose].filter(Boolean).join(" "), when: s.frequency, sub: t("No reminder yet") }));
+  // ---- family
+  const fam = (sum.data?.people || []).filter((p) => p.relation !== "You");
+  const famStatus = (p) => {
+    const m = people.find((x) => x.citizen_id === p.citizen_id);
+    const missed = (m?.today || []).filter((x) => x.status === "missed").length;
+    const v = vaxNow.find((x) => x.who.citizen_id === p.citizen_id);
+    if (missed) return ["bad", t("{n} doses not marked", { n: missed })];
+    if (v) return ["warn", v.status === "soon" ? t("Vaccine in {n} days", { n: v.days }) : t("Vaccine due")];
+    if (p.scope === "emergency") return ["", t("Shares emergency details")];
+    if (p.scope === "summary") return ["", t("Shares a summary")];
+    if (m?.today?.length) return ["ok", t("Today's doses on track")];
+    return ["", t("All up to date")];
+  };
+  const recent = (tl.data || []).slice(0, 5);
+
+  return (
+    <div className="home">
+      <MyCarers compact />
+      {del.data?.scheduled && (
+        <div className="alert-strip danger-strip">
+          <div><b>{t("Your account is closed")}</b>{del.data.keep_forever ? `. ${t("Your records are kept permanently.")}` : ` ${t("and will be deleted on {date}.", { date: new Date(del.data.delete_on).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" }) })}`}</div>
+          <Link className="btn" to="/my-data">{t("Keep my account")}</Link>
+        </div>
+      )}
+
+      <div className="home-head">
+        <div>
+          <div className="muted">{new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>
+          <h1>{greeting()}, {first}</h1>
+          <p>{needCount ? t("{n} things need you today. Everything else is up to date.", { n: needCount }) : t("Nothing needs you today. Everything is up to date.")}</p>
+        </div>
+        <div className="home-acts">
+          <Link className="btn ghost" to="/documents"><Icon name="plus" size={17} />{t("Add a record")}</Link>
+          <Link className="btn" to="/sharing"><Icon name="share" size={17} />{t("Share with a doctor")}</Link>
+        </div>
+      </div>
+
+      <GettingStarted role="citizen" />
+      {err && <div className="error">{err}</div>}
+
+      <div className="home-grid">
+        <section className="card needs span2" aria-labelledby="h-needs">
+          <div className="card-head"><h2 id="h-needs">{t("Needs you today")}</h2>{needCount > 0 && <span className="count-pill">{needCount}</span>}
+            <Link to="/family" className="more">{t("Family")}</Link></div>
+          <ul className="need-list">
+            {pending.map((g) => (
+              <Need key={"a" + g.id} tone="warn" icon="shield" title={t("{hospital} wants to see your full medical history", { hospital: g.hospital_name })} sub={g.reason}>
+                <Link className="btn sm" to="/sharing">{t("Review")}</Link>
+              </Need>
+            ))}
+            {doses.map((x) => (
+              <Need key={"d" + x.reminder_id + x.slot} tone={x.status === "missed" ? "bad" : "warn"} who={x.who.name} title={doseTitle(x)}
+                sub={[hhmm(x.slot), x.instructions, x.who.relation !== "You" && t(x.who.relation)].filter(Boolean).join(" · ")}>
+                <button className="btn sm" onClick={() => mark(x, "taken")}>{t("Mark taken")}</button>
+                <button className="btn sm ghost" onClick={() => mark(x, "skipped")}>{t("Skip")}</button>
+              </Need>
+            ))}
+            {vaxNow.map((x) => (
+              <Need key={"v" + x.who.citizen_id + x.code} tone={x.status === "overdue" ? "bad" : "warn"} who={x.who.name} title={vaxTitle(x)}
+                sub={[t("Due {date}", { date: day(x.due_date) }), x.note && t(x.note), t(x.who.relation)].filter(Boolean).join(" · ")}>
+                <button className="btn sm ghost" onClick={() => setGiven(x)}>{t("Mark given")}</button>
+              </Need>
+            ))}
+            {!d.emergency_profile_complete && (
+              <Need tone="info" icon="heart" title={t("Finish your emergency profile")} sub={t("Add an emergency contact so doctors can reach your family.")}>
+                <Link className="btn sm ghost" to="/emergency">{t("Complete")}</Link>
+              </Need>
+            )}
+            {!needCount && <li className="need ok"><span className="need-ico"><Icon name="check" size={20} /></span><div className="need-main"><b>{t("All done for today")}</b><small>{t("Medicines, vaccines and requests are all up to date.")}</small></div></li>}
+          </ul>
+          {(upcoming.length > 0 || followUps.length > 0) && (
+            <ul className="need-list appts">
+              {upcoming.slice(0, 2).map((a) => (
+                <Need key={"p" + a.id} tone="plain" icon="calendar"
+                  title={t("Appointment {when}", { when: when(a.scheduled_at).toLocaleString(locale(), { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) })}
+                  sub={[a.doctor?.name, a.hospital_name, a.token_number && a.status === "waiting" && t("Token {n}", { n: a.token_number })].filter(Boolean).join(" · ")}>
+                  {a.status === "scheduled" && <button className="btn sm ghost" onClick={() => cancel(a)}>{t("Cancel")}</button>}
+                </Need>
+              ))}
+              {followUps.slice(0, 2).map((f, i) => (
+                <Need key={"f" + i} tone="plain" icon="calendar" title={t("Follow-up on {date}", { date: day(f.date) })} sub={[f.doctor, f.hospital_name].filter(Boolean).join(" · ")} />
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="hc" aria-label={t("Health card")}>
+          <div className="hc-top"><span className="hc-brand"><BrandMark size={15} /> CareMyBit</span><span className="hc-chip">{t("Health card")}</span></div>
+          <div className="hc-who">
+            {photo.data?.photo ? <img className="hc-photo" src={photo.data.photo} alt="" />
+              : <Link to="/profile#photo" className="hc-photo add">{t("Add photo")}</Link>}
+            <div><div className="hc-name">{d.profile.name}</div><div className="hc-id">{d.profile.healthpass_id}</div></div>
+          </div>
+          <div className="hc-facts">
+            <div><small>{t("Blood")}</small><b>{d.profile.blood_group || "—"}</b></div>
+            <div><small>{t("Age")}</small><b>{d.profile.age ?? "—"}</b></div>
+            <div><small>{t("Donor")}</small><b>{me ? (me.organ_donor ? t("Yes") : t("No")) : "—"}</b></div>
+          </div>
+          <div className="hc-acts">
+            <button className="hc-btn main" onClick={() => setParams({ card: "1" }, { replace: true })}>{t("Show QR")}</button>
+            <button className="hc-btn" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>{t("Download PDF")}</button>
+          </div>
+        </section>
+
+        <section className="card" aria-labelledby="h-health">
+          <div className="card-head"><h2 id="h-health">{t("My health")}</h2><Link to="/diseases" className="more">{t("Details")}</Link></div>
+          <div className="lbl">{t("Conditions")}</div>
+          {d.active_diseases.length ? <div className="chips">{d.active_diseases.map((n) => <span key={n}>{n}</span>)}</div>
+            : <p className="muted small">{t("None recorded.")}</p>}
+          <div className="lbl">{t("Allergies")}</div>
+          {me?.allergies?.length ? <div className="chips">{me.allergies.map((a) => <span key={a.allergen} className="red">{a.allergen}{a.severity ? ` · ${t(a.severity)}` : ""}</span>)}</div>
+            : <p className="muted small">{t("None recorded.")}</p>}
+        </section>
+
+        <section className="card" aria-labelledby="h-meds">
+          <div className="card-head"><h2 id="h-meds">{t("My medicines")}</h2><Link to="/family?tab=medicines" className="more">{t("Reminders")}</Link></div>
+          {myMeds.length ? (
+            <ul className="med-list">{myMeds.map((m, i) => (
+              <li key={i}><span className={`med-dot c${i % 4}`} /><div><b>{m.name}</b>{m.sub && <small>{m.sub}</small>}</div><span className="med-when">{m.when}</span></li>
+            ))}</ul>
+          ) : <p className="muted small">{t("No medicines right now. They appear here when a doctor writes a prescription.")}</p>}
+        </section>
+
+        <section className="card" aria-labelledby="h-fam">
+          <div className="card-head"><h2 id="h-fam">{t("My family")}</h2><Link to="/family" className="more">{t("Open")}</Link></div>
+          {fam.length ? (
+            <ul className="fam-list">{fam.map((p) => {
+              const [tone, text] = famStatus(p);
+              return (
+                <li key={p.citizen_id}>
+                  <span className="fam-av-wrap"><Avatar name={p.name} size={40} />{tone && <i className={`st ${tone}`} />}</span>
+                  <div><b>{p.first_name} · {t(p.relation)}{p.age != null ? `, ${p.age}` : ""}</b><small className={tone}>{text}</small></div>
+                </li>
+              );
+            })}</ul>
+          ) : <p className="muted small">{t("Add children or elders who have no phone, and connect relatives.")} <Link to="/family">{t("Add family member")}</Link></p>}
+        </section>
+
+        <section className="card span2" aria-labelledby="h-recent">
+          <div className="card-head"><h2 id="h-recent">{t("Recent records")}</h2><Link to="/history" className="more">{t("Full history")}</Link></div>
+          {recent.length ? (
+            <ul className="rec-list">{recent.map((e, i) => {
+              const [icon, label, tone] = KIND[e.kind] || ["records", e.kind, "blue"];
+              return (
+                <li key={i}>
+                  <span className={`rec-ico ${tone}`}><Icon name={icon} size={18} /></span>
+                  <div className="rec-main"><b>{e.title}</b><small>{[t(label), e.hospital, shortDate(e.date)].filter(Boolean).join(" · ")}</small></div>
+                  {e.kind === "scan" && e.ref_id ? <Link to={`/scans/${e.ref_id}`}>{t("View")}</Link> : <Link to={`/history?q=${encodeURIComponent(e.title)}`}>{t("View")}</Link>}
+                </li>
+              );
+            })}</ul>
+          ) : <p className="muted">{t("Nothing recorded yet. When a hospital treats you, it shows up here.")}</p>}
+        </section>
+
+        <section className="card" aria-labelledby="h-who">
+          <div className="card-head"><h2 id="h-who">{t("Who can see my records")}</h2></div>
+          {withAccess.length ? (
+            <div className="who amber"><Icon name="shield" size={22} /><div><b>{t("{n} hospitals can see them now", { n: withAccess.length })}</b>
+              <small>{withAccess.slice(0, 3).map((g) => g.hospital_name).join(", ")}</small></div></div>
+          ) : (
+            <div className="who"><Icon name="shield" size={22} /><div><b>{t("Only you right now")}</b><small>{t("No hospital has open access")}</small></div></div>
+          )}
+          <p className="muted small">{t("A hospital can only open your history after you approve it, and every look is logged.")}</p>
+          <div className="row tight"><Link to="/sharing">{t("Manage sharing")}</Link><Link to="/access-logs">{t("Access log")}</Link></div>
+        </section>
+      </div>
+
+      {showCard && <HealthCardModal d={d} qr={qr.data?.qr_image} onClose={closeCard} />}
+      {given && <GivenForm child={given.who} v={given} onClose={() => setGiven(null)} onDone={() => { setGiven(null); vax.reload(); refreshCounts(); }} />}
+    </div>
+  );
+}

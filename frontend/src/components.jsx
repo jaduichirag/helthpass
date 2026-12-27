@@ -82,6 +82,124 @@ const NAV = {
   ],
 };
 
+
+// Line icons for the menu, top bar and phone tab bar.
+const ICON = {
+  home: "M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
+  records: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
+  family: "M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM17 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15.5 16c2.5-.6 5.5.8 5.5 4",
+  shield: "M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6zM9 12l2 2 4-4",
+  bill: "M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M7 15h4",
+  gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 13a7.6 7.6 0 0 0 0-2l2-1.5-2-3.5-2.4 1a7 7 0 0 0-1.7-1L15 3.5h-4L10.7 6a7 7 0 0 0-1.7 1l-2.4-1-2 3.5 2 1.5a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.5 2.4-1a7 7 0 0 0 1.7 1l.3 2.5h4l.3-2.5a7 7 0 0 0 1.7-1l2.4 1 2-3.5z",
+  bell: "M6 16v-5a6 6 0 1 1 12 0v5l2 2H4zM10 21h4",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
+  card: "M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  heart: "M12 21s-7-4.5-9.3-9A5 5 0 0 1 12 6a5 5 0 0 1 9.3 6c-2.3 4.5-9.3 9-9.3 9z",
+  logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4",
+  patients: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
+  care: "M3 12h4l3-8 4 16 3-8h4",
+  building: "M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M8 7h4M8 11h4M8 15h4M2 21h20",
+  plug: "M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4",
+  check: "M20 6 9 17l-5-5",
+  chart: "M4 20V10M10 20V4M16 20v-7M22 20H2",
+  pill: "M10.5 20.5a4.95 4.95 0 0 1-7-7l6-6a4.95 4.95 0 0 1 7 7zM8.5 8.5l7 7",
+  syringe: "M18 2l4 4M15 5l4 4M4 20l3-3M7 17l-2-2 9-9 4 4-9 9zM10 10l2 2",
+  flask: "M9 3h6M10 3v6L4.5 18.5A2 2 0 0 0 6.2 21.5h11.6a2 2 0 0 0 1.7-3L14 9V3M7 15h10",
+  scan: "M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10M12 7v10",
+  cert: "M12 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM8.5 14 7 22l5-3 5 3-1.5-8",
+  visit: "M5 3v6a5 5 0 0 0 10 0V3M5 3H3M15 3h2M10 14v2a5 5 0 0 0 10 0v-3M20 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
+  calendar: "M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18M8 3v4M16 3v4",
+  plus: "M12 5v14M5 12h14",
+  share: "M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v13M7 8l5-5 5 5",
+  download: "M12 3v12M7 10l5 5 5-5M5 21h14",
+  alert: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+  sun: "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4",
+  noon: "M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v3M12 20v3M1 12h3M20 12h3",
+  moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
+  bed: "M3 18V6M3 13h18v5M21 13v-2a3 3 0 0 0-3-3h-7v5M7 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
+  print: "M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2M6 14h12v7H6z",
+};
+export function Icon({ name, size = 18, stroke = 2 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke}
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="ico"><path d={ICON[name] || ICON.records} /></svg>
+  );
+}
+const SECTION_ICON = { Patients: "patients", "Front desk": "patients", Care: "care", Billing: "bill", Hospital: "building",
+  Integration: "plug", Account: "gear", Verification: "check", Overview: "chart", Approvals: "check", Platform: "building", Oversight: "chart" };
+
+// Patients get six sections; the pages inside a section open under it.
+const CITIZEN_MENU = [
+  { to: "/dashboard", label: "Home", icon: "home" },
+  { to: "/history", label: "My records", icon: "records", kids: [["/history", "Medical history"], ["/documents", "Documents"],
+    ["/diseases", "Conditions"], ["/prescriptions", "Prescriptions"], ["/surgeries", "Surgeries"], ["/reports", "Reports"],
+    ["/vaccinations", "Vaccinations"], ["/certificates", "Certificates"], ["/emergency", "Emergency profile"]] },
+  { to: "/family", label: "Family", icon: "family", badge: "family" },
+  { to: "/sharing", label: "Sharing and privacy", icon: "shield", kids: [["/sharing", "Sharing"], ["/access-logs", "Access log"],
+    ["/my-data", "My data"], ["/security", "Security"]] },
+  { to: "/bills", label: "Bills", icon: "bill" },
+  { to: "/settings", label: "Settings", icon: "gear", kids: [["/profile", "Profile"], ["/notifications", "Notifications"],
+    ["/settings", "Settings"], ["/help", "Help"]] },
+];
+const inMenu = (m, path) => path === m.to || path.startsWith(m.to + "/") || (m.kids || []).some(([to]) => path === to || path.startsWith(to + "/"));
+
+// Unread notifications and missed family doses, for the bell and the Family badge.
+// Kept for a minute so moving between pages doesn't ask the server each time.
+let counts = { at: 0, data: null, user: null };
+function useCounts(session) {
+  const [c, setC] = useState(counts.user === session?.user_id ? counts.data : null);
+  useEffect(() => {
+    if (session?.role !== "citizen") return undefined;
+    let live = true;
+    const load = async (force) => {
+      if (!force && counts.user === session.user_id && Date.now() - counts.at < 60000) { setC(counts.data); return; }
+      try {
+        const [n, m] = await Promise.all([api.get("/citizens/notifications"), api.get("/family/care/medicines").catch(() => null)]);
+        const data = { unread: n.filter((x) => x.status === "unread").length,
+          family: (m?.people || []).filter((p) => p.relation !== "You").reduce((k, p) => k + p.today.filter((d) => d.status === "missed").length, 0) };
+        counts = { at: Date.now(), data, user: session.user_id };
+        if (live) setC(data);
+      } catch { /* the bell just shows no count */ }
+    };
+    load(false);
+    const on = () => load(true);
+    window.addEventListener("cmb:counts", on);
+    return () => { live = false; window.removeEventListener("cmb:counts", on); };
+  }, [session?.user_id]);
+  return c || {};
+}
+export const refreshCounts = () => { counts.at = 0; window.dispatchEvent(new Event("cmb:counts")); };
+
+// Search in the top bar: jumps to a page, or searches the patient's records.
+function TopSearch() {
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState(false);
+  const nav = useNavigate();
+  const pages = CITIZEN_MENU.flatMap((m) => (m.kids ? m.kids : [[m.to, m.label]]));
+  const s = q.trim().toLowerCase();
+  const hits = s ? pages.filter(([, l]) => t(l).toLowerCase().includes(s) || l.toLowerCase().includes(s)).slice(0, 5) : [];
+  const go = (to) => { setQ(""); setOpen(false); nav(to); };
+  useEffect(() => {
+    const key = (e) => { if (e.key === "/" && !/input|textarea|select/i.test(document.activeElement?.tagName)) { e.preventDefault(); document.getElementById("top-search")?.focus(); } };
+    window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key);
+  }, []);
+  return (
+    <form className="top-search" role="search" onSubmit={(e) => { e.preventDefault(); if (s) go(hits.length && !/\s/.test(s) && hits[0][1].toLowerCase().startsWith(s) ? hits[0][0] : `/history?q=${encodeURIComponent(q.trim())}`); }}>
+      <Icon name="search" />
+      <input id="top-search" value={q} onChange={(e) => { setQ(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)} placeholder={t("Search records, medicines, doctors…")} aria-label={t("Search")} autoComplete="off" />
+      <kbd>/</kbd>
+      {open && s && (
+        <div className="top-search-menu">
+          {hits.map(([to, l]) => <button type="button" key={to} onMouseDown={() => go(to)}><Icon name="records" size={16} />{t(l)}</button>)}
+          <button type="button" onMouseDown={() => go(`/history?q=${encodeURIComponent(q.trim())}`)}><Icon name="search" size={16} />{t("Search my records for “{q}”", { q: q.trim() })}</button>
+        </div>
+      )}
+    </form>
+  );
+}
+
 // Menu items that depend on the hospital's setup: [feature, permission].
 const NEEDS = {
   "/h/tv-screens": ["tv"], "/h/inpatients": ["inpatients"], "/h/beds": ["inpatients"], "/h/referrals": ["referrals"],
@@ -199,11 +317,14 @@ export function Layout({ children }) {
     return () => window.removeEventListener("online", on);
   }, [session?.role, session?.user_id]);
   const name = session?.name || ROLE_LABEL[session?.role] || "Account";
+  const citizen = session?.role === "citizen";
+  const c = useCounts(session);
+  const path = loc.pathname;
   return (
-    <div className={`app ${open ? "nav-open" : ""}`}>
+    <div className={`app ${open ? "nav-open" : ""} ${citizen ? "is-citizen" : "is-staff"}`}>
       <aside className="sidebar">
         <div className="sidebar-head">
-          <Logo />
+          <Logo light />
           <div className="portal-name">{t(PORTAL[session?.role] || "")}</div>
           {brand && (
             <div className="side-brand" style={{ "--brand": brand.color }} title={brand.name}>
@@ -212,10 +333,25 @@ export function Layout({ children }) {
             </div>
           )}
         </div>
-        <nav className="sidebar-nav">
-          {sections.map(([title, links]) => (
+        <nav className="sidebar-nav" aria-label={t("Main")}>
+          {citizen ? CITIZEN_MENU.map((m) => {
+            const on = inMenu(m, path);
+            const badge = m.badge && c[m.badge];
+            return (
+              <div key={m.to} className={`navgroup ${on ? "open" : ""}`}>
+                <NavLink to={m.to} className={"navlink top" + (on ? " active" : "")} aria-current={on ? "page" : undefined}>
+                  <Icon name={m.icon} />{t(m.label)}{badge ? <span className="nav-badge" aria-label={t("{n} need attention", { n: badge })}>{badge}</span> : null}
+                </NavLink>
+                {on && m.kids && (
+                  <div className="navkids">{m.kids.map(([to, label]) => (
+                    <NavLink key={to} to={to} className={({ isActive }) => "navkid" + (isActive ? " active" : "")}>{t(label)}</NavLink>
+                  ))}</div>
+                )}
+              </div>
+            );
+          }) : sections.map(([title, links]) => (
             <div key={title} className="navgroup">
-              <div className="navsection">{t(title)}</div>
+              <div className="navsection"><Icon name={SECTION_ICON[title] || "records"} size={15} />{t(title)}</div>
               {links.map(([to, label]) => (
                 <NavLink key={to} to={to} end={to === "/h/billing"} className={({ isActive }) => "navlink" + (isActive ? " active" : "")}>
                   {t(label)}
@@ -224,24 +360,40 @@ export function Layout({ children }) {
             </div>
           ))}
         </nav>
+        {citizen && (
+          <div className="side-sos">
+            <b>{t("In an emergency")}</b>
+            <span>{t("Doctors can scan your card to see blood group, allergies and contacts.")}</span>
+            <Link to="/emergency">{t("Open emergency card")}</Link>
+          </div>
+        )}
       </aside>
       <div className="scrim" onClick={() => setOpen(false)} />
       <div className="main">
         <header className="topbar">
           <button className="burger" aria-label={t("Open menu")} onClick={() => setOpen(true)}><span /><span /><span /></button>
+          {citizen ? <TopSearch /> : <div className="topbar-title">{t(PORTAL[session?.role] || "")}</div>}
           <div className="topbar-spacer" />
           {session?.role === "doctor" && <HospitalSwitcher />}
+          <LangPicker className="top-lang" />
+          {citizen && (
+            <Link to="/notifications" className="icon-btn" aria-label={c.unread ? t("Notifications, {n} unread", { n: c.unread }) : t("Notifications")}>
+              <Icon name="bell" size={20} />{c.unread ? <span className="dot" /> : null}
+            </Link>
+          )}
           <div className="user-chip">
             <span className="avatar">{initials(name)}</span>
             <span className="user-meta">
               <b>{name}</b>
               {(name !== ROLE_LABEL[session?.role] || session?.healthpass_id) && (
-                <small>{name !== ROLE_LABEL[session?.role] ? t(ROLE_LABEL[session?.role]) : ""}{session?.healthpass_id ? ` · ${session.healthpass_id}` : ""}</small>
+                <small>{citizen && session?.healthpass_id ? session.healthpass_id
+                  : `${name !== ROLE_LABEL[session?.role] ? t(ROLE_LABEL[session?.role]) : ""}${session?.healthpass_id ? ` · ${session.healthpass_id}` : ""}`}</small>
               )}
             </span>
           </div>
           <InstallButton />
-          <button className="btn ghost" onClick={() => doLogout()}>{acting ? t("My account") : t("Log out")}</button>
+          <button className="btn ghost logout-btn" onClick={() => doLogout()} aria-label={acting ? t("My account") : t("Log out")}>
+            <Icon name="logout" size={17} /><span>{acting ? t("My account") : t("Log out")}</span></button>
         </header>
         {acting && (
           <div className="acting-bar" role="status">
@@ -252,6 +404,15 @@ export function Layout({ children }) {
         <OfflineBar />
         <main className="content">{children}</main>
       </div>
+      {citizen && (
+        <nav className="tabbar" aria-label={t("Quick menu")}>
+          <NavLink to="/dashboard" className={"tab-i" + (path === "/dashboard" ? " on" : "")}><Icon name="home" size={22} /><span>{t("Home")}</span></NavLink>
+          <NavLink to="/history" className={"tab-i" + (inMenu(CITIZEN_MENU[1], path) ? " on" : "")}><Icon name="records" size={22} /><span>{t("Records")}</span></NavLink>
+          <Link to="/dashboard?card=1" className="tab-i tab-card" aria-label={t("Show my health card")}><span className="tab-fab"><Icon name="card" size={22} /></span><span>{t("Card")}</span></Link>
+          <NavLink to="/family" className={"tab-i" + (path === "/family" ? " on" : "")}><Icon name="family" size={22} /><span>{t("Family")}</span>{c.family ? <span className="dot" /> : null}</NavLink>
+          <button type="button" className="tab-i" onClick={() => setOpen(true)}><Icon name="menu" size={22} /><span>{t("More")}</span></button>
+        </nav>
+      )}
     </div>
   );
 }
@@ -281,9 +442,10 @@ export function PageLoader({ text = "Loading…" }) {
   useEffect(() => { const t = setTimeout(() => setSlow(true), 6000); return () => clearTimeout(t); }, []);
   return (
     <div className="page-loader" role="status" aria-live="polite">
-      <span className="spinner" />
-      <b>{text}</b>
-      {slow && <span className="muted small">The server is waking up. The first load can take up to a minute; after that it's quick.</span>}
+      <span className="loader-mark"><BrandMark size={26} /></span>
+      <b>{t(text)}</b>
+      {slow && <span className="muted small">{t("The server is waking up. The first load can take up to a minute; after that it's quick.")}</span>}
+      <div className="skel" aria-hidden="true"><i /><i /><i /></div>
     </div>
   );
 }
@@ -303,7 +465,7 @@ export function BusyBar() {
   }, []);
   return (<>
     {on && <div className="busy-bar" aria-hidden="true"><span /></div>}
-    {slow && <div className="slow-toast" role="status"><span className="spinner sm" /> Still loading. The server is waking up; the first load can take up to a minute.</div>}
+    {slow && <div className="slow-toast" role="status"><span className="spinner sm" /> {t("Still loading. The server is waking up; the first load can take up to a minute.")}</div>}
   </>);
 }
 

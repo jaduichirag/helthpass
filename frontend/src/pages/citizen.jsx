@@ -1,12 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MobileInput, isMobile } from "../mobile";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
 import { t, locale } from "../i18n";
-import { Badge, PageTitle, Empty, Modal, BrandMark, ActivityFeed, GettingStarted, PageLoader } from "../components";
-import { PeopleILookAfter, MyCarers } from "./family";
-import { MedicinesPanel, VaccinesPanel, SummaryPanel, FamilyToday } from "./familycare";
+import { Badge, PageTitle, Empty, Modal, BrandMark, ActivityFeed, GettingStarted, PageLoader, Icon } from "../components";
+import { PeopleILookAfter, MyCarers, Avatar } from "./family";
+import { SummaryPanel, FamilyPerson, attentionOf } from "./familycare";
 
 function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
 
@@ -19,124 +19,7 @@ function greeting() {
   return h < 12 ? t("Good morning") : h < 17 ? t("Good afternoon") : t("Good evening");
 }
 
-export function CitizenDashboard() {
-  const q = useData("/citizens/dashboard");
-  const qr = useData("/citizens/qr");
-  const photo = useData("/citizens/photo");
-  const tl = useData("/citizens/timeline");
-  const access = useData("/care-access/mine");
-  const notes = useData("/citizens/notifications");
-  const ap = useData("/appointments/mine");
-  const del = useData("/citizens/me/deletion");
-  if (q.loading || q.error) return <><PageTitle title="Dashboard" /><Loading q={q} /></>;
-  const d = q.data;
-  const first = (d.profile.name || "").split(" ")[0];
-  const pending = (access.data || []).filter((g) => g.status === "pending" && g.method === "app");
-  const withAccess = (access.data || []).filter((g) => g.status === "active");
-  const unread = (notes.data || []).filter((n) => n.status === "unread").length;
-  const recent = (tl.data || []).slice(0, 6);
-
-  return (
-    <>
-      <div className="dash-head">
-        <div>
-          <h1>{greeting()}, {first}</h1>
-          <p className="muted">{new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</p>
-        </div>
-      </div>
-
-      <MyCarers compact />
-      <FamilyToday />
-      {del.data?.scheduled && (
-        <div className="alert-strip danger-strip">
-          <div><b>{t("Your account is closed")}</b>{del.data.keep_forever ? `. ${t("Your records are kept permanently.")}` : ` ${t("and will be deleted on {date}.", { date: new Date(del.data.delete_on).toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" }) })}`}</div>
-          <Link className="btn" to="/my-data">{t("Keep my account")}</Link>
-        </div>
-      )}
-      {pending.map((g) => (
-        <div key={g.id} className="alert-strip">
-          <div><b>{g.hospital_name}</b> {t("wants to see your full medical history")}{g.reason ? ` (${g.reason})` : ""}.</div>
-          <Link className="btn" to="/sharing">{t("Review")}</Link>
-        </div>
-      ))}
-      {!d.emergency_profile_complete && (
-        <div className="alert-strip soft">
-          <div><b>{t("Finish your emergency profile.")}</b> {t("Add an emergency contact so doctors can reach your family.")}</div>
-          <Link className="btn secondary" to="/emergency">{t("Complete")}</Link>
-        </div>
-      )}
-
-      <GettingStarted role="citizen" />
-
-      <div className="dash-top">
-        <div className="hcard">
-          <div className="hcard-top"><span className="hcard-brand"><BrandMark size={15} /> CareMyBit</span><span className="hcard-chip">{t("Health card")}</span></div>
-          <div className="hcard-body">
-            {photo.data?.photo ? <img className="hcard-photo" src={photo.data.photo} alt="" />
-              : photo.data && <Link to="/profile#photo" className="hcard-photo add">{t("Add photo")}</Link>}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div className="hcard-name">{d.profile.name}</div>
-              <div className="hcard-id">{d.profile.healthpass_id}</div>
-              <div className="hcard-meta">
-                <div><small>{t("Blood group")}</small><b>{d.profile.blood_group || "—"}</b></div>
-                <div><small>{t("Age")}</small><b>{d.profile.age ?? "—"}</b></div>
-                <div><small>{t("Gender")}</small><b>{d.profile.gender ? t(d.profile.gender) : "—"}</b></div>
-              </div>
-            </div>
-            {qr.data?.qr_image && <img className="hcard-qr" src={qr.data.qr_image} alt="CareMyBit QR code" />}
-          </div>
-          <button className="hcard-dl" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>{t("Download card (PDF)")}</button>
-          <span className="hcard-note">{t("Two-sided card: front, back, and a sheet to print at home")}</span>
-        </div>
-
-        <div className="tiles">
-          <Link to="/diseases" className="tile"><b>{d.active_diseases.length}</b><span>{t("Active conditions")}</span></Link>
-          <Link to="/prescriptions" className="tile"><b>{d.recent_prescriptions.length}</b><span>{t("Prescriptions")}</span></Link>
-          <Link to="/sharing" className="tile"><b>{withAccess.length}</b><span>{t("Hospitals with access")}</span></Link>
-          <Link to="/notifications" className="tile"><b>{unread}</b><span>{t("Unread notifications")}</span></Link>
-        </div>
-      </div>
-
-      <div className="overview-grid" style={{ marginTop: 16 }}>
-        <div className="card">
-          <div className="card-head"><h3>{t("Recent activity")}</h3><Link to="/history" className="small">{t("View all")} →</Link></div>
-          {recent.length ? (
-            <ul className="timeline">
-              {recent.map((e, i) => (
-                <li key={i}>
-                  <span className={`tl-dot k-${e.kind}`} />
-                  <div className="tl-body">
-                    <div className="tl-top"><span className="tl-kind">{t(KIND_LABEL[e.kind] || e.kind)}</span>
-                      <span className="tl-date">{new Date(e.date).toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" })}</span></div>
-                    <div className="tl-title">{e.kind === "scan" && e.ref_id ? <Link to={`/scans/${e.ref_id}`}>{e.title}</Link> : e.title}</div>
-                    {e.description && <div className="tl-sub">{e.description}</div>}
-                  </div>
-                  {e.hospital && <span className="src-tag">{e.hospital}</span>}
-                </li>
-              ))}
-            </ul>
-          ) : <Empty text="Nothing recorded yet. When a hospital treats you, it shows up here." />}
-        </div>
-        <div className="side-stack">
-          <UpcomingCard data={ap.data} reload={ap.reload} />
-          <div className="card">
-            <h3>{t("Active conditions")}</h3>
-            {d.active_diseases.length
-              ? <div className="pill-list">{d.active_diseases.map((n) => <span key={n}>{n}</span>)}</div>
-              : <p className="muted small">{t("None recorded.")}</p>}
-          </div>
-          <div className="card">
-            <h3>{t("Quick links")}</h3>
-            <div className="quick-links">
-              {[["/documents", "Documents"], ["/certificates", "Certificates"], ["/family", "Family"], ["/emergency", "Emergency profile"],
-                ["/sharing", "Sharing"], ["/access-logs", "Access log"]].map(([to, l]) => <Link key={to} to={to}>{t(l)}</Link>)}
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
+export { CitizenDashboard } from "./home";
 
 // The patient's photo: on the health card, and next to their name at the hospital desk.
 function PhotoCard({ photo, onChange }) {
@@ -569,14 +452,29 @@ function UpcomingCard({ data, reload }) {
 
 export function History() {
   const q = useData("/citizens/timeline");
+  const [params, setParams] = useSearchParams();
+  const find = params.get("q") || "";
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = (q.data || []).filter((e) => {
+    if (!words.length) return true;
+    const text = [e.title, e.description, e.kind, t(KIND_LABEL[e.kind] || e.kind), e.hospital, e.doctor,
+      ...(e.details || []).map((r) => `${r.label} ${r.value}`)].filter(Boolean).join(" ").toLowerCase();
+    return words.every((w) => text.includes(w));
+  });
   return (
     <>
       <PageTitle title="Medical history" />
-      <p className="muted">Your complete health timeline — every visit and record with date, time and what it was for.</p>
+      <p className="muted">{t("Your complete health timeline — every visit and record with date, time and what it was for.")}</p>
+      <div className="hist-find">
+        <input type="search" value={find} placeholder={t("Search my records")} aria-label={t("Search my records")}
+          onChange={(e) => setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })} />
+        {find && q.data && <span className="muted small">{t("{n} of {total} records", { n: rows.length, total: q.data.length })}</span>}
+      </div>
       <Loading q={q} />
+      {q.data && find && !rows.length && <Empty text={t("Nothing matches “{q}”.", { q: find })} />}
       {q.data && (q.data.length ? (
         <div style={{ position: "relative" }}>
-          {q.data.map((e, i) => (
+          {rows.map((e, i) => (
             <div className="card section-gap" key={i}>
               <div className="page-title" style={{ marginBottom: 6 }}>
                 <h3 style={{ fontSize: 15 }}>
@@ -611,12 +509,12 @@ const SCOPES = [
   ["full", "Full records"],
 ];
 
-const FAMILY_TABS = [["people", "People"], ["medicines", "Medicines"], ["vaccines", "Vaccines"], ["summary", "Health summary"]];
-
 export function Family() {
   const [params, setParams] = useSearchParams();
-  const tab = FAMILY_TABS.some(([k]) => k === params.get("tab")) ? params.get("tab") : "people";
-  const setTab = (k) => setParams(k === "people" ? {} : { tab: k }, { replace: true });
+  const sum = useData("/family/care/summary");
+  const med = useData("/family/care/medicines");
+  const vax = useData("/family/care/vaccines");
+  useEffect(() => { const id = setInterval(() => med.reload(), 60000); return () => clearInterval(id); }, [med.reload]);
   const fam = useData("/family");
   const shared = useData("/family/shared-with-me");
   const hist = useData("/family/history");
@@ -624,6 +522,23 @@ export function Family() {
   const [err, setErr] = useState("");
   const [viewing, setViewing] = useState(null);
   const [hForm, setHForm] = useState({ relation: "Father", condition: "", status: "living", notes: "" });
+
+  const people = sum.data?.people || [];
+  const ready = sum.data && med.data && vax.data;
+  const att = (p) => (ready ? attentionOf(p, med, vax) : { missed: 0, vax: false });
+  // Which view: a person (?person=), "manage" (the old People tab) or the printable summary.
+  let tab = params.get("tab");
+  if (tab === "people") tab = "manage";
+  if (tab === "medicines" || tab === "vaccines") tab = null;
+  const want = params.get("person");
+  const pick = () => {
+    if (want && people.some((p) => String(p.citizen_id) === want)) return people.find((p) => String(p.citizen_id) === want);
+    const wantVax = params.get("tab") === "vaccines";
+    return people.find((p) => (wantVax ? att(p).vax : att(p).missed)) || people.find((p) => att(p).missed || att(p).vax)
+      || people.find((p) => p.relation !== "You") || people[0];
+  };
+  const person = !tab || !["manage", "summary"].includes(tab) ? pick() : null;
+  const view = (next) => setParams(next, { replace: true });
 
   const add = async () => {
     setErr("");
@@ -641,17 +556,35 @@ export function Family() {
 
   return (
     <>
-      <PageTitle title="My family" />
-      <p className="muted no-print" style={{ marginTop: -6 }}>{t("Look after family members who have no phone, and connect with relatives who have their own CareMyBit.")}</p>
-      <div className="seg fam-tabs no-print" role="tablist">{FAMILY_TABS.map(([k, l]) => (
-        <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{t(l)}</button>
-      ))}</div>
-      {tab === "medicines" && <MedicinesPanel />}
-      {tab === "vaccines" && <VaccinesPanel />}
+      <div className="fam-top no-print">
+        <div><h1>{t("My family")}</h1>
+          <p>{t("Look after everyone in one place. Missed doses come to you as a notification.")}</p></div>
+        <button className={`btn ghost ${tab === "summary" ? "on" : ""}`} onClick={() => view({ tab: "summary" })}><Icon name="print" size={17} />{t("Print health summary")}</button>
+        <button className="btn" onClick={() => { view({ tab: "manage" }); setTimeout(() => document.getElementById("add-family")?.scrollIntoView({ behavior: "smooth" }), 80); }}>
+          <Icon name="plus" size={17} />{t("Add family member")}</button>
+      </div>
+      <div className="fam-chips no-print" role="tablist" aria-label={t("Family member")}>
+        {people.map((p) => {
+          const a = att(p);
+          const on = person && person.citizen_id === p.citizen_id;
+          return (
+            <button key={p.citizen_id} role="tab" aria-selected={on} className={`fam-chip ${on ? "on" : ""}`} onClick={() => view({ person: String(p.citizen_id) })}>
+              <Avatar name={p.name} size={36} />{p.relation === "You" ? t("You") : p.first_name}
+              {a.missed > 0 && <span className="nav-badge" aria-label={t("{n} need attention", { n: a.missed })}>{a.missed}</span>}
+              {!a.missed && a.vax && <span className="chip-dot" aria-label={t("Vaccine coming up")} />}
+            </button>
+          );
+        })}
+        <button role="tab" aria-selected={tab === "manage"} className={`fam-chip manage ${tab === "manage" ? "on" : ""}`} onClick={() => view({ tab: "manage" })}>
+          <span className="chip-ico"><Icon name="gear" size={18} /></span>{t("Manage family")}</button>
+      </div>
+      {!sum.data && !sum.error && <PageLoader />}
+      {sum.error && <div className="error">{sum.error}</div>}
+      {person && ready && <FamilyPerson s={person} med={med} vax={vax} />}
       {tab === "summary" && <div className="summary-print"><SummaryPanel /></div>}
-      {tab === "people" && (<>
+      {tab === "manage" && (<>
       <MyCarers />
-      <PeopleILookAfter />
+      <div id="add-family"><PeopleILookAfter /></div>
       {err && <div className="error">{err}</div>}
 
       <div className="card section-gap">

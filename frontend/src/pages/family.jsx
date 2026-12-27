@@ -9,7 +9,7 @@ import { Modal, PageLoader } from "../components";
 
 const WARD_RELS = ["Son", "Daughter", "Father", "Mother", "Grandfather", "Grandmother",
   "Husband", "Wife", "Brother", "Sister", "Other"];
-const COLORS = ["#f08a24", "#8b5cf6", "#169a6b", "#2f6fd6", "#d9467a", "#0e9fb3"];
+const COLORS = ["#b9561c", "#6d4bd8", "#127a46", "#2557c7", "#b83268", "#0b7a8a"];
 const initials = (n) => (n || "?").split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
 const color = (s) => COLORS[[...(s || "")].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 
