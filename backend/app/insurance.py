@@ -295,9 +295,9 @@ def email_insurer(db: Session, c: Claim, subject_kind: str) -> dict:
             f"See the claim form, bills and reports, print them as one PDF, and send your decision here:\n{link}\n\n"
             f"The link works for {REPLY_DAYS} days. The patient allowed sharing these papers for this claim.\n"
             f"Sent with CareMyBit.")
-    services.email.send(c.claims_email, subject, body)
-    out = {"to": c.claims_email, "subject": subject, "sent": services.email.real}
-    if not services.email.real and settings.demo_otp:
+    sent = services.email.send(c.claims_email, subject, body)
+    out = {"to": c.claims_email, "subject": subject, "sent": sent, "email_ready": services.email.real}
+    if not sent and settings.demo_otp:
         # Demo only: emails aren't really sent yet, so show the link the insurer would get.
         out["demo_link"] = link
     return out

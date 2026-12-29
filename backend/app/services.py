@@ -157,14 +157,65 @@ aadhaar = _AadhaarService()
 
 
 # --------------------------------------------------------------------------- #
-# Email (MOCK)
+# Email: Brevo or Resend over HTTPS when a key is set, else the server log only
 # --------------------------------------------------------------------------- #
-class _EmailService:
-    # No email service is set up yet: emails are written to the server log only.
-    real = False
+# Made-up addresses in the demo data. Some are on real domains that belong to
+# other people, so they are never mailed, whatever is set up.
+_NEVER_MAIL_DOMAINS = (".example", ".test", ".invalid", "cityhospital.in", "acmeinsure.in")
 
-    def send(self, to: str, subject: str, body: str) -> None:
-        print(f"[MOCK EMAIL] to={to} subject={subject!r}\n{body}\n")
+
+class _EmailService:
+    @property
+    def provider(self) -> str:
+        if not settings.EMAIL_FROM:
+            return ""
+        if settings.BREVO_API_KEY:
+            return "brevo"
+        if settings.RESEND_API_KEY:
+            return "resend"
+        return ""
+
+    @property
+    def real(self) -> bool:
+        return bool(self.provider)
+
+    @staticmethod
+    def _skip(to: str) -> bool:
+        from seed import DEMO_STAFF_EMAILS  # imported here: seed imports this module
+        addr = (to or "").strip().lower()
+        if "@" not in addr or addr in DEMO_STAFF_EMAILS:
+            return True
+        domain = addr.rsplit("@", 1)[1]
+        return any(domain.endswith(d) if d.startswith(".") else (domain == d or domain.endswith("." + d))
+                   for d in _NEVER_MAIL_DOMAINS)
+
+    def send(self, to: str, subject: str, body: str) -> bool:
+        """Send a plain-text email. Returns True when the provider accepted it.
+        Never raises: a failed email must not undo the action that sent it."""
+        import json
+        import urllib.request
+        if not self.real or self._skip(to):
+            print(f"[EMAIL not sent{'' if self.real else ': no email service set up'}] to={to} subject={subject!r}\n{body}\n")
+            return False
+        if self.provider == "brevo":
+            url, headers = "https://api.brevo.com/v3/smtp/email", {"api-key": settings.BREVO_API_KEY}
+            payload = {"sender": {"email": settings.EMAIL_FROM, "name": settings.EMAIL_FROM_NAME},
+                       "to": [{"email": to}], "subject": subject, "textContent": body}
+        else:
+            url, headers = "https://api.resend.com/emails", {"Authorization": f"Bearer {settings.RESEND_API_KEY}"}
+            payload = {"from": f"{settings.EMAIL_FROM_NAME} <{settings.EMAIL_FROM}>", "to": [to],
+                       "subject": subject, "text": body}
+        req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
+                                     headers={**headers, "Content-Type": "application/json", "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                ok = 200 <= r.status < 300
+        except Exception as e:  # network error or the provider refused it
+            detail = getattr(e, "read", lambda: b"")()[:300]
+            print(f"[EMAIL failed via {self.provider}] to={to} subject={subject!r}: {e} {detail!r}")
+            return False
+        print(f"[EMAIL sent via {self.provider}] to={to} subject={subject!r}")
+        return ok
 
 
 email = _EmailService()

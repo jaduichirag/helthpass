@@ -471,7 +471,9 @@ function EmailNote({ mail }) {
   if (!mail) return null;
   return (
     <div className="note">
-      {t("Emailed to {to}.", { to: mail.to })} {!mail.sent && t("Emails aren't sent yet on this server, so the insurer won't get it until an email service is set up.")}
+      {mail.sent ? t("Emailed to {to}.", { to: mail.to })
+        : mail.email_ready ? t("The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.", { to: mail.to })
+          : t("Emails aren't sent yet on this server, so the insurer won't get it until an email service is set up.")}
       {mail.demo_link && <> <a href={mail.demo_link} target="_blank" rel="noreferrer">{t("Open the insurer's link (demo)")}</a></>}
     </div>
   );

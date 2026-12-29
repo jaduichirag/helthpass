@@ -6,6 +6,28 @@ import { Badge, PageTitle, Empty, ActivityFeed, GettingStarted, PageLoader } fro
 
 function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
 
+function EmailCheck() {
+  const q = useData("/admin/email");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  if (!q.data) return null;
+  const test = async () => {
+    setBusy(true); setMsg("");
+    try { const r = await api.post("/admin/email/test", {}); setMsg(r.sent ? `Test email sent to ${r.to}. Check the inbox (and spam).` : "The email service refused the email. Check the key and the sender address in Render, then look at the server log."); }
+    catch (e) { setMsg(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <div className="card" style={{ marginBottom: 16 }}>
+      <h3>Email service</h3>
+      {q.data.ready
+        ? <p className="small">Sending with <b>{q.data.provider === "brevo" ? "Brevo" : "Resend"}</b> from <b>{q.data.from}</b>.</p>
+        : <p className="small">Not set up: emails are only written to the server log. Add BREVO_API_KEY (or RESEND_API_KEY) and EMAIL_FROM to the API service in Render.</p>}
+      {q.data.ready && <button className="btn ghost sm" disabled={busy} onClick={test}>Send me a test email</button>}
+      {msg && <p className="small">{msg}</p>}
+    </div>
+  );
+}
+
 export function AdminDashboard() {
   const { session } = useAuth();
   const q = useData("/admin/dashboard");
@@ -15,6 +37,7 @@ export function AdminDashboard() {
     <>
       <PageTitle title={session?.role === "admin" ? "Admin dashboard" : "Regulatory dashboard"} />
       <GettingStarted role={session?.role} />
+      {session?.role === "admin" && <EmailCheck />}
       <div className="grid">
         <div className="card"><div className="stat">{d.citizens}</div><div className="stat-label">Citizens</div></div>
         <div className="card"><div className="stat">{d.hospitals.approved}</div><div className="stat-label">Approved hospitals</div></div>

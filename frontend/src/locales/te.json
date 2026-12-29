@@ -1116,5 +1116,6 @@
 "cashless · approved in-app": "క్యాష్‌లెస్ · యాప్‌లో ఆమోదం",
 "cashless · by email": "క్యాష్‌లెస్ · ఈమెయిల్ ద్వారా",
 "Attached records": "జతచేసిన రికార్డులు",
-"Open claims": "జరుగుతున్న క్లెయిమ్‌లు"
+"Open claims": "జరుగుతున్న క్లెయిమ్‌లు",
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} కి ఈమెయిల్ పంపలేకపోయాం. బీమా కంపెనీలలో చిరునామా చూడండి, లేదా క్లెయిమ్ పత్రాలను వేరే విధంగా పంపండి."
 }

@@ -1116,5 +1116,6 @@
 "cashless · approved in-app": "ക്യാഷ്‌ലെസ് · ആപ്പിൽ അംഗീകാരം",
 "cashless · by email": "ക്യാഷ്‌ലെസ് · ഇമെയിൽ വഴി",
 "Attached records": "ചേർത്ത രേഖകൾ",
-"Open claims": "നടക്കുന്ന ക്ലെയിമുകൾ"
+"Open claims": "നടക്കുന്ന ക്ലെയിമുകൾ",
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} ലേക്ക് ഇമെയിൽ അയയ്ക്കാനായില്ല. ഇൻഷുറൻസ് കമ്പനികളിൽ വിലാസം പരിശോധിക്കുക, അല്ലെങ്കിൽ ക്ലെയിം രേഖകൾ മറ്റൊരു വിധത്തിൽ അയയ്ക്കുക."
 }

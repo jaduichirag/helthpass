@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     def use_supabase_storage(self) -> bool:
         return bool(self.SUPABASE_URL and self.SUPABASE_SERVICE_KEY)
 
+    # Email. Set ONE provider key and EMAIL_FROM (an address on a domain or sender
+    # you verified with that provider). With neither, emails are only written to the log.
+    BREVO_API_KEY: str = ""
+    RESEND_API_KEY: str = ""
+    EMAIL_FROM: str = ""
+    EMAIL_FROM_NAME: str = "CareMyBit"
+
     # Production bootstrap. When SEED_DEMO_DATA is off (the production default),
     # startup creates only this admin account, if no admin exists yet.
     ADMIN_EMAIL: str = ""

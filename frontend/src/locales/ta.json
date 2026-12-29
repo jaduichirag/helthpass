@@ -1116,5 +1116,6 @@
 "cashless · approved in-app": "கேஷ்லெஸ் · ஆப்பில் ஒப்புதல்",
 "cashless · by email": "கேஷ்லெஸ் · மின்னஞ்சல் வழி",
 "Attached records": "இணைக்கப்பட்ட பதிவுகள்",
-"Open claims": "நடப்பு க்ளெய்ம்கள்"
+"Open claims": "நடப்பு க்ளெய்ம்கள்",
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} க்கு மின்னஞ்சல் அனுப்ப முடியவில்லை. காப்பீட்டு நிறுவனங்களில் முகவரியைச் சரிபார்க்கவும், அல்லது க்ளெய்ம் ஆவணங்களை வேறு வழியில் அனுப்பவும்."
 }

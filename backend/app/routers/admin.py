@@ -57,6 +57,28 @@ def register_hospital(body: schemas.HospitalRegisterRequest, db: Session = Depen
     return hospital
 
 
+# --------------------------- Email service check --------------------------- #
+@router.get("/admin/email", response_model=dict)
+def email_status(current: CurrentUser = Depends(require_roles("admin"))):
+    from ..config import settings
+    return {"ready": services.email.real, "provider": services.email.provider or None,
+            "from": settings.EMAIL_FROM or None}
+
+
+@router.post("/admin/email/test", response_model=dict)
+def email_test(request: Request, current: CurrentUser = Depends(require_roles("admin")), db: Session = Depends(get_db)):
+    """Send a test email to the signed-in admin's own address."""
+    ratelimit.rate_check(request, "email-test", per_ip=(10, 3600))
+    u = db.get(User, current.id)
+    if not u or not u.email:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Your account has no email address.")
+    if not services.email.real:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "No email service is set up yet.")
+    ok = services.email.send(u.email, "CareMyBit test email",
+                             "This is a test from CareMyBit. Emails to insurers and login codes can now be sent.")
+    return {"sent": ok, "to": u.email}
+
+
 # --------------------------- Dashboard --------------------------- #
 @router.get("/admin/dashboard", response_model=dict)
 def admin_dashboard(current: CurrentUser = Depends(AdminOnly), db: Session = Depends(get_db)):

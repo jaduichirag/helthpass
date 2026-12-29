@@ -1116,5 +1116,6 @@
 "cashless · approved in-app": "ಕ್ಯಾಶ್‌ಲೆಸ್ · ಆ್ಯಪ್‌ನಲ್ಲಿ ಅನುಮೋದನೆ",
 "cashless · by email": "ಕ್ಯಾಶ್‌ಲೆಸ್ · ಇಮೇಲ್ ಮೂಲಕ",
 "Attached records": "ಲಗತ್ತಿಸಿದ ದಾಖಲೆಗಳು",
-"Open claims": "ನಡೆಯುತ್ತಿರುವ ಕ್ಲೈಮ್‌ಗಳು"
+"Open claims": "ನಡೆಯುತ್ತಿರುವ ಕ್ಲೈಮ್‌ಗಳು",
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} ಗೆ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. ವಿಮಾ ಕಂಪನಿಗಳಲ್ಲಿ ವಿಳಾಸ ಪರಿಶೀಲಿಸಿ, ಅಥವಾ ಕ್ಲೈಮ್ ದಾಖಲೆಗಳನ್ನು ಬೇರೆ ರೀತಿಯಲ್ಲಿ ಕಳುಹಿಸಿ."
 }

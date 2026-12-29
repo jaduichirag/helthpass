@@ -1116,5 +1116,6 @@
 "cashless · approved in-app": "କ୍ୟାସଲେସ · ଆପରେ ଅନୁମୋଦନ",
 "cashless · by email": "କ୍ୟାସଲେସ · ଇମେଲରେ",
 "Attached records": "ଯୋଡାଯାଇଥିବା ରେକର୍ଡ",
-"Open claims": "ଚାଲୁ କ୍ଲେମ"
+"Open claims": "ଚାଲୁ କ୍ଲେମ",
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} କୁ ଇମେଲ ପଠାଯାଇପାରିଲା ନାହିଁ। ବୀମା କମ୍ପାନୀରେ ଠିକଣା ଯାଞ୍ଚ କରନ୍ତୁ, କିମ୍ବା କ୍ଲେମ କାଗଜ ଅନ୍ୟ ଉପାୟରେ ପଠାନ୍ତୁ।"
 }
