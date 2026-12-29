@@ -190,7 +190,7 @@ def seed_demo_family():
             return
         mine = {db.get(Citizen, g.ward_citizen_id).first_name for g in db.query(Guardianship).filter(
             Guardianship.guardian_citizen_id == ravi.id)}
-        today = _date.today()
+        today = fc.today_ist()
 
         def ward(first, dob, gender, blood, rel):
             u = User(user_type="citizen", mobile_number=None, status="active")
