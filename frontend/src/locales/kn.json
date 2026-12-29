@@ -1117,5 +1117,15 @@
 "cashless · by email": "ಕ್ಯಾಶ್‌ಲೆಸ್ · ಇಮೇಲ್ ಮೂಲಕ",
 "Attached records": "ಲಗತ್ತಿಸಿದ ದಾಖಲೆಗಳು",
 "Open claims": "ನಡೆಯುತ್ತಿರುವ ಕ್ಲೈಮ್‌ಗಳು",
-"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} ಗೆ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. ವಿಮಾ ಕಂಪನಿಗಳಲ್ಲಿ ವಿಳಾಸ ಪರಿಶೀಲಿಸಿ, ಅಥವಾ ಕ್ಲೈಮ್ ದಾಖಲೆಗಳನ್ನು ಬೇರೆ ರೀತಿಯಲ್ಲಿ ಕಳುಹಿಸಿ."
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} ಗೆ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗಲಿಲ್ಲ. ವಿಮಾ ಕಂಪನಿಗಳಲ್ಲಿ ವಿಳಾಸ ಪರಿಶೀಲಿಸಿ, ಅಥವಾ ಕ್ಲೈಮ್ ದಾಖಲೆಗಳನ್ನು ಬೇರೆ ರೀತಿಯಲ್ಲಿ ಕಳುಹಿಸಿ.",
+"1 thing needs you today. Everything else is up to date.": "ಇಂದು 1 ಕೆಲಸ ನಿಮಗಾಗಿ ಕಾಯುತ್ತಿದೆ. ಉಳಿದೆಲ್ಲವೂ ನವೀಕೃತವಾಗಿದೆ.",
+"Insurer portal": "ವಿಮಾ ಕಂಪನಿ ಪೋರ್ಟಲ್",
+"CT scan report": "ಸಿಟಿ ಸ್ಕ್ಯಾನ್ ವರದಿ",
+"X-ray": "ಎಕ್ಸ್-ರೇ",
+"MRI report": "ಎಂಆರ್‌ಐ ವರದಿ",
+"Blood test reports": "ರಕ್ತ ಪರೀಕ್ಷೆ ವರದಿಗಳು",
+"Doctor's notes": "ವೈದ್ಯರ ಟಿಪ್ಪಣಿಗಳು",
+"Itemised bill": "ವಿವರವಾದ ಬಿಲ್",
+"Photo ID": "ಫೋಟೋ ಗುರುತಿನ ಚೀಟಿ",
+"Discharge summary": "ಡಿಸ್ಚಾರ್ಜ್ ಸಾರಾಂಶ"
 }

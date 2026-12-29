@@ -1117,5 +1117,15 @@
 "cashless · by email": "கேஷ்லெஸ் · மின்னஞ்சல் வழி",
 "Attached records": "இணைக்கப்பட்ட பதிவுகள்",
 "Open claims": "நடப்பு க்ளெய்ம்கள்",
-"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} க்கு மின்னஞ்சல் அனுப்ப முடியவில்லை. காப்பீட்டு நிறுவனங்களில் முகவரியைச் சரிபார்க்கவும், அல்லது க்ளெய்ம் ஆவணங்களை வேறு வழியில் அனுப்பவும்."
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} க்கு மின்னஞ்சல் அனுப்ப முடியவில்லை. காப்பீட்டு நிறுவனங்களில் முகவரியைச் சரிபார்க்கவும், அல்லது க்ளெய்ம் ஆவணங்களை வேறு வழியில் அனுப்பவும்.",
+"1 thing needs you today. Everything else is up to date.": "இன்று 1 வேலை உங்களுக்காகக் காத்திருக்கிறது. மற்றவை அனைத்தும் புதுப்பிக்கப்பட்டுள்ளன.",
+"Insurer portal": "காப்பீட்டு நிறுவன போர்டல்",
+"CT scan report": "சிடி ஸ்கேன் அறிக்கை",
+"X-ray": "எக்ஸ்-ரே",
+"MRI report": "எம்ஆர்ஐ அறிக்கை",
+"Blood test reports": "இரத்தப் பரிசோதனை அறிக்கைகள்",
+"Doctor's notes": "மருத்துவர் குறிப்புகள்",
+"Itemised bill": "விவரமான பில்",
+"Photo ID": "புகைப்பட அடையாள அட்டை",
+"Discharge summary": "டிஸ்சார்ஜ் சுருக்கம்"
 }

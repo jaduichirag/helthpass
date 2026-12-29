@@ -1528,7 +1528,7 @@ input:focus, select:focus, textarea:focus { outline: 3px solid #cdeae7; border-c
 .vt-step.now b, .vt-step.now .vt-when { color: var(--amber); } .vt-step.overdue b, .vt-step.overdue .vt-when { color: var(--red); }
 .vt-when { font-weight: 600; }
 .fp-vax .care-all { margin-top: 14px; }
-@media (max-width: 1100px) { .fp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fp-grid .span2 { grid-column: 1 / -1; } }
+@media (max-width: 1280px) { .fp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fp-grid .span2 { grid-column: 1 / -1; } }
 @media (max-width: 760px) {
   .fp-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; } .fp-grid .span2, .fp-grid .span3 { grid-column: auto; }
   .pillbox { grid-template-columns: minmax(0, 1fr); }
@@ -1965,3 +1965,20 @@ a.ins-row:hover { border-color: #0b7a75; }
 .ins-find .row input { flex: 1 1 auto; min-width: 0; }
 .ins-find .row .btn { flex: none; width: auto; }
 .card .ins-papers { background: none; padding: 0; margin: 0; box-shadow: none; max-width: none; }
+
+/* Claim list + claim: side by side on wide screens (list stays in view), one at a time on tablets and phones. */
+.ins-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ins-back { display: none; align-self: flex-start; }
+@media (min-width: 1400px) { .ins-master { position: sticky; top: 84px; max-height: calc(100vh - 100px); overflow: auto; } }
+@media (max-width: 1399px) {
+  .ins-desk, .ins-desk.insurer { grid-template-columns: minmax(0, 1fr); }
+  .ins-desk.ins-open > .ins-master, .ins-desk:not(.ins-open) > .ins-side { display: none; }
+  .ins-back { display: inline-flex; }
+}
+@media (max-width: 900px) { .ins-cols { grid-template-columns: minmax(0, 1fr); } }
+/* Pill box: time stays on one line; the status badge drops under the name when there is no room. */
+.pb-head { flex-wrap: wrap; row-gap: 2px; } .pb-head span { white-space: nowrap; }
+.pb-top { flex-wrap: wrap; }
+
+/* Health card buttons stay on one line on tablets. */
+.hc-btn { white-space: nowrap; padding-left: 8px; padding-right: 8px; display: inline-flex; align-items: center; justify-content: center; }

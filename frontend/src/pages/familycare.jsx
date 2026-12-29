@@ -339,7 +339,7 @@ function PillBox({ p, reload }) {
               {list.length ? list.map((d) => (
                 <div key={d.reminder_id + d.slot} className={`pb-dose ${d.status}`}>
                   <div className="pb-top"><b>{d.medicine}{d.dose && <span> {d.dose}</span>}</b>
-                    <span className={`badge ${DOSE[d.status][0]}`}>{d.status === "taken" ? "✓ " : ""}{t(DOSE[d.status][1])}</span></div>
+                    {d.status !== "upcoming" && <span className={`badge ${DOSE[d.status][0]}`}>{d.status === "taken" ? "✓ " : ""}{t(DOSE[d.status][1])}</span>}</div>
                   {(d.instructions || list.length > 1 && times.includes(",")) && <small>{[d.instructions, times.includes(",") && hhmm(d.slot)].filter(Boolean).join(" · ")}</small>}
                   <div className="pb-acts">
                     {d.status === "taken" || d.status === "skipped"

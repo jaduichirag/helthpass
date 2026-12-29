@@ -140,7 +140,7 @@ export function CitizenDashboard() {
         <div>
           <div className="muted">{new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" })}</div>
           <h1>{greeting()}, {first}</h1>
-          <p>{needCount ? t("{n} things need you today. Everything else is up to date.", { n: needCount }) : t("Nothing needs you today. Everything is up to date.")}</p>
+          <p>{needCount ? (needCount === 1 ? t("1 thing needs you today. Everything else is up to date.") : t("{n} things need you today. Everything else is up to date.", { n: needCount })) : t("Nothing needs you today. Everything is up to date.")}</p>
         </div>
         <div className="home-acts">
           <Link className="btn ghost" to="/history"><Icon name="records" size={17} />{t("My records")}</Link>

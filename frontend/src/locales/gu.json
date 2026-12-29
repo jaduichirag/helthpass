@@ -1117,5 +1117,15 @@
 "cashless · by email": "કેશલેસ · ઈમેલથી",
 "Attached records": "જોડેલા રેકોર્ડ",
 "Open claims": "ચાલુ ક્લેમ",
-"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} ને ઈમેલ મોકલી શકાયો નહીં. વીમા કંપનીઓમાં સરનામું તપાસો, અથવા ક્લેમના કાગળો બીજી રીતે મોકલો."
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} ને ઈમેલ મોકલી શકાયો નહીં. વીમા કંપનીઓમાં સરનામું તપાસો, અથવા ક્લેમના કાગળો બીજી રીતે મોકલો.",
+"1 thing needs you today. Everything else is up to date.": "આજે 1 કામ તમારી રાહ જુએ છે. બાકી બધું અપડેટ છે.",
+"Insurer portal": "વીમા કંપની પોર્ટલ",
+"CT scan report": "સીટી સ્કેન રિપોર્ટ",
+"X-ray": "એક્સ-રે",
+"MRI report": "એમઆરઆઈ રિપોર્ટ",
+"Blood test reports": "બ્લડ ટેસ્ટ રિપોર્ટ",
+"Doctor's notes": "ડૉક્ટરની નોંધો",
+"Itemised bill": "વિગતવાર બિલ",
+"Photo ID": "ફોટો ઓળખપત્ર",
+"Discharge summary": "ડિસ્ચાર્જ સારાંશ"
 }

@@ -308,6 +308,8 @@ export function Layout({ children }) {
   const { has, can, setup } = useSetup();
   const brand = setup?.brand;
   const insurer = useInsurer(session?.role);
+  const isInsurer = !!insurer?.insurer;
+  const portal = isInsurer ? "Insurer portal" : PORTAL[session?.role] || "";
   const sections = (NAV[session?.role] || [])
     .map(([title, links]) => [title, links.filter(([to]) => {
       if (to.startsWith("/v/claims") || to.startsWith("/v/hospitals")) return !!(insurer?.insurer && insurer?.approved);
@@ -345,7 +347,7 @@ export function Layout({ children }) {
       <aside className="sidebar">
         <div className="sidebar-head">
           <Logo light />
-          <div className="portal-name">{t(PORTAL[session?.role] || "")}</div>
+          <div className="portal-name">{t(portal)}</div>
           {brand && (
             <div className="side-brand" style={{ "--brand": brand.color }} title={brand.name}>
               {brand.logo ? <img src={brand.logo} alt="" /> : <span>{(brand.name || "H").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}</span>}
@@ -392,7 +394,7 @@ export function Layout({ children }) {
       <div className="main">
         <header className="topbar">
           <button className="burger" aria-label={t("Open menu")} onClick={() => setOpen(true)}><span /><span /><span /></button>
-          {citizen ? <TopSearch /> : <div className="topbar-title">{t(PORTAL[session?.role] || "")}</div>}
+          {citizen ? <TopSearch /> : <div className="topbar-title">{t(portal)}</div>}
           <div className="topbar-spacer" />
           {session?.role === "doctor" && <HospitalSwitcher />}
           <LangPicker className="top-lang" />
@@ -407,7 +409,7 @@ export function Layout({ children }) {
               <b>{name}</b>
               {(name !== ROLE_LABEL[session?.role] || session?.healthpass_id) && (
                 <small>{citizen && session?.healthpass_id ? session.healthpass_id
-                  : `${name !== ROLE_LABEL[session?.role] ? t(ROLE_LABEL[session?.role]) : ""}${session?.healthpass_id ? ` · ${session.healthpass_id}` : ""}`}</small>
+                  : `${name !== ROLE_LABEL[session?.role] ? t(isInsurer ? "Insurance company" : ROLE_LABEL[session?.role]) : ""}${session?.healthpass_id ? ` · ${session.healthpass_id}` : ""}`}</small>
               )}
             </span>
           </div>

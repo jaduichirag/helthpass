@@ -1117,5 +1117,15 @@
 "cashless · by email": "ക്യാഷ്‌ലെസ് · ഇമെയിൽ വഴി",
 "Attached records": "ചേർത്ത രേഖകൾ",
 "Open claims": "നടക്കുന്ന ക്ലെയിമുകൾ",
-"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} ലേക്ക് ഇമെയിൽ അയയ്ക്കാനായില്ല. ഇൻഷുറൻസ് കമ്പനികളിൽ വിലാസം പരിശോധിക്കുക, അല്ലെങ്കിൽ ക്ലെയിം രേഖകൾ മറ്റൊരു വിധത്തിൽ അയയ്ക്കുക."
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} ലേക്ക് ഇമെയിൽ അയയ്ക്കാനായില്ല. ഇൻഷുറൻസ് കമ്പനികളിൽ വിലാസം പരിശോധിക്കുക, അല്ലെങ്കിൽ ക്ലെയിം രേഖകൾ മറ്റൊരു വിധത്തിൽ അയയ്ക്കുക.",
+"1 thing needs you today. Everything else is up to date.": "ഇന്ന് 1 കാര്യം നിങ്ങളെ കാത്തിരിക്കുന്നു. ബാക്കിയെല്ലാം കാലികമാണ്.",
+"Insurer portal": "ഇൻഷുറൻസ് കമ്പനി പോർട്ടൽ",
+"CT scan report": "സിടി സ്കാൻ റിപ്പോർട്ട്",
+"X-ray": "എക്സ്-റേ",
+"MRI report": "എംആർഐ റിപ്പോർട്ട്",
+"Blood test reports": "രക്തപരിശോധന റിപ്പോർട്ടുകൾ",
+"Doctor's notes": "ഡോക്ടറുടെ കുറിപ്പുകൾ",
+"Itemised bill": "വിശദമായ ബിൽ",
+"Photo ID": "ഫോട്ടോ ഐഡി",
+"Discharge summary": "ഡിസ്ചാർജ് സംഗ്രഹം"
 }

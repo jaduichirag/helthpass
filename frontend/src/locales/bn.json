@@ -1117,5 +1117,15 @@
 "cashless · by email": "ক্যাশলেস · ইমেলে",
 "Attached records": "যোগ করা রেকর্ড",
 "Open claims": "চলতি ক্লেম",
-"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to}-কে ইমেল পাঠানো গেল না। বিমা কোম্পানিতে ঠিকানা দেখুন, অথবা ক্লেমের কাগজ অন্যভাবে পাঠান।"
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to}-কে ইমেল পাঠানো গেল না। বিমা কোম্পানিতে ঠিকানা দেখুন, অথবা ক্লেমের কাগজ অন্যভাবে পাঠান।",
+"1 thing needs you today. Everything else is up to date.": "আজ 1টি কাজ আপনার অপেক্ষায়। বাকি সব হালনাগাদ আছে।",
+"Insurer portal": "বিমা কোম্পানি পোর্টাল",
+"CT scan report": "সিটি স্ক্যান রিপোর্ট",
+"X-ray": "এক্স-রে",
+"MRI report": "এমআরআই রিপোর্ট",
+"Blood test reports": "রক্ত পরীক্ষার রিপোর্ট",
+"Doctor's notes": "ডাক্তারের নোট",
+"Itemised bill": "বিস্তারিত বিল",
+"Photo ID": "ছবিসহ পরিচয়পত্র",
+"Discharge summary": "ডিসচার্জ সারাংশ"
 }

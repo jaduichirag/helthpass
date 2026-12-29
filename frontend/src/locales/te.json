@@ -1117,5 +1117,15 @@
 "cashless · by email": "క్యాష్‌లెస్ · ఈమెయిల్ ద్వారా",
 "Attached records": "జతచేసిన రికార్డులు",
 "Open claims": "జరుగుతున్న క్లెయిమ్‌లు",
-"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} కి ఈమెయిల్ పంపలేకపోయాం. బీమా కంపెనీలలో చిరునామా చూడండి, లేదా క్లెయిమ్ పత్రాలను వేరే విధంగా పంపండి."
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} కి ఈమెయిల్ పంపలేకపోయాం. బీమా కంపెనీలలో చిరునామా చూడండి, లేదా క్లెయిమ్ పత్రాలను వేరే విధంగా పంపండి.",
+"1 thing needs you today. Everything else is up to date.": "ఈ రోజు 1 పని మీ కోసం ఎదురుచూస్తోంది. మిగతావన్నీ తాజాగా ఉన్నాయి.",
+"Insurer portal": "బీమా కంపెనీ పోర్టల్",
+"CT scan report": "సీటీ స్కాన్ రిపోర్ట్",
+"X-ray": "ఎక్స్-రే",
+"MRI report": "ఎంఆర్ఐ రిపోర్ట్",
+"Blood test reports": "రక్త పరీక్ష రిపోర్టులు",
+"Doctor's notes": "డాక్టర్ నోట్స్",
+"Itemised bill": "వివరమైన బిల్లు",
+"Photo ID": "ఫోటో ఐడీ",
+"Discharge summary": "డిశ్చార్జ్ సారాంశం"
 }

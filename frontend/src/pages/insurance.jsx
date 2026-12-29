@@ -460,6 +460,8 @@ function DecisionForm({ c, onDecide, who = "insurer" }) {
         {left != null && <small className="muted">{t("Cover left on the policy: {amount}", { amount: inr(left) })}</small>}</label>}
       <label>{t(action === "query" ? "What document do you need?" : action === "reject" ? "Reason" : "Note to the hospital (optional)")}
         <input value={note} onChange={(e) => setNote(e.target.value)} required={action !== "approve"} maxLength={1000} /></label>
+      {action === "query" && <div className="chips">{DOC_ASKS.map((d) => (
+        <button type="button" key={d} className={`chip ${note === t(d) ? "on" : ""}`} onClick={() => setNote(t(d))}>{t(d)}</button>))}</div>}
       {err && <div className="error">{err}</div>}
       <button className={`btn ${action === "reject" ? "danger" : ""}`} disabled={busy}>
         {action === "approve" ? t(c.stage === "final" ? "Pay {amount}" : "Approve {amount}", { amount: inr(amount || 0) }) : action === "query" ? t("Ask for it") : t("Reject claim")}</button>
@@ -547,6 +549,12 @@ function ClaimPanel({ id, onChanged }) {
   );
 }
 
+// Papers insurers ask for most often, one tap each.
+const DOC_ASKS = ["CT scan report", "X-ray", "MRI report", "Blood test reports", "Doctor's notes", "Itemised bill", "Discharge summary", "Photo ID"];
+
+// Below this width a claim opens on its own, with a back button, instead of beside the list.
+const WIDE = "(min-width: 1400px)";
+
 function ClaimTable({ rows, open, onOpen }) {
   return (
     <div className="card ins-table">
@@ -595,9 +603,12 @@ export function InsuranceDesk() {
         {q.loading && !q.data && <PageLoader />}
         {q.error && <div className="error">{q.error}</div>}
         {q.data && !rows.length && <Empty text="No claims here. Click + New claim, or Start a claim on a patient's page." />}
-        {rows.length > 0 && <div className="ins-desk">
-          <ClaimTable rows={rows} open={open} onOpen={(id) => setOpen(id)} />
-          {open ? <ClaimPanel id={open} onChanged={q.reload} /> : <div className="card ins-panel muted">{t("Pick a claim to see it here.")}</div>}
+        {rows.length > 0 && <div className={`ins-desk ${open ? "ins-open" : ""}`}>
+          <div className="ins-master"><ClaimTable rows={rows} open={open} onOpen={(id) => { setOpen(id); window.scrollTo(0, 0); }} /></div>
+          <div className="ins-side">
+            {open && <button className="btn ghost sm ins-back" onClick={() => setOpen(null)}>← {t("All claims")}</button>}
+            {open ? <ClaimPanel id={open} onChanged={q.reload} /> : <div className="card ins-panel muted">{t("Pick a claim to see it here.")}</div>}
+          </div>
         </div>}
       </>}
       {making && <NewClaim patientId={making === "pick" ? null : making}
@@ -709,7 +720,7 @@ export function InsurerClaims() {
   const [tab, setTab] = useState("waiting");
   const [open, setOpen] = useState(null);
   const rows = tab === "waiting" ? q.data?.waiting || [] : q.data?.others || [];
-  useEffect(() => { if (!open && q.data?.waiting?.length) setOpen(q.data.waiting[0].id); }, [q.data]);
+  useEffect(() => { if (!open && q.data?.waiting?.length && window.matchMedia(WIDE).matches) setOpen(q.data.waiting[0].id); }, [q.data]);
   useEffect(() => { const i = setInterval(q.reload, 60000); return () => clearInterval(i); }, [q.reload]);
   return (
     <>
@@ -723,17 +734,20 @@ export function InsurerClaims() {
       {q.loading && !q.data && <PageLoader />}
       {q.error && <div className="error">{q.error}</div>}
       {q.data && !rows.length && <Empty text={tab === "waiting" ? "Nothing waiting. New claims from hospitals show here." : "Nothing here yet."} />}
-      {rows.length > 0 && <div className="ins-desk insurer">
-        <div className="ins-queue">
+      {rows.length > 0 && <div className={`ins-desk insurer ${open ? "ins-open" : ""}`}>
+        <div className="ins-queue ins-master">
           {rows.map((c) => (
-            <button key={c.id} className={`ins-qitem ${open === c.id ? "on" : ""}`} onClick={() => setOpen(c.id)}>
+            <button key={c.id} className={`ins-qitem ${open === c.id ? "on" : ""}`} onClick={() => { setOpen(c.id); window.scrollTo(0, 0); }}>
               <span className="row-between"><b>{c.patient.name}</b>{c.waiting_on === "insurer" ? <TimeLeft at={c.deadline_at} /> : <ClaimBadge c={c} />}</span>
               <small>{t(c.stage === "final" ? (c.kind === "cashless" ? "Final bill" : "Claim back") : "Approval")} · {c.diagnosis} · {c.hospital_name}</small>
               <b className="small">{c.stage === "final" ? `${t("Bill")} ${inr(c.final)}${c.approved != null ? ` · ${t("approved")} ${inr(c.approved)}` : ""}` : `${t("Asks")} ${inr(c.estimate)}`}</b>
             </button>
           ))}
         </div>
-        {open ? <InsurerClaim id={open} onChanged={q.reload} /> : <div className="card ins-panel muted">{t("Pick a claim.")}</div>}
+        <div className="ins-side">
+          {open && <button className="btn ghost sm ins-back" onClick={() => setOpen(null)}>← {t("All claims")}</button>}
+          {open ? <InsurerClaim id={open} onChanged={q.reload} /> : <div className="card ins-panel muted">{t("Pick a claim.")}</div>}
+        </div>
       </div>}
     </>
   );

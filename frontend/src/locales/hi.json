@@ -1117,5 +1117,15 @@
 "cashless · by email": "कैशलेस · ईमेल से",
 "Attached records": "लगाए गए रिकॉर्ड",
 "Open claims": "चालू क्लेम",
-"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} को ईमेल नहीं भेजा जा सका। बीमा कंपनियाँ में पता जाँचें, या क्लेम के काग़ज़ किसी और तरीके से भेजें।"
+"The email to {to} could not be sent. Check the address under Insurers, or send the claim papers another way.": "{to} को ईमेल नहीं भेजा जा सका। बीमा कंपनियाँ में पता जाँचें, या क्लेम के काग़ज़ किसी और तरीके से भेजें।",
+"1 thing needs you today. Everything else is up to date.": "आज 1 काम आपका इंतज़ार कर रहा है। बाकी सब अपडेट है।",
+"Insurer portal": "बीमा कंपनी पोर्टल",
+"CT scan report": "सीटी स्कैन रिपोर्ट",
+"X-ray": "एक्स-रे",
+"MRI report": "एमआरआई रिपोर्ट",
+"Blood test reports": "ब्लड टेस्ट रिपोर्ट",
+"Doctor's notes": "डॉक्टर के नोट्स",
+"Itemised bill": "मदवार बिल",
+"Photo ID": "फ़ोटो पहचान पत्र",
+"Discharge summary": "डिस्चार्ज सारांश"
 }
