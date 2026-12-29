@@ -160,6 +160,9 @@ aadhaar = _AadhaarService()
 # Email (MOCK)
 # --------------------------------------------------------------------------- #
 class _EmailService:
+    # No email service is set up yet: emails are written to the server log only.
+    real = False
+
     def send(self, to: str, subject: str, body: str) -> None:
         print(f"[MOCK EMAIL] to={to} subject={subject!r}\n{body}\n")
 

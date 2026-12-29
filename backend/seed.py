@@ -122,6 +122,7 @@ def run():
         seed_demo_extras()
         seed_demo_family()
         seed_demo_scan()
+        seed_demo_insurance()
         sync_demo_passwords()
     if settings.is_production or not settings.seed_demo_data:
         ensure_admin()
@@ -142,7 +143,7 @@ def _demo_passwords() -> dict | None:
 DEMO_STAFF_EMAILS = (
     "city.hospital@caremybit.in", "sunrise.clinic@caremybit.in", "dr.sharma@cityhospital.in",
     "dr.verma@cityhospital.in", "nurse.asha@cityhospital.in", "reception@cityhospital.in",
-    "airport@caremybit.in", "claims@acmeinsure.in", "gov@caremybit.in",
+    "airport@caremybit.in", "claims@acmeinsure.in", "gov@caremybit.in", "suraksha.health@caremybit.in",
 )
 
 
@@ -348,6 +349,77 @@ def seed_demo_scan():
     except Exception as e:  # noqa: BLE001 - the demo scan is optional
         db.rollback()
         print(f"Demo scan skipped: {e}")
+    finally:
+        db.close()
+
+
+def seed_demo_insurance():
+    """Two made-up insurers: Suraksha Health works in CareMyBit (log in as
+    suraksha.health@caremybit.in), Arogya Insure gets claims by email. Ravi's family is
+    covered by both; City General is cashless with both, and Ravi's knee surgery claim is
+    waiting for Suraksha's answer. Added once; safe on every start."""
+    import json
+    from app import insurance as ins
+    from app.models import Claim, ClaimEvent, Guardianship, InsurancePolicy, InsuranceTieUp, Organization
+    pw = _demo_passwords()
+    if pw is None:
+        return
+    db = SessionLocal()
+    try:
+        email = "suraksha.health@caremybit.in"
+        org = db.query(Organization).filter(Organization.email == email).first()
+        if not org:
+            u = User(user_type="verifier", email=email, password_hash=hash_password(pw["verifier"]), status="active")
+            db.add(u); db.flush()
+            org = Organization(name="Suraksha Health", org_type="insurance", registration_number="DEMO-IRDAI-0001",
+                               email=email, authorized_representative="Claims team", admin_user_id=u.id, status="approved")
+            db.add(org); db.flush()
+        city = db.query(Hospital).filter(Hospital.email == "city.hospital@caremybit.in").first()
+        ravi = db.query(Citizen).join(User, User.id == Citizen.user_id).filter(User.mobile_number == "9990000001").first()
+        if not city or not ravi:
+            db.commit()
+            return
+        if not db.query(InsuranceTieUp).filter(InsuranceTieUp.hospital_id == city.id).first():
+            db.add(InsuranceTieUp(hospital_id=city.id, insurer_org_id=org.id, insurer_name=org.name,
+                                  claims_email=email, cashless=True, added_by="insurer"))
+            db.add(InsuranceTieUp(hospital_id=city.id, insurer_name="Arogya Insure",
+                                  claims_email="claims@arogya-insure.example", cashless=True))
+        if db.query(InsurancePolicy).filter(InsurancePolicy.citizen_id == ravi.id).first():
+            db.commit()
+            return
+        today = date.today()
+        wards = {db.get(Citizen, g.ward_citizen_id).first_name: g.ward_citizen_id
+                 for g in db.query(Guardianship).filter(Guardianship.guardian_citizen_id == ravi.id)}
+        start = date(today.year if today.month >= 4 else today.year - 1, 4, 1)
+        pol = InsurancePolicy(citizen_id=ravi.id, insurer_org_id=org.id, insurer_name=org.name,
+                              policy_number="SH-2291-7730", plan_name="Family Care Plus", policy_type="family",
+                              sum_insured_paise=500000_00, used_paise=80000_00, valid_from=start,
+                              valid_to=date(start.year + 1, 3, 31),
+                              members=json.dumps([w for n, w in wards.items() if n == "Aarav"]))
+        db.add(pol)
+        if "Kamla" in wards:
+            db.add(InsurancePolicy(citizen_id=wards["Kamla"], insurer_name="Arogya Insure", policy_number="AI-SR-55120",
+                                   plan_name="Senior Citizen Plan", sum_insured_paise=300000_00, valid_from=start,
+                                   valid_to=date(start.year + 1, 3, 31)))
+        db.flush()
+        own = sorted(ins.hospital_record_ids(db, ravi.id, city.id))[:3]
+        now = ins.utcnow()
+        c = Claim(claim_number=ins.new_number(db), hospital_id=city.id, citizen_id=ravi.id, policy_id=pol.id,
+                  insurer_org_id=org.id, insurer_name=org.name, channel="app", claims_email=email, kind="cashless",
+                  diagnosis="Knee ligament tear: keyhole (arthroscopic) repair",
+                  treatment="Planned surgery with 2 nights in the general ward.", estimate_paise=85000_00,
+                  attachments=json.dumps(own), status="preauth", stage="preauth",
+                  consent_at=now - timedelta(minutes=14), consent_by="Ravi Patel",
+                  deadline_at=now + timedelta(minutes=46), created_by_name="Kiran Mehta",
+                  created_at=now - timedelta(minutes=20), updated_at=now - timedelta(minutes=12))
+        db.add(c); db.flush()
+        for mins, actor, name, action, text, amt in (
+                (20, "hospital", "Kiran Mehta", "created", "Claim started: knee ligament tear · cashless", 85000_00),
+                (14, "patient", "Ravi Patel", "allowed", "Allowed sharing these papers with Suraksha Health", None),
+                (12, "hospital", "Kiran Mehta", "sent_preauth", "Approval request sent to Suraksha Health in CareMyBit", 85000_00)):
+            db.add(ClaimEvent(claim_id=c.id, at=now - timedelta(minutes=mins), actor=actor, actor_name=name,
+                              action=action, text=text, amount_paise=amt))
+        db.commit()
     finally:
         db.close()
 

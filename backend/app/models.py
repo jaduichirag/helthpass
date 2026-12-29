@@ -6,7 +6,7 @@ so the schema is portable between SQLite (local) and PostgreSQL (production).
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import (
     Boolean,
@@ -1001,3 +1001,97 @@ class CareNotice(Base):
     __tablename__ = "care_notices"
     key: Mapped[str] = mapped_column(String(200), primary_key=True)
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+# --------------------------------------------------------------------------- #
+# Health insurance: policies, cashless tie-ups and claims
+# --------------------------------------------------------------------------- #
+class InsurancePolicy(Base):
+    """A health insurance policy. One policy can cover a whole family (a family floater):
+    `members` lists the CareMyBit people it covers (JSON list of citizen ids)."""
+    __tablename__ = "insurance_policies"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)  # who holds it
+    insurer_org_id: Mapped[str | None] = mapped_column(String(36), index=True)       # insurer on CareMyBit
+    insurer_name: Mapped[str] = mapped_column(String(200))
+    tpa_name: Mapped[str | None] = mapped_column(String(200))
+    policy_number: Mapped[str] = mapped_column(String(80))
+    plan_name: Mapped[str | None] = mapped_column(String(200))
+    policy_type: Mapped[str] = mapped_column(String(20), default="individual")  # individual / family
+    sum_insured_paise: Mapped[int] = mapped_column(Integer, default=0)
+    used_paise: Mapped[int] = mapped_column(Integer, default=0)
+    valid_from: Mapped[date | None] = mapped_column(Date)
+    valid_to: Mapped[date | None] = mapped_column(Date)
+    members: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active / removed
+    added_by: Mapped[str] = mapped_column(String(20), default="patient")  # patient / hospital
+    added_by_hospital_id: Mapped[str | None] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class InsuranceTieUp(Base):
+    """A hospital's agreement with an insurer: cashless treatment, and where claims go
+    (into the insurer's CareMyBit screen, or by email when they are not on CareMyBit)."""
+    __tablename__ = "insurance_tieups"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    insurer_org_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    insurer_name: Mapped[str] = mapped_column(String(200))
+    claims_email: Mapped[str | None] = mapped_column(String(255))
+    cashless: Mapped[bool] = mapped_column(Boolean, default=True)
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active / ended
+    added_by: Mapped[str] = mapped_column(String(20), default="hospital")  # hospital / insurer
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class Claim(Base):
+    """One insurance claim for one hospital stay or treatment.
+
+    Cashless: the hospital asks the insurer for approval (stage 'preauth'), then sends the
+    final bill at discharge (stage 'final'); the insurer's share is paid onto the bill.
+    Pay and claim back: the same papers, sent after the patient has paid."""
+    __tablename__ = "claims"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    claim_number: Mapped[str] = mapped_column(String(40), index=True)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    policy_id: Mapped[str] = mapped_column(String(36), index=True)
+    insurer_org_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    insurer_name: Mapped[str] = mapped_column(String(200))
+    channel: Mapped[str] = mapped_column(String(10), default="email")  # app / email
+    claims_email: Mapped[str | None] = mapped_column(String(255))
+    kind: Mapped[str] = mapped_column(String(20), default="cashless")  # cashless / reimbursement
+    admission_id: Mapped[str | None] = mapped_column(String(36))
+    bill_id: Mapped[str | None] = mapped_column(String(36))
+    diagnosis: Mapped[str] = mapped_column(String(255))
+    treatment: Mapped[str | None] = mapped_column(Text)
+    estimate_paise: Mapped[int] = mapped_column(Integer, default=0)
+    approved_paise: Mapped[int | None] = mapped_column(Integer)
+    final_paise: Mapped[int | None] = mapped_column(Integer)
+    settled_paise: Mapped[int | None] = mapped_column(Integer)
+    attachments: Mapped[str | None] = mapped_column(Text)  # JSON list of record ids
+    # consent / preauth / query / approved / final / settled / rejected / cancelled
+    status: Mapped[str] = mapped_column(String(20), default="consent", index=True)
+    stage: Mapped[str] = mapped_column(String(10), default="preauth")  # preauth / final
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime)
+    consent_by: Mapped[str | None] = mapped_column(String(200))
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_note: Mapped[str | None] = mapped_column(Text)
+    reply_token_hash: Mapped[str | None] = mapped_column(String(64), index=True)
+    reply_expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_by_name: Mapped[str | None] = mapped_column(String(200))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class ClaimEvent(Base):
+    """What happened to a claim, in order: who did what, for the history on every screen."""
+    __tablename__ = "claim_events"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    claim_id: Mapped[str] = mapped_column(ForeignKey("claims.id"), index=True)
+    at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    actor: Mapped[str] = mapped_column(String(20))  # hospital / insurer / patient / system
+    actor_name: Mapped[str | None] = mapped_column(String(200))
+    action: Mapped[str] = mapped_column(String(40))
+    text: Mapped[str] = mapped_column(Text)
+    amount_paise: Mapped[int | None] = mapped_column(Integer)

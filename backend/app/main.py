@@ -20,6 +20,7 @@ from .security import decode_token
 from .fhir import outcome
 from .routers import (
     account,
+    insurance,
     family_care,
     beds,
     admin,
@@ -247,3 +248,7 @@ app.include_router(setup.brand_router)
 app.include_router(billing.router)
 app.include_router(billing.citizen_router)
 app.include_router(account.router)
+app.include_router(insurance.citizen_router)
+app.include_router(insurance.hospital_router)
+app.include_router(insurance.insurer_router)
+app.include_router(insurance.reply_router)

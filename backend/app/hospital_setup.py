@@ -25,6 +25,7 @@ STAFF_ROLES = ("doctor", "nurse", "receptionist")
 # key, label, what it covers
 FEATURES = [
     ("billing", "Billing", "Bills, payments, receipts, day totals and the price list"),
+    ("insurance", "Insurance claims", "Cashless approvals and claims with insurance companies"),
     ("tv", "TV screens", "Token numbers on a waiting-room TV"),
     ("inpatients", "In-patients", "Admit, beds and discharge"),
     ("referrals", "Referrals", "Send patients to other hospitals and receive them"),
@@ -43,6 +44,7 @@ PERMS = [
     ("billing.make", "Make bills, take payments, see day totals", "billing"),
     ("billing.refund", "Give refunds", "billing"),
     ("prices.edit", "Change the price list", "billing"),
+    ("insurance.claims", "Insurance desk: ask insurers for approval and send claims", "insurance"),
 ]
 PERM_KEYS = [k for k, _, _ in PERMS]
 
@@ -57,7 +59,7 @@ LOCKED = [
 _DEFAULT_PERMS = {
     "doctor": ["queue.manage", "patients.register", "records.vitals", "beds.manage"],
     "nurse": ["queue.manage", "patients.register", "records.vitals", "beds.manage"],
-    "receptionist": ["queue.manage", "patients.register", "billing.make", "beds.manage"],
+    "receptionist": ["queue.manage", "patients.register", "billing.make", "beds.manage", "insurance.claims"],
 }
 _ALL_ON = {k: True for k in FEATURE_KEYS}
 
@@ -72,7 +74,8 @@ TEMPLATES = {
         "label": "Doctor + reception", "who": "One or a few doctors with a receptionist",
         "about": "Reception runs the queue, takes vitals and bills; doctors see patients. No TV or ward.",
         "features": {**_ALL_ON, "tv": False, "inpatients": False, "scans": False, "api": False},
-        "perms": {**_DEFAULT_PERMS, "receptionist": ["queue.manage", "patients.register", "records.vitals", "billing.make", "beds.manage"]},
+        "perms": {**_DEFAULT_PERMS, "receptionist": ["queue.manage", "patients.register", "records.vitals", "billing.make", "beds.manage",
+                                                    "insurance.claims"]},
     },
     "small": {
         "label": "Small hospital", "who": "Doctors, nurses and reception",
@@ -97,13 +100,19 @@ def get(hospital: Hospital) -> dict:
         saved = {}
     base = TEMPLATES["full"]
     features = {k: bool(saved.get("features", {}).get(k, base["features"][k])) for k in FEATURE_KEYS}
-    sp = saved.get("perms") or {}
+    sp = {r: list(v) for r, v in (saved.get("perms") or {}).items()}
+    if saved and saved.get("v", 1) < 2:
+        # Saved before the insurance desk existed: whoever bills also handles insurance.
+        for r, v in sp.items():
+            if "billing.make" in v and "insurance.claims" not in v:
+                v.append("insurance.claims")
     perms = {r: [p for p in PERM_KEYS if p in (sp[r] if r in sp else base["perms"][r])] for r in STAFF_ROLES}
     return {"template": saved.get("template") or ("full" if not saved else "custom"), "features": features, "perms": perms}
 
 
 def save(hospital: Hospital, template: str | None, features: dict, perms: dict) -> dict:
     clean = {
+        "v": 2,
         "template": template if template in TEMPLATES or template == "custom" else "custom",
         "features": {k: bool(features.get(k, True)) for k in FEATURE_KEYS},
         "perms": {r: [p for p in PERM_KEYS if p in (perms.get(r) or [])] for r in STAFF_ROLES},

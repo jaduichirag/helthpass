@@ -283,6 +283,10 @@ def vitals_line(x) -> str:
 def timeline(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
     """Unified, dated medical history — visits, prescriptions, surgeries,
     reports, diagnoses, certificates and documents."""
+    return timeline_entries(db, citizen)
+
+
+def timeline_entries(db: Session, citizen: Citizen) -> list[schemas.TimelineEntry]:
     entries: list[schemas.TimelineEntry] = []
     from .visits import note_rows
     for v in db.query(Visit).filter(Visit.citizen_id == citizen.id):

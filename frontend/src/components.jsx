@@ -6,6 +6,7 @@ import { api, getRefreshToken, onBusy, isActing, backToMyAccount } from "./api";
 import { describeAction, roleLabel, when } from "./activity";
 import { FIRST_STEPS } from "./guides";
 import { HospitalSwitcher } from "./pages/operations";
+import { useInsurer } from "./pages/insurance";
 import { OfflineBar } from "./offlinebar";
 import { InstallButton } from "./install";
 import { useSetup } from "./setup";
@@ -41,7 +42,7 @@ const NAV = {
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/beds", "Beds & rooms"], ["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
-    ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
+    ["Billing", [["/h/billing", "Billing desk"], ["/h/insurance", "Insurance desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/setup", "Hospital setup"], ["/h/branding", "Logo & branding"], ["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
     ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
@@ -50,23 +51,24 @@ const NAV = {
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "My queue"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/beds", "Beds & rooms"], ["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
-    ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
+    ["Billing", [["/h/billing", "Billing desk"], ["/h/insurance", "Insurance desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/departments", "Departments"], ["/h/activity", "Activity"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   nurse: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue"], ["/h/patients", "Find a patient"], ["/h/access", "Patient access"]]],
     ["Care", [["/h/beds", "Beds & rooms"], ["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
-    ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
+    ["Billing", [["/h/billing", "Billing desk"], ["/h/insurance", "Insurance desk"], ["/h/billing/prices", "Price list"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   receptionist: [
     ["Front desk", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
       ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"], ["/h/beds", "Beds & rooms"]]],
-    ["Billing", [["/h/billing", "Billing desk"], ["/h/billing/prices", "Price list"]]],
+    ["Billing", [["/h/billing", "Billing desk"], ["/h/insurance", "Insurance desk"], ["/h/billing/prices", "Price list"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   verifier: [
+    ["Insurance", [["/v/claims", "Claims"], ["/v/hospitals", "Cashless hospitals"]]],
     ["Verification", [["/v/verify", "Verify a certificate"], ["/v/requests", "Request access"], ["/v/history", "History"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
@@ -137,7 +139,7 @@ export function Icon({ name, size = 18, stroke = 2 }) {
   );
 }
 const SECTION_ICON = { Patients: "patients", "Front desk": "patients", Care: "care", Billing: "bill", Hospital: "building",
-  Integration: "plug", Account: "gear", Verification: "check", Overview: "chart", Approvals: "check", Platform: "building", Oversight: "chart" };
+  Integration: "plug", Account: "gear", Verification: "check", Insurance: "shield", Overview: "chart", Approvals: "check", Platform: "building", Oversight: "chart" };
 
 // Patients get six sections; the pages inside a section open under it.
 const CITIZEN_MENU = [
@@ -146,17 +148,17 @@ const CITIZEN_MENU = [
     "/vaccinations", "/certificates", "/bills", "/scans"] },
   { to: "/family", label: "Family", icon: "family", badge: "family" },
   { to: "/sharing", label: "Sharing", icon: "shield", also: ["/access-logs"] },
-  { to: "/account", label: "Account", icon: "user", also: ["/profile", "/emergency", "/security", "/settings", "/my-data", "/help", "/notifications"] },
+  { to: "/account", label: "Account", icon: "user", also: ["/insurance", "/profile", "/emergency", "/security", "/settings", "/my-data", "/help", "/notifications"] },
 ];
 // Pages the top search can jump to.
 const SEARCH_PAGES = [["/dashboard", "Home"], ["/history", "Records"], ["/history?type=Prescriptions", "Prescriptions"],
   ["/history?type=Reports", "Reports"], ["/history?type=Scans", "Scans"], ["/history?type=Certificates", "Certificates"],
   ["/history?type=Vaccinations", "Vaccinations"], ["/history?type=Conditions", "Conditions"], ["/history?type=Bills", "Bills"],
-  ["/family", "Family"], ["/sharing", "Sharing"], ["/sharing?share=1", "Share with a doctor"], ["/access-logs", "Access log"],
+  ["/family", "Family"], ["/insurance", "Insurance"], ["/insurance?tab=hospitals", "Cashless hospitals"], ["/insurance?tab=claims", "Insurance claims"], ["/sharing", "Sharing"], ["/sharing?share=1", "Share with a doctor"], ["/access-logs", "Access log"],
   ["/profile", "Profile"], ["/emergency", "Emergency profile"], ["/security", "Security"], ["/settings", "Settings"],
   ["/my-data", "My data"], ["/notifications", "Notifications"], ["/help", "Help"]];
 // The Account pages, shown as tabs at the top of each.
-export const ACCOUNT_TABS = [["/profile", "Profile"], ["/emergency", "Emergency profile"], ["/security", "Security"],
+export const ACCOUNT_TABS = [["/profile", "Profile"], ["/insurance", "Insurance"], ["/emergency", "Emergency profile"], ["/security", "Security"],
   ["/settings", "Language and settings"], ["/my-data", "My data"], ["/help", "Help"]];
 const inMenu = (m, path) => [m.to, ...(m.also || [])].some((to) => path === to || path.startsWith(to + "/"));
 
@@ -220,7 +222,7 @@ function TopSearch() {
 const NEEDS = {
   "/h/tv-screens": ["tv"], "/h/inpatients": ["inpatients"], "/h/beds": ["inpatients"], "/h/referrals": ["referrals"],
   "/h/note-formats": ["note_formats"], "/h/api-keys": ["api"], "/developers": ["api"],
-  "/h/billing": ["billing", "billing.make"], "/h/billing/prices": ["billing", "billing.make"],
+  "/h/billing": ["billing", "billing.make"], "/h/insurance": ["insurance", "insurance.claims"], "/h/billing/prices": ["billing", "billing.make"],
   "/h/register-patient": [null, "patients.register"],
 };
 
@@ -305,8 +307,10 @@ export function Layout({ children }) {
   useEffect(() => { setOpen(false); }, [loc.pathname]);
   const { has, can, setup } = useSetup();
   const brand = setup?.brand;
+  const insurer = useInsurer(session?.role);
   const sections = (NAV[session?.role] || [])
     .map(([title, links]) => [title, links.filter(([to]) => {
+      if (to.startsWith("/v/claims") || to.startsWith("/v/hospitals")) return !!(insurer?.insurer && insurer?.approved);
       const [f, p] = NEEDS[to] || [];
       return (!f || has(f)) && (!p || can(p));
     })])

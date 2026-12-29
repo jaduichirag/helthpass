@@ -17,6 +17,7 @@ export const inr = (v) => `₹${Number(v || 0).toLocaleString("en-IN", { minimum
 export const BILL_STATUS = { unpaid: ["Unpaid", "red"], partly_paid: ["Part paid", "amber"], paid: ["Paid", "green"],
   refunded: ["Refunded", "gray"], cancelled: ["Cancelled", "gray"] };
 export const METHOD = { cash: "Cash", upi: "UPI", card: "Card", other: "Other" };
+const METHOD_LABEL = { ...METHOD, insurance: "Insurance" };
 const CATS = [["consultation", "Consultation"], ["lab", "Lab test"], ["scan", "Scan / X-ray"], ["procedure", "Procedure"],
   ["medicine", "Medicine"], ["room", "Room / bed"], ["other", "Other"]];
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -235,7 +236,7 @@ export function BillModal({ id, onClose }) {
         {b.payments.length > 0 && (
           <ul className="pay-list">{b.payments.map((p) => (
             <li key={p.id} className={p.kind}>
-              <span>{p.kind === "refund" ? "Refund" : "Paid"} · {METHOD[p.method] || p.method}{p.reference ? ` · ${p.reference}` : ""}{p.note ? ` · ${p.note}` : ""}</span>
+              <span>{p.kind === "refund" ? "Refund" : "Paid"} · {METHOD_LABEL[p.method] || p.method}{p.reference ? ` · ${p.reference}` : ""}{p.note ? ` · ${p.note}` : ""}</span>
               <span>{p.kind === "refund" ? "−" : ""}{inr(p.amount)}</span>
               <small>{fmtDay(p.paid_at)}, {fmtTime(p.paid_at)} · {p.received_by}</small>
             </li>))}</ul>
@@ -332,7 +333,7 @@ export function DayTotals({ day, s }) {
       <div className="card section-gap-sm">
         <h3>By payment method</h3>
         {methods.length ? <table className="bill-table plain"><thead><tr><th>Method</th><th className="num">Received</th><th className="num">Refunded</th><th className="num">Net</th></tr></thead>
-          <tbody>{methods.map((m) => <tr key={m.method}><td>{METHOD[m.method] || m.method}</td><td className="num">{inr(m.received)}</td><td className="num">{m.refunded ? `−${inr(m.refunded)}` : "—"}</td><td className="num"><b>{inr(m.net)}</b></td></tr>)}
+          <tbody>{methods.map((m) => <tr key={m.method}><td>{METHOD_LABEL[m.method] || m.method}</td><td className="num">{inr(m.received)}</td><td className="num">{m.refunded ? `−${inr(m.refunded)}` : "—"}</td><td className="num"><b>{inr(m.net)}</b></td></tr>)}
             <tr className="sum"><td>Total</td><td className="num">{inr(s.received)}</td><td className="num">{s.refunded ? `−${inr(s.refunded)}` : "—"}</td><td className="num"><b>{inr(s.net)}</b></td></tr></tbody></table>
           : <p className="muted">No money received on this day.</p>}
       </div>
@@ -503,7 +504,7 @@ function ReceiptSheet({ b }) {
       </dl>
       </div>
       {b.payments.length > 0 && <section className="receipt-pays"><h4>Payments</h4>
-        {b.payments.map((p) => <p key={p.id}>{fmtDay(p.paid_at)}, {fmtTime(p.paid_at)} · {p.kind === "refund" ? "Refund" : "Received"} {p.kind === "refund" ? "−" : ""}{inr(p.amount)} by {METHOD[p.method] || p.method}{p.reference ? ` (${p.reference})` : ""}{p.note ? ` · ${p.note}` : ""}</p>)}</section>}
+        {b.payments.map((p) => <p key={p.id}>{fmtDay(p.paid_at)}, {fmtTime(p.paid_at)} · {p.kind === "refund" ? "Refund" : "Received"} {p.kind === "refund" ? "−" : ""}{inr(p.amount)} by {METHOD_LABEL[p.method] || p.method}{p.reference ? ` (${p.reference})` : ""}{p.note ? ` · ${p.note}` : ""}</p>)}</section>}
       {b.note && <p className="sheet-follow"><b>Note:</b> {b.note}</p>}
       <BrandFooterLine h={h} />
       <footer className="sheet-foot">

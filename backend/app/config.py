@@ -30,6 +30,8 @@ class Settings(BaseSettings):
 
     # Supabase Storage (optional). When SUPABASE_URL and SUPABASE_SERVICE_KEY
     # are set, uploaded files go to this bucket instead of FILE_STORAGE_DIR.
+    # The web app's address, for links in emails (claims sent to insurers). Default: first CORS origin.
+    APP_URL: str = ""
     SUPABASE_URL: str = ""
     SUPABASE_SERVICE_KEY: str = ""
     SUPABASE_BUCKET: str = "documents"
@@ -42,6 +44,10 @@ class Settings(BaseSettings):
             if url.startswith(prefix):
                 return "postgresql+psycopg://" + url[len(prefix):]
         return url
+
+    @property
+    def app_url(self) -> str:
+        return (self.APP_URL or self.CORS_ORIGINS.split(",")[0]).strip().rstrip("/")
 
     @property
     def use_supabase_storage(self) -> bool:

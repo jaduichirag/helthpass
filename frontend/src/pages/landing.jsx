@@ -10,7 +10,7 @@ import "../landing.css";
 
 export const DASHBOARD_PATH = {
   citizen: "/dashboard", hospital_admin: "/h/dashboard", doctor: "/h/dashboard", nurse: "/h/dashboard", receptionist: "/h/dashboard",
-  verifier: "/v/verify", admin: "/a/dashboard", government: "/a/dashboard",
+  verifier: "/v/home", admin: "/a/dashboard", government: "/a/dashboard",
 };
 
 const AUDIENCES = [

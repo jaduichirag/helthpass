@@ -42,6 +42,7 @@ import { HospitalSetup } from "./pages/setup";
 import { BillingDesk, PriceList, PrintBill, PrintDayTotals, MyBills } from "./pages/billing";
 import { AppStart, UpdateReady } from "./install";
 import { VerifierVerify, VerifierRequests, VerifierHistory } from "./pages/verifier";
+import { Insurance, MyClaim, InsuranceDesk, PrintClaim, VerifierHome, InsurerClaims, InsurerHospitals, ClaimReply } from "./pages/insurance";
 import { SupportPage } from "./pages/contact";
 import { Branding } from "./pages/branding";
 import {
@@ -128,10 +129,18 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/print/my-bill/:id" element={<PrintBill />} />
           <Route path="/print/day-totals" element={<PrintDayTotals />} />
           <Route path="/bills" element={<Navigate to="/history?type=Bills" replace />} />
+          <Route path="/h/insurance" element={<Protected roles={H}><InsuranceDesk /></Protected>} />
+          <Route path="/print/claim/:id" element={<Protected roles={H} bare><PrintClaim /></Protected>} />
+          <Route path="/insurance" element={<Protected roles={C}><AccountTabs><Insurance /></AccountTabs></Protected>} />
+          <Route path="/insurance/claims/:id" element={<Protected roles={C}><MyClaim /></Protected>} />
+          <Route path="/claim-reply/:token" element={<ClaimReply />} />
           <Route path="/h/access" element={<Protected roles={H}><HospitalGrants /></Protected>} />
           <Route path="/h/api-keys" element={<Protected roles={["hospital_admin"]}><ApiKeys /></Protected>} />
 
           {/* Verifier */}
+          <Route path="/v/home" element={<Protected roles={V} bare><VerifierHome /></Protected>} />
+          <Route path="/v/claims" element={<Protected roles={V}><InsurerClaims /></Protected>} />
+          <Route path="/v/hospitals" element={<Protected roles={V}><InsurerHospitals /></Protected>} />
           <Route path="/v/verify" element={<Protected roles={V}><VerifierVerify /></Protected>} />
           <Route path="/v/requests" element={<Protected roles={V}><VerifierRequests /></Protected>} />
           <Route path="/v/history" element={<Protected roles={V}><VerifierHistory /></Protected>} />

@@ -8,6 +8,7 @@ import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted, PageLoade
 import { AccessPanel, SourceTag } from "./interop";
 import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDeskPanel, fmtTime } from "./operations";
 import { ScanList, ScanUploadForm } from "./imaging";
+import { PatientCover } from "./insurance";
 import { useSetup } from "../setup";
 import { QrScanner, ScanButton } from "../qr/QrScanner";
 import { DeskMobileButton } from "./contact";
@@ -361,7 +362,7 @@ export function PatientProfile() {
   const q = useData(`/hospitals/patients/${id}`);
   const [modal, setModal] = useState(null);
   const [tab, setTab] = useState(params.get("tab") || "overview");
-  const { has: hasFeature } = useSetup();
+  const { has: hasFeature, can: canDo } = useSetup();
   if (q.loading || q.error) return <><PageTitle title="Patient" /><Loading q={q} /></>;
   const d = q.data;
   const p = d.profile;
@@ -461,6 +462,7 @@ export function PatientProfile() {
                   : <p className="muted small">No known allergies.</p>)
                 : <p className="muted small">Visible once the patient grants access.</p>}
             </div>
+            {hasFeature("insurance") && canDo("insurance.claims") && <PatientCover citizenId={id} />}
             <div className="card">
               <h3>Current medicines</h3>
               {d.prescriptions?.length ? (

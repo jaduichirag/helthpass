@@ -63,6 +63,7 @@ export function CitizenDashboard() {
   const med = useData("/family/care/medicines");
   const vax = useData("/family/care/vaccines");
   const sum = useData("/family/care/summary");
+  const claims = useData("/insurance/claims");
   const [given, setGiven] = useState(null);
   const [err, setErr] = useState("");
   if (q.loading || q.error) return <>{q.error ? <><PageTitle title="Home" /><div className="error">{q.error}</div></> : <PageLoader />}</>;
@@ -76,6 +77,12 @@ export function CitizenDashboard() {
   const doses = people.flatMap((p) => p.today.filter((x) => x.status === "missed" || x.status === "due").map((x) => ({ ...x, who: p })));
   const vaxNow = (vax.data?.children || []).flatMap((c) => c.plan.filter((x) => ["overdue", "due", "soon"].includes(x.status)).map((x) => ({ ...x, who: c })));
   const pending = (access.data || []).filter((g) => g.status === "pending" && g.method === "app");
+  const toAllow = (claims.data || []).filter((c) => c.status === "consent" && !c.consent_at);
+  const allowClaim = async (c, allow) => {
+    setErr("");
+    try { await api.post(`/insurance/claims/${c.id}/consent`, { allow }); claims.reload(); refreshCounts(); }
+    catch (e) { setErr(e.message); }
+  };
   const withAccess = (access.data || []).filter((g) => g.status === "active");
   const mark = async (x, status) => {
     setErr("");
@@ -89,7 +96,7 @@ export function CitizenDashboard() {
     if (!window.confirm(t("Cancel this appointment? The hospital is told."))) return;
     try { await api.post(`/appointments/mine/${a.id}/cancel`, {}); ap.reload(); } catch (e) { setErr(e.message); }
   };
-  const needCount = doses.length + vaxNow.filter((x) => x.status !== "soon" || x.days <= 7).length + pending.length + (d.emergency_profile_complete ? 0 : 1);
+  const needCount = doses.length + vaxNow.filter((x) => x.status !== "soon" || x.days <= 7).length + pending.length + toAllow.length + (d.emergency_profile_complete ? 0 : 1);
   const whoName = (p) => (p.relation === "You" ? t("You") : p.first_name);
   const doseTitle = (x) => (x.who.relation === "You"
     ? (x.status === "missed" ? t("You missed {medicine}", { medicine: [x.medicine, x.dose].filter(Boolean).join(" ") }) : t("Time for {medicine}", { medicine: [x.medicine, x.dose].filter(Boolean).join(" ") }))
@@ -151,6 +158,14 @@ export function CitizenDashboard() {
             {pending.map((g) => (
               <Need key={"a" + g.id} tone="warn" icon="shield" title={t("{hospital} wants to see your full medical history", { hospital: g.hospital_name })} sub={g.reason}>
                 <Link className="btn sm" to="/sharing">{t("Review")}</Link>
+              </Need>
+            ))}
+            {toAllow.map((c) => (
+              <Need key={"c" + c.id} tone="warn" icon="shield" who={c.patient.name}
+                title={t("{hospital} wants to send {name}'s papers to {insurer}", { hospital: c.hospital_name, name: c.patient.name, insurer: c.insurer_name })}
+                sub={[c.diagnosis, c.estimate ? t("estimate {amount}", { amount: `₹${Number(c.estimate).toLocaleString("en-IN")}` }) : null].filter(Boolean).join(" · ")}>
+                <button className="btn sm" onClick={() => allowClaim(c, true)}>{t("Allow")}</button>
+                <Link className="btn sm ghost" to={`/insurance/claims/${c.id}`}>{t("See what's sent")}</Link>
               </Need>
             ))}
             {doses.map((x) => (
