@@ -1,3 +1,4 @@
+import { refreshMe } from "../auth";
 import { useEffect, useState } from "react";
 import { MobileInput, isMobile } from "../mobile";
 import { Link, useSearchParams } from "react-router-dom";
@@ -77,7 +78,7 @@ export function Profile() {
   const set = (k) => (e) => setForm({ ...p, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
   const save = async () => {
     setMsg(null);
-    try { await api.put("/citizens/profile", p); setMsg({ ok: true, text: "Profile saved." }); setForm(null); q.reload(); }
+    try { await api.put("/citizens/profile", p); setMsg({ ok: true, text: "Profile saved." }); setForm(null); q.reload(); refreshMe(); }
     catch (e) { setMsg({ ok: false, text: e.message }); }
   };
   return (

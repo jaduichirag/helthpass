@@ -121,6 +121,9 @@ const ICON = {
   moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
   bed: "M3 18V6M3 13h18v5M21 13v-2a3 3 0 0 0-3-3h-7v5M7 11a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z",
   chevron: "M9 6l6 6-6 6",
+  globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18",
+  lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
   x: "M18 6L6 18M6 6l12 12",
   back: "M15 18l-6-6 6-6",
   warn: "M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
@@ -397,7 +400,6 @@ export function Layout({ children }) {
           {citizen ? <TopSearch /> : <div className="topbar-title">{t(portal)}</div>}
           <div className="topbar-spacer" />
           {session?.role === "doctor" && <HospitalSwitcher />}
-          <LangPicker className="top-lang" />
           {citizen && (
             <Link to="/notifications" className="icon-btn" aria-label={c.unread ? t("Notifications, {n} unread", { n: c.unread }) : t("Notifications")}>
               <Icon name="bell" size={20} />{c.unread ? <span className="dot" /> : null}

@@ -42,6 +42,34 @@ def _profile_name(citizen: Citizen) -> str:
     return f"{citizen.first_name} {citizen.last_name or ''}".strip()
 
 
+def _who(db: Session, user: User, role: str) -> tuple[str | None, str | None, str | None]:
+    """The profile, CareMyBit ID and name shown in the top bar for this account."""
+    profile_id = healthpass_id = name = None
+    if role == "citizen":
+        c = db.query(Citizen).filter(Citizen.user_id == user.id).first()
+        if c:
+            profile_id, healthpass_id, name = c.id, c.healthpass_id, _profile_name(c)
+    elif role == "hospital_admin":
+        h = db.query(Hospital).filter(Hospital.admin_user_id == user.id).first()
+        if h:
+            profile_id, name = h.id, h.hospital_name
+    elif role == "doctor":
+        d = db.query(Doctor).filter(Doctor.user_id == user.id).first()
+        if d:
+            profile_id, name = d.id, f"Dr. {d.first_name} {d.last_name or ''}".strip()
+    elif role in ("nurse", "receptionist"):
+        from ..deps import staff_member
+        m = staff_member(db, user.id)
+        if m:
+            profile_id, name = m.id, f"{m.first_name} {m.last_name or ''}".strip()
+    elif role == "verifier":
+        o = db.query(Organization).filter(Organization.admin_user_id == user.id).first()
+        if o:
+            profile_id, name = o.id, o.name
+
+    return profile_id, healthpass_id, name
+
+
 def _tokens_for(user: User, role: str, profile_id: str | None = None,
                 healthpass_id: str | None = None, name: str | None = None,
                 act: str | None = None) -> schemas.TokenResponse:
@@ -232,29 +260,8 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db), request: Re
     user.last_login = datetime.now(timezone.utc)
     db.commit()
 
-    profile_id = healthpass_id = name = None
     role = user.user_type
-    if role == "citizen":
-        c = db.query(Citizen).filter(Citizen.user_id == user.id).first()
-        if c:
-            profile_id, healthpass_id, name = c.id, c.healthpass_id, _profile_name(c)
-    elif role == "hospital_admin":
-        h = db.query(Hospital).filter(Hospital.admin_user_id == user.id).first()
-        if h:
-            profile_id, name = h.id, h.hospital_name
-    elif role == "doctor":
-        d = db.query(Doctor).filter(Doctor.user_id == user.id).first()
-        if d:
-            profile_id, name = d.id, f"Dr. {d.first_name} {d.last_name or ''}".strip()
-    elif role in ("nurse", "receptionist"):
-        from ..deps import staff_member
-        m = staff_member(db, user.id)
-        if m:
-            profile_id, name = m.id, f"{m.first_name} {m.last_name or ''}".strip()
-    elif role == "verifier":
-        o = db.query(Organization).filter(Organization.admin_user_id == user.id).first()
-        if o:
-            profile_id, name = o.id, o.name
+    profile_id, healthpass_id, name = _who(db, user, role)
 
     write_audit(db, user_id=user.id, role=role, action="auth.login", request=request)
     return _tokens_for(user, role, profile_id, healthpass_id, name)
@@ -393,5 +400,7 @@ def security_overview(current: CurrentUser = Depends(get_current_user), db: Sess
 
 
 @router.get("/me", response_model=dict)
-def me(current: CurrentUser = Depends(get_current_user)):
-    return {"user_id": current.id, "role": current.role, "user_type": current.user.user_type}
+def me(current: CurrentUser = Depends(get_current_user), db: Session = Depends(get_db)):
+    profile_id, healthpass_id, name = _who(db, current.user, current.role)
+    return {"user_id": current.id, "role": current.role, "user_type": current.user.user_type,
+            "profile_id": profile_id, "healthpass_id": healthpass_id, "name": name}
