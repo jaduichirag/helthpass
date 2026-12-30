@@ -384,7 +384,10 @@ def seed_demo_insurance():
                                   claims_email=email, cashless=True, added_by="insurer"))
             db.add(InsuranceTieUp(hospital_id=city.id, insurer_name="Arogya Insure",
                                   claims_email="claims@arogya-insure.example", cashless=True))
-        if db.query(InsurancePolicy).filter(InsurancePolicy.citizen_id == ravi.id).first():
+        pol = db.query(InsurancePolicy).filter(InsurancePolicy.citizen_id == ravi.id,
+                                               InsurancePolicy.policy_number == "SH-2291-7730").first()
+        if pol:
+            _demo_fresh_claim(db, ins, ravi, city, org, email, pol)
             db.commit()
             return
         today = date.today()
@@ -422,6 +425,33 @@ def seed_demo_insurance():
         db.commit()
     finally:
         db.close()
+
+
+# A new claim for the live demo, waiting for Ravi to allow sharing, whenever he has none
+# still at the start (so each demo can run the whole flow). Capped so they never pile up.
+_DEMO_CLAIMS = (("Appendicitis: keyhole removal of the appendix", "Emergency surgery, 2 nights in the general ward.", 65000_00),
+                ("Gallstones: keyhole gallbladder removal", "Planned surgery, 1 night in the general ward.", 72000_00),
+                ("Kidney stone: laser removal", "Day-care procedure under spinal anaesthesia.", 48000_00),
+                ("Cataract surgery, right eye", "Day-care procedure with a lens implant.", 35000_00))
+
+
+def _demo_fresh_claim(db, ins, ravi, city, org, email, pol):
+    import json
+    from app.models import Claim
+    mine = db.query(Claim).filter(Claim.citizen_id == ravi.id).all()
+    if any(c.status in ("consent", "preauth", "query") for c in mine) or len(mine) >= 12:
+        return None
+    diag, treat, est = _DEMO_CLAIMS[len(mine) % len(_DEMO_CLAIMS)]
+    own = sorted(ins.hospital_record_ids(db, ravi.id, city.id))[:3]
+    c = Claim(claim_number=ins.new_number(db), hospital_id=city.id, citizen_id=ravi.id, policy_id=pol.id,
+              insurer_org_id=org.id, insurer_name=org.name, channel="app", claims_email=email, kind="cashless",
+              diagnosis=diag, treatment=treat, estimate_paise=est, attachments=json.dumps(own),
+              created_by_name="Kiran Mehta", status="consent", stage="preauth")
+    db.add(c); db.flush()
+    ins.event(db, c, "hospital", "Kiran Mehta", "created", f"Claim started: {diag} · cashless", est)
+    ins.notify_patient(db, c, f"{city.hospital_name} wants to send your papers to {org.name}",
+                       f"For {diag}. Open Insurance to see what's sent and tap Allow.")
+    return c
 
 
 def seed_demo():
