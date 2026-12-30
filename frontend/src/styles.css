@@ -1982,3 +1982,4 @@ a.ins-row:hover { border-color: #0b7a75; }
 
 /* Health card buttons stay on one line on tablets. */
 .hc-btn { white-space: nowrap; padding-left: 8px; padding-right: 8px; display: inline-flex; align-items: center; justify-content: center; }
+.verify-bad { background: #fdecea; border: 1px solid #f6d3cf; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; color: #7a1f16; font-size: 14px; }

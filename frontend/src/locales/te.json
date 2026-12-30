@@ -1127,5 +1127,11 @@
 "Doctor's notes": "డాక్టర్ నోట్స్",
 "Itemised bill": "వివరమైన బిల్లు",
 "Photo ID": "ఫోటో ఐడీ",
-"Discharge summary": "డిశ్చార్జ్ సారాంశం"
+"Discharge summary": "డిశ్చార్జ్ సారాంశం",
+"No genuine certificate has this number.": "ఈ నంబర్‌తో నిజమైన సర్టిఫికెట్ ఏదీ లేదు.",
+"Check the number on the certificate and try again, or scan its QR code. If it still fails, the certificate may be fake or changed.": "సర్టిఫికెట్‌పై ఉన్న నంబర్‌ను సరిచూసి మళ్లీ ప్రయత్నించండి, లేదా దాని QR కోడ్‌ను స్కాన్ చేయండి. అయినా విఫలమైతే, సర్టిఫికెట్ నకిలీది లేదా మార్చబడినది కావచ్చు.",
+"RX- numbers are prescriptions, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RX- నంబర్లు ప్రిస్క్రిప్షన్లవి, సర్టిఫికెట్లవి కావు. సర్టిఫికెట్ నంబర్ సర్టిఫికెట్‌పై ముద్రించి ఉంటుంది, ఉదా. MF-2026-000001.",
+"RPT- numbers are test reports, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RPT- నంబర్లు పరీక్ష రిపోర్టులవి, సర్టిఫికెట్లవి కావు. సర్టిఫికెట్ నంబర్ సర్టిఫికెట్‌పై ముద్రించి ఉంటుంది, ఉదా. MF-2026-000001.",
+"This is a patient's CareMyBit ID, not a certificate. Health cards are checked at the hospital desk.": "ఇది రోగి CareMyBit ID, సర్టిఫికెట్ కాదు. హెల్త్ కార్డులను ఆసుపత్రి డెస్క్‌లో తనిఖీ చేస్తారు.",
+"CLM- numbers are insurance claims, not certificates.": "CLM- నంబర్లు బీమా క్లెయిమ్‌లవి, సర్టిఫికెట్లవి కావు."
 }

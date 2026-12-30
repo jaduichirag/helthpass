@@ -1127,5 +1127,11 @@
 "Doctor's notes": "ವೈದ್ಯರ ಟಿಪ್ಪಣಿಗಳು",
 "Itemised bill": "ವಿವರವಾದ ಬಿಲ್",
 "Photo ID": "ಫೋಟೋ ಗುರುತಿನ ಚೀಟಿ",
-"Discharge summary": "ಡಿಸ್ಚಾರ್ಜ್ ಸಾರಾಂಶ"
+"Discharge summary": "ಡಿಸ್ಚಾರ್ಜ್ ಸಾರಾಂಶ",
+"No genuine certificate has this number.": "ಈ ಸಂಖ್ಯೆಯ ಯಾವುದೇ ನಿಜವಾದ ಪ್ರಮಾಣಪತ್ರ ಇಲ್ಲ.",
+"Check the number on the certificate and try again, or scan its QR code. If it still fails, the certificate may be fake or changed.": "ಪ್ರಮಾಣಪತ್ರದ ಮೇಲಿನ ಸಂಖ್ಯೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಅದರ QR ಕೋಡ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ. ಆಗಲೂ ವಿಫಲವಾದರೆ, ಪ್ರಮಾಣಪತ್ರ ನಕಲಿ ಅಥವಾ ಬದಲಾಯಿಸಿದ್ದಾಗಿರಬಹುದು.",
+"RX- numbers are prescriptions, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RX- ಸಂಖ್ಯೆಗಳು ಪ್ರಿಸ್ಕ್ರಿಪ್ಷನ್‌ಗಳದ್ದು, ಪ್ರಮಾಣಪತ್ರಗಳದ್ದಲ್ಲ. ಪ್ರಮಾಣಪತ್ರ ಸಂಖ್ಯೆ ಪ್ರಮಾಣಪತ್ರದ ಮೇಲೆ ಮುದ್ರಿತವಾಗಿರುತ್ತದೆ, ಉದಾ. MF-2026-000001.",
+"RPT- numbers are test reports, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RPT- ಸಂಖ್ಯೆಗಳು ಪರೀಕ್ಷಾ ವರದಿಗಳದ್ದು, ಪ್ರಮಾಣಪತ್ರಗಳದ್ದಲ್ಲ. ಪ್ರಮಾಣಪತ್ರ ಸಂಖ್ಯೆ ಪ್ರಮಾಣಪತ್ರದ ಮೇಲೆ ಮುದ್ರಿತವಾಗಿರುತ್ತದೆ, ಉದಾ. MF-2026-000001.",
+"This is a patient's CareMyBit ID, not a certificate. Health cards are checked at the hospital desk.": "ಇದು ರೋಗಿಯ CareMyBit ID, ಪ್ರಮಾಣಪತ್ರವಲ್ಲ. ಹೆಲ್ತ್ ಕಾರ್ಡ್‌ಗಳನ್ನು ಆಸ್ಪತ್ರೆಯ ಡೆಸ್ಕ್‌ನಲ್ಲಿ ಪರಿಶೀಲಿಸಲಾಗುತ್ತದೆ.",
+"CLM- numbers are insurance claims, not certificates.": "CLM- ಸಂಖ್ಯೆಗಳು ವಿಮಾ ಕ್ಲೇಮ್‌ಗಳದ್ದು, ಪ್ರಮಾಣಪತ್ರಗಳದ್ದಲ್ಲ."
 }

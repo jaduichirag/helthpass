@@ -1127,5 +1127,11 @@
 "Doctor's notes": "ডাক্তারের নোট",
 "Itemised bill": "বিস্তারিত বিল",
 "Photo ID": "ছবিসহ পরিচয়পত্র",
-"Discharge summary": "ডিসচার্জ সারাংশ"
+"Discharge summary": "ডিসচার্জ সারাংশ",
+"No genuine certificate has this number.": "এই নম্বরে কোনো আসল সার্টিফিকেট নেই।",
+"Check the number on the certificate and try again, or scan its QR code. If it still fails, the certificate may be fake or changed.": "সার্টিফিকেটে ছাপা নম্বরটি মিলিয়ে আবার চেষ্টা করুন, অথবা এর QR কোড স্ক্যান করুন। তবুও না মিললে সার্টিফিকেটটি জাল বা বদলানো হতে পারে।",
+"RX- numbers are prescriptions, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RX- নম্বরগুলি প্রেসক্রিপশনের, সার্টিফিকেটের নয়। সার্টিফিকেট নম্বর সার্টিফিকেটে ছাপা থাকে, যেমন MF-2026-000001।",
+"RPT- numbers are test reports, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RPT- নম্বরগুলি পরীক্ষার রিপোর্টের, সার্টিফিকেটের নয়। সার্টিফিকেট নম্বর সার্টিফিকেটে ছাপা থাকে, যেমন MF-2026-000001।",
+"This is a patient's CareMyBit ID, not a certificate. Health cards are checked at the hospital desk.": "এটি রোগীর CareMyBit ID, সার্টিফিকেট নয়। হেলথ কার্ড হাসপাতালের ডেস্কে যাচাই করা হয়।",
+"CLM- numbers are insurance claims, not certificates.": "CLM- নম্বরগুলি বিমা দাবির, সার্টিফিকেটের নয়।"
 }

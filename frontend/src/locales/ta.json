@@ -1127,5 +1127,11 @@
 "Doctor's notes": "மருத்துவர் குறிப்புகள்",
 "Itemised bill": "விவரமான பில்",
 "Photo ID": "புகைப்பட அடையாள அட்டை",
-"Discharge summary": "டிஸ்சார்ஜ் சுருக்கம்"
+"Discharge summary": "டிஸ்சார்ஜ் சுருக்கம்",
+"No genuine certificate has this number.": "இந்த எண்ணில் உண்மையான சான்றிதழ் எதுவும் இல்லை.",
+"Check the number on the certificate and try again, or scan its QR code. If it still fails, the certificate may be fake or changed.": "சான்றிதழில் உள்ள எண்ணைச் சரிபார்த்து மீண்டும் முயலவும், அல்லது அதன் QR குறியீட்டை ஸ்கேன் செய்யவும். அப்போதும் தோல்வியுற்றால், சான்றிதழ் போலியானதாகவோ மாற்றப்பட்டதாகவோ இருக்கலாம்.",
+"RX- numbers are prescriptions, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RX- எண்கள் மருந்துச் சீட்டுகளுக்கானவை, சான்றிதழ்களுக்கு அல்ல. சான்றிதழ் எண் சான்றிதழில் அச்சிடப்பட்டிருக்கும், எ.கா. MF-2026-000001.",
+"RPT- numbers are test reports, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RPT- எண்கள் பரிசோதனை அறிக்கைகளுக்கானவை, சான்றிதழ்களுக்கு அல்ல. சான்றிதழ் எண் சான்றிதழில் அச்சிடப்பட்டிருக்கும், எ.கா. MF-2026-000001.",
+"This is a patient's CareMyBit ID, not a certificate. Health cards are checked at the hospital desk.": "இது நோயாளியின் CareMyBit ID, சான்றிதழ் அல்ல. ஹெல்த் கார்டுகள் மருத்துவமனை மேசையில் சரிபார்க்கப்படும்.",
+"CLM- numbers are insurance claims, not certificates.": "CLM- எண்கள் காப்பீட்டுக் கோரிக்கைகளுக்கானவை, சான்றிதழ்களுக்கு அல்ல."
 }

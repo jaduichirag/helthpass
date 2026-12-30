@@ -1127,5 +1127,11 @@
 "Doctor's notes": "ഡോക്ടറുടെ കുറിപ്പുകൾ",
 "Itemised bill": "വിശദമായ ബിൽ",
 "Photo ID": "ഫോട്ടോ ഐഡി",
-"Discharge summary": "ഡിസ്ചാർജ് സംഗ്രഹം"
+"Discharge summary": "ഡിസ്ചാർജ് സംഗ്രഹം",
+"No genuine certificate has this number.": "ഈ നമ്പറിൽ യഥാർത്ഥ സർട്ടിഫിക്കറ്റ് ഒന്നുമില്ല.",
+"Check the number on the certificate and try again, or scan its QR code. If it still fails, the certificate may be fake or changed.": "സർട്ടിഫിക്കറ്റിലെ നമ്പർ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക, അല്ലെങ്കിൽ അതിന്റെ QR കോഡ് സ്കാൻ ചെയ്യുക. എന്നിട്ടും പരാജയപ്പെട്ടാൽ സർട്ടിഫിക്കറ്റ് വ്യാജമോ മാറ്റം വരുത്തിയതോ ആകാം.",
+"RX- numbers are prescriptions, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RX- നമ്പറുകൾ കുറിപ്പടികളുടേതാണ്, സർട്ടിഫിക്കറ്റുകളുടേതല്ല. സർട്ടിഫിക്കറ്റ് നമ്പർ സർട്ടിഫിക്കറ്റിൽ അച്ചടിച്ചിരിക്കും, ഉദാ. MF-2026-000001.",
+"RPT- numbers are test reports, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RPT- നമ്പറുകൾ പരിശോധനാ റിപ്പോർട്ടുകളുടേതാണ്, സർട്ടിഫിക്കറ്റുകളുടേതല്ല. സർട്ടിഫിക്കറ്റ് നമ്പർ സർട്ടിഫിക്കറ്റിൽ അച്ചടിച്ചിരിക്കും, ഉദാ. MF-2026-000001.",
+"This is a patient's CareMyBit ID, not a certificate. Health cards are checked at the hospital desk.": "ഇത് രോഗിയുടെ CareMyBit ID ആണ്, സർട്ടിഫിക്കറ്റല്ല. ഹെൽത്ത് കാർഡുകൾ ആശുപത്രി ഡെസ്കിൽ പരിശോധിക്കും.",
+"CLM- numbers are insurance claims, not certificates.": "CLM- നമ്പറുകൾ ഇൻഷുറൻസ് ക്ലെയിമുകളുടേതാണ്, സർട്ടിഫിക്കറ്റുകളുടേതല്ല."
 }

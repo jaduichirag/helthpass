@@ -1127,5 +1127,11 @@
 "Doctor's notes": "डॉक्टरांच्या नोंदी",
 "Itemised bill": "तपशीलवार बिल",
 "Photo ID": "फोटो ओळखपत्र",
-"Discharge summary": "डिस्चार्ज सारांश"
+"Discharge summary": "डिस्चार्ज सारांश",
+"No genuine certificate has this number.": "या क्रमांकाचे कोणतेही खरे प्रमाणपत्र नाही.",
+"Check the number on the certificate and try again, or scan its QR code. If it still fails, the certificate may be fake or changed.": "प्रमाणपत्रावरील क्रमांक तपासून पुन्हा प्रयत्न करा, किंवा त्याचा QR कोड स्कॅन करा. तरीही न मिळाल्यास प्रमाणपत्र बनावट किंवा बदललेले असू शकते.",
+"RX- numbers are prescriptions, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RX- क्रमांक प्रिस्क्रिप्शनचे असतात, प्रमाणपत्राचे नाहीत. प्रमाणपत्राचा क्रमांक प्रमाणपत्रावर छापलेला असतो, उदा. MF-2026-000001.",
+"RPT- numbers are test reports, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RPT- क्रमांक तपासणी अहवालांचे असतात, प्रमाणपत्राचे नाहीत. प्रमाणपत्राचा क्रमांक प्रमाणपत्रावर छापलेला असतो, उदा. MF-2026-000001.",
+"This is a patient's CareMyBit ID, not a certificate. Health cards are checked at the hospital desk.": "ही रुग्णाची CareMyBit ID आहे, प्रमाणपत्र नाही. हेल्थ कार्ड रुग्णालयाच्या डेस्कवर तपासले जातात.",
+"CLM- numbers are insurance claims, not certificates.": "CLM- क्रमांक विमा दाव्यांचे असतात, प्रमाणपत्राचे नाहीत."
 }

@@ -307,10 +307,20 @@ export function HospitalRegister() {
           <button className="btn" style={{ marginTop: 8, width: "100%" }}>Submit for approval</button>
         </form>
       )}
-      <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">Back to login</Link></p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">{t("Back to login")}</Link></p>
     </AuthShell>
   );
 }
+
+// Numbers people mix up with certificate numbers (MF-, IC-, ...).
+const notCert = (v) => {
+  const p = (v || "").trim().toUpperCase().split("-")[0];
+  if (p === "RX") return "RX- numbers are prescriptions, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.";
+  if (p === "RPT") return "RPT- numbers are test reports, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.";
+  if (p === "CMB") return "This is a patient's CareMyBit ID, not a certificate. Health cards are checked at the hospital desk.";
+  if (p === "CLM") return "CLM- numbers are insurance claims, not certificates.";
+  return "";
+};
 
 export function PublicVerify() {
   const [params] = useSearchParams();
@@ -362,12 +372,18 @@ export function PublicVerify() {
               <tr><th>{t("Expires")}</th><td>{result.expiry_date || "—"}</td></tr>
             </tbody></table>
           )}
-          {result.masked && (
+          {result.result === "invalid" && (
+            <div className="verify-bad">
+              <b>{t("No genuine certificate has this number.")}</b>
+              <span>{notCert(value) ? t(notCert(value)) : t("Check the number on the certificate and try again, or scan its QR code. If it still fails, the certificate may be fake or changed.")}</span>
+            </div>
+          )}
+          {result.result !== "invalid" && result.masked && (
             <p className="muted verify-masked">{t("For privacy, the name is partly hidden and the certificate type and doctor are not shown. Airports, employers and hospitals see the full certificate after signing in with their CareMyBit account.")} <Link to="/login">{t("Sign in")}</Link></p>
           )}
         </div>
       )}
-      <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">Back to login</Link></p>
+      <p className="muted" style={{ fontSize: 13, marginTop: 16, textAlign: "center" }}><Link to="/login">{t("Back to login")}</Link></p>
     </AuthShell>
   );
 }
