@@ -1,7 +1,7 @@
 // Hand-drawn SVG illustrations and icons for the public home page.
 // Inline SVG keeps them crisp at any size and needs no external image host.
 
-export function QRCode({ size = 96, color = "#0f2a4a" }) {
+export function QRCode({ size = 96, color = "#0b2530" }) {
   // Real QR code: https://caremybit.in/verify
   return (
     <svg width={size} height={size} viewBox="-2 -2 33 33" role="img" aria-label="QR code linking to certificate verification">
@@ -11,9 +11,9 @@ export function QRCode({ size = 96, color = "#0f2a4a" }) {
   );
 }
 
-const P = { blue: "#2f6fd6", navy: "#0f2a4a", sky: "#dbe8fb", mint: "#d7f3e6", green: "#1aa260",
+const P = { blue: "#0b7a75", navy: "#0b2530", sky: "#d6efeb", mint: "#d7f3e6", green: "#1aa260",
   peach: "#ffe3d3", coral: "#f2795b", sand: "#fff4d6", amber: "#e9a92a", skin: "#f1c9a5", skin2: "#c98f63",
-  hair: "#2b2b3a", white: "#ffffff", line: "#c9d6ea" };
+  hair: "#2b2b3a", white: "#ffffff", line: "#c6dad8" };
 
 export function CitizenArt() {
   return (
@@ -92,7 +92,7 @@ export function VerifierArt() {
       {/* scanner */}
       <g transform="rotate(14 262 170)">
         <rect x="232" y="110" width="66" height="112" rx="14" fill={P.navy} />
-        <rect x="240" y="120" width="50" height="58" rx="6" fill="#16365c" />
+        <rect x="240" y="120" width="50" height="58" rx="6" fill="#123540" />
         <path d="M246 150h38" stroke={P.green} strokeWidth="3" />
         <rect x="252" y="194" width="26" height="8" rx="4" fill={P.blue} />
       </g>
