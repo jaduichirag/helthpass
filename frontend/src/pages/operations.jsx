@@ -723,8 +723,12 @@ export function VisitInvites({ onChange }) {
 }
 
 // ------------------------------------------------------------------ in-patients
+const WARNING_SIGNS = ["Fever above 101°F (38.3°C)", "Bleeding or pus from the wound", "Severe or growing pain", "Trouble breathing",
+  "Chest pain", "Vomiting that won't stop", "Fainting or confusion", "Swelling or pain in the leg"];
+
 function DischargeModal({ adm, onClose }) {
-  const [f, setF] = useState({ discharge_condition: "Stable", discharge_summary: "", discharge_advice: "", follow_up_date: "" });
+  const [f, setF] = useState({ discharge_condition: "Stable", discharge_summary: "", discharge_advice: "", warning_signs: "", follow_up_date: "" });
+  const addSign = (w) => setF((v) => ({ ...v, warning_signs: v.warning_signs.split("\n").includes(w) ? v.warning_signs : [v.warning_signs.trim(), w].filter(Boolean).join("\n") }));
   const [err, setErr] = useState("");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const save = async () => {
@@ -740,6 +744,9 @@ function DischargeModal({ adm, onClose }) {
       </select>
       <label>Discharge summary</label><textarea rows={5} value={f.discharge_summary} onChange={set("discharge_summary")} placeholder="Diagnosis, treatment given, course in hospital" />
       <label>Advice and medicines</label><textarea value={f.discharge_advice} onChange={set("discharge_advice")} />
+      <label>{t("Come back at once if (warning signs)")}</label>
+      <textarea rows={3} value={f.warning_signs} onChange={set("warning_signs")} placeholder={t("One per line. The patient sees these on their phone.")} />
+      <div className="chips">{WARNING_SIGNS.map((w) => <button type="button" key={w} className="chip" onClick={() => addSign(t(w))}>+ {t(w)}</button>)}</div>
       <label>Follow-up date</label><input type="date" value={f.follow_up_date} onChange={set("follow_up_date")} />
       <button className="btn section-gap" style={{ width: "100%" }} disabled={!f.discharge_summary.trim()} onClick={save}>Discharge patient</button>
     </Modal>

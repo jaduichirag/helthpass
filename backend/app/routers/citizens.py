@@ -95,6 +95,89 @@ def _care_notices(db: Session, citizen: Citizen) -> None:
         db.rollback()
 
 
+def _stay_bill(db: Session, a: Admission) -> dict | None:
+    """The bill so far for a hospital stay, and what insurance may pay of it (worked out with the
+    policy's rules, the same way the claim screens do)."""
+    from datetime import timedelta
+    from .. import insurance as ins
+    from ..models import Bill, Claim, InsurancePolicy
+    # From admission (an advance taken at the desk can come a little before) to just after discharge.
+    since = a.admitted_at - timedelta(hours=2) if a.admitted_at else None
+    q = db.query(Bill).filter(Bill.citizen_id == a.citizen_id, Bill.hospital_id == a.hospital_id, Bill.status != "cancelled")
+    if since:
+        q = q.filter(Bill.created_at >= since)
+    if a.discharged_at:
+        q = q.filter(Bill.created_at <= a.discharged_at + timedelta(days=2))
+    bills = q.order_by(Bill.created_at.desc()).all()
+    claims = (db.query(Claim).filter(Claim.citizen_id == a.citizen_id, Claim.hospital_id == a.hospital_id,
+                                     Claim.status.notin_(("rejected", "cancelled")))
+              .order_by(Claim.created_at.desc()).all())
+    claim = next((c for c in claims if c.admission_id == a.id), None) or next(
+        (c for c in claims if since and c.created_at >= since), None)
+    if not bills and not claim:
+        return None
+    total = sum(b.total_paise for b in bills)
+    paid = sum(b.paid_paise for b in bills)
+    row = {"total": ins.r(total), "paid": ins.r(paid), "due": ins.r(max(0, total - paid)), "bills": len(bills),
+           "insurer": None}
+    if claim:
+        pol = db.get(InsurancePolicy, claim.policy_id)
+        bill = db.get(Bill, claim.bill_id) if claim.bill_id else (bills[0] if bills else None)
+        b = ins.breakdown(db, claim, pol, bill)
+        insurer = b["insurer_pays"]
+        base = total if bills else (b["total"] * 100)
+        row["insurer"] = {"name": claim.insurer_name, "claim_id": claim.id, "status": claim.status,
+                          "pays": insurer, "settled": claim.settled_paise is not None,
+                          "you_pay": ins.r(max(0, round(base - insurer * 100))),
+                          "from_estimate": not bills}
+    return row
+
+
+def _discharge_meds(db: Session, a: Admission) -> list[dict]:
+    """Medicines from the last prescription written at this hospital during the stay (the discharge medicines)."""
+    from datetime import timedelta
+    q = db.query(Prescription).filter(Prescription.citizen_id == a.citizen_id, Prescription.hospital_id == a.hospital_id)
+    if a.admitted_at:
+        q = q.filter(Prescription.prescription_date >= a.admitted_at - timedelta(hours=6))
+    if a.discharged_at:
+        q = q.filter(Prescription.prescription_date <= a.discharged_at + timedelta(hours=12))
+    rx = q.order_by(Prescription.prescription_date.desc()).first()
+    if not rx:
+        return []
+    return [{"name": i.medicine_name, "dosage": i.dosage, "frequency": i.frequency, "duration": i.duration,
+             "instructions": i.instructions} for i in rx.items]
+
+
+@router.get("/discharged", response_model=list)
+def discharged(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    """Recent hospital stays that ended (me, or someone I look after): medicines, follow-up and warning signs."""
+    from datetime import timedelta
+    from ..models import Hospital
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    today = familycare.today_ist()
+    out = []
+    for c, rel in familycare.cared_for(db, citizen):
+        for a in (db.query(Admission).filter(Admission.citizen_id == c.id, Admission.status == "discharged",
+                                             Admission.discharged_at >= now - timedelta(days=45))
+                  .order_by(Admission.discharged_at.desc())):
+            recent = a.discharged_at >= now - timedelta(days=14)
+            follow = a.follow_up_date and a.follow_up_date >= today
+            if not (recent or follow):
+                continue
+            h = db.get(Hospital, a.hospital_id) if a.hospital_id else None
+            out.append({"id": a.id, "citizen_id": c.id, "name": c.first_name, "relation": rel,
+                        "hospital": h.hospital_name if h else None, "hospital_phone": h.contact_number if h else None,
+                        "doctor": _doc_name(db, a.doctor_id), "reason": a.reason,
+                        "admitted_at": a.admitted_at.isoformat() if a.admitted_at else None,
+                        "discharged_at": a.discharged_at.isoformat(), "condition": a.discharge_condition,
+                        "summary": a.discharge_summary, "advice": a.discharge_advice,
+                        "warning_signs": a.warning_signs,
+                        "follow_up_date": a.follow_up_date.isoformat() if a.follow_up_date else None,
+                        "follow_up_in_days": (a.follow_up_date - today).days if a.follow_up_date else None,
+                        "medicines": _discharge_meds(db, a), "bill": _stay_bill(db, a)})
+    return out
+
+
 @router.get("/admitted", response_model=list)
 def admitted(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
     """Who is in hospital right now (me, or someone I look after), and in which bed."""
@@ -105,7 +188,8 @@ def admitted(citizen: Citizen = Depends(get_current_citizen), db: Session = Depe
                   .order_by(Admission.admitted_at.desc())):
             b = db.get(Bed, a.bed_id) if a.bed_id else None
             w = db.get(Ward, b.ward_id) if b else None
-            out.append({"id": a.id, "citizen_id": c.id, "name": c.first_name, "relation": rel,
+            out.append({"bill": _stay_bill(db, a),
+                        "id": a.id, "citizen_id": c.id, "name": c.first_name, "relation": rel,
                         "hospital": _hosp_name(db, a.hospital_id), "doctor": _doc_name(db, a.doctor_id),
                         "reason": a.reason, "admitted_at": a.admitted_at.isoformat() if a.admitted_at else None,
                         "ward": (w.name if w else a.ward), "bed": (b.label if b else a.bed),

@@ -145,6 +145,7 @@ def discharge(
     a.status, a.discharged_at = "discharged", _now()
     a.discharge_condition, a.discharge_summary = body.discharge_condition, body.discharge_summary
     a.discharge_advice, a.follow_up_date = body.discharge_advice, body.follow_up_date
+    a.warning_signs = (body.warning_signs or "").strip() or None
     from .beds import free_bed
     free_bed(db, hospital, a)
     c = db.get(Citizen, a.citizen_id)

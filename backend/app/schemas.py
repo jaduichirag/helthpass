@@ -712,6 +712,7 @@ class DischargeBody(BaseModel):
     discharge_condition: str | None = Field(default=None, max_length=100)
     discharge_summary: str = Field(min_length=1, max_length=20000)
     discharge_advice: str | None = Field(default=None, max_length=5000)
+    warning_signs: str | None = Field(default=None, max_length=2000)
     follow_up_date: date | None = None
 
 

@@ -9,6 +9,7 @@ import { t, locale } from "../i18n";
 import { PageTitle, PageLoader, Modal, BrandMark, SetupLine, Icon, refreshCounts } from "../components";
 import { MyCarers, Avatar } from "./family";
 import { GivenForm, hhmm } from "./familycare";
+import { inr } from "./billing";
 
 function greeting() {
   const h = new Date().getHours();
@@ -51,6 +52,68 @@ function HealthCardModal({ d, qr, onClose }) {
   );
 }
 
+// The bill so far for a stay, and what insurance may pay of it.
+function StayBill({ b, done = false }) {
+  const ins = b.insurer;
+  return (
+    <div className="stay-bill">
+      {(ins || b.paid > 0) && <div><small>{t(done ? "Bill" : "Bill so far")}</small><b>{inr(b.total)}</b>{b.paid > 0 && <small>{t("{amount} paid", { amount: inr(b.paid) })}</small>}</div>}
+      {ins && <div><small>{t(ins.settled ? "{insurer} paid" : "{insurer} may pay", { insurer: ins.name })}</small><b>{ins.settled ? "" : "≈ "}{inr(ins.pays)}</b></div>}
+      <div className="you"><small>{t(ins ? (ins.settled ? "Your share" : "You may pay") : b.paid > 0 ? "Still to pay" : done ? "Bill to pay" : "Bill so far")}</small><b>{ins && !ins.settled ? "≈ " : ""}{inr(ins ? ins.you_pay : b.due)}</b></div>
+      {ins ? <Link to={`/insurance/claims/${ins.claim_id}`} className="stay-link">{t("How this is worked out")}</Link>
+        : <Link to="/history?type=Bills" className="stay-link">{t("See bill")}</Link>}
+    </div>
+  );
+}
+
+// Just home from hospital: medicines, follow-up, advice and when to come back at once.
+const seenKey = (id) => `cmb_dis_${id}`;
+function DischargeCard({ d }) {
+  const [hidden, setHidden] = useState(() => localStorage.getItem(seenKey(d.id)) === "1");
+  if (hidden) return null;
+  const who = d.relation === "You" ? t("You were discharged") : t("{name} was discharged", { name: d.name });
+  const on = when(d.discharged_at).toLocaleDateString(locale(), { day: "numeric", month: "short" });
+  const fu = d.follow_up_date && new Date(d.follow_up_date + "T00:00:00").toLocaleDateString(locale(), { weekday: "short", day: "numeric", month: "short" });
+  const signs = (d.warning_signs || "").split("\n").map((x) => x.trim()).filter(Boolean);
+  return (
+    <section className="dis-card" aria-label={who}>
+      <div className="dis-head">
+        <span className="dis-ic"><Icon name="check" size={20} /></span>
+        <div><b>{who}</b><small>{[d.hospital, on, d.reason, d.condition && t(d.condition)].filter(Boolean).join(" · ")}</small></div>
+        <button className="linkbtn" onClick={() => { localStorage.setItem(seenKey(d.id), "1"); setHidden(true); }}>{t("Hide")}</button>
+      </div>
+      <div className="dis-grid">
+        <div className="dis-box">
+          <h3><Icon name="pill" size={17} /> {t("Medicines to take")}</h3>
+          {d.medicines.length ? <ul className="dis-meds">{d.medicines.map((m, i) => <li key={i}><b>{m.name}</b>
+            <small>{[m.dosage, m.frequency, m.duration && t("for {d}", { d: m.duration }), m.instructions].filter(Boolean).join(" · ")}</small></li>)}</ul>
+            : <p className="muted small">{d.advice ? t("See the advice below.") : t("No medicines were added to the discharge.")}</p>}
+        </div>
+        <div className="dis-box">
+          <h3><Icon name="calendar" size={17} /> {t("Follow-up")}</h3>
+          {fu ? <p className="dis-fu"><b>{fu}</b><small>{d.follow_up_in_days === 0 ? t("Today") : d.follow_up_in_days === 1 ? t("Tomorrow") : t("In {n} days", { n: d.follow_up_in_days })}{d.doctor ? ` · ${d.doctor}` : ""}</small></p>
+            : <p className="muted small">{t("No follow-up date was given.")}</p>}
+          {d.advice && <><h3 className="dis-sub">{t("Advice")}</h3><p className="dis-advice">{d.advice}</p></>}
+        </div>
+      </div>
+      <div className="dis-warn" role="note">
+        <h3><Icon name="alert" size={17} /> {t("Go back to the hospital at once if")}</h3>
+        <ul>{(signs.length ? signs : GENERAL_SIGNS.map((x) => t(x))).map((x) => <li key={x}>{x}</li>)}</ul>
+        {!signs.length && <small>{t("General signs. The hospital didn't add any of its own.")}</small>}
+        <div className="row tight">
+          <a className="btn sm danger" href="tel:108">{t("Call 108 ambulance")}</a>
+          {d.hospital_phone && <a className="btn sm ghost" href={`tel:${d.hospital_phone}`}>{t("Call {hospital}", { hospital: d.hospital })}</a>}
+        </div>
+      </div>
+      <div className="dis-foot">
+        {d.bill && <StayBill b={d.bill} done />}
+        <Link className="btn ghost sm" to="/history">{t("Full discharge summary")}</Link>
+      </div>
+    </section>
+  );
+}
+const GENERAL_SIGNS = ["Fever above 101°F (38.3°C)", "Bleeding, or pus from a wound", "Severe or growing pain", "Trouble breathing or chest pain", "Fainting or confusion"];
+
 // In hospital right now: where to find the bed, for the patient and for family visiting.
 function AdmittedCard({ a }) {
   const days = Math.max(1, Math.floor((Date.now() - when(a.admitted_at)) / 86400000) + 1);
@@ -64,6 +127,7 @@ function AdmittedCard({ a }) {
         <h2>{a.hospital}</h2>
         <p>{a.bed ? place || t("Ward not set") : t("Waiting for a bed. The hospital will give one soon.")}</p>
         <small>{[t("Day {n}", { n: days }), t("since {date}", { date: when(a.admitted_at).toLocaleDateString(locale(), { day: "numeric", month: "short" }) }), a.doctor, a.reason].filter(Boolean).join(" · ")}</small>
+        {a.bill && <StayBill b={a.bill} />}
       </div>
       <Link className="btn ghost sm" to="/history">{t("Records")}</Link>
     </section>
@@ -83,6 +147,7 @@ export function CitizenDashboard() {
   const vax = useData("/family/care/vaccines");
   const sum = useData("/family/care/summary");
   const inbed = useData("/citizens/admitted");
+  const home = useData("/citizens/discharged");
   const claims = useData("/insurance/claims");
   const [given, setGiven] = useState(null);
   const [err, setErr] = useState("");
@@ -171,6 +236,7 @@ export function CitizenDashboard() {
       {err && <div className="error">{err}</div>}
 
       {(inbed.data || []).map((a) => <AdmittedCard key={a.id} a={a} />)}
+      {(home.data || []).map((d) => <DischargeCard key={d.id} d={d} />)}
 
       <div className="home-grid">
         <section className="card needs span2" aria-labelledby="h-needs">

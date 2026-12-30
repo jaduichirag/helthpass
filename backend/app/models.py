@@ -714,6 +714,7 @@ class Admission(Base):
     discharge_condition: Mapped[str | None] = mapped_column(String(100))
     discharge_summary: Mapped[str | None] = mapped_column(Text)
     discharge_advice: Mapped[str | None] = mapped_column(Text)
+    warning_signs: Mapped[str | None] = mapped_column(Text)  # when to come back at once, shown on the patient's Home
     follow_up_date: Mapped[datetime | None] = mapped_column(Date)
     created_by_user_id: Mapped[str | None] = mapped_column(String(36))
     # The bed the patient is in now (ward and bed above keep the names, for history).
