@@ -1994,3 +1994,33 @@ a.ins-row:hover { border-color: #0b7a75; }
 .admit-tag { align-self: flex-start; background: #fff7e6; color: #8a5a00; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
 .admit-card .btn.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.35); }
 @media (max-width: 600px) { .admit-card { flex-direction: column; align-items: stretch; gap: 12px; } .admit-bed { align-self: flex-start; } }
+
+/* Claim: how the amount is worked out */
+.ins-math { border: 1px solid #e3e8ec; border-radius: 14px; padding: 12px 14px; margin: 12px 0; background: #fff; }
+.ins-math h3 { margin: 0 0 6px; font-size: 15px; }
+.ins-math table { width: 100%; border-collapse: collapse; }
+.ins-math td { padding: 6px 0; vertical-align: top; border-bottom: 1px solid #f0f3f5; }
+.ins-math td:last-child { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; padding-left: 12px; }
+.ins-math td.wrap { white-space: normal; text-align: left; padding-left: 0; }
+.ins-math td small { display: block; color: #5b6b78; font-size: 12px; }
+.ins-math tr.minus td:last-child { color: #b42318; }
+.ins-math tr.plus td:last-child { color: #0b7a75; }
+.ins-math tr.total td, .ins-math tr.sub td { font-weight: 700; }
+.ins-math tr.total .linkbtn { margin-left: 8px; font-weight: 600; font-size: 13px; }
+.ins-math tr.pays td { font-weight: 800; color: #075e5a; background: #e3f4f2; padding: 8px; }
+.ins-math tr.you td { font-weight: 800; background: #fff7e6; padding: 8px; border-bottom: 0; }
+.ins-math tr.pays td:first-child, .ins-math tr.you td:first-child { border-radius: 10px 0 0 10px; }
+.ins-math tr.pays td:last-child, .ins-math tr.you td:last-child { border-radius: 0 10px 10px 0; }
+.ins-math .ins-items { margin: 2px 0 4px; background: #f8fafb; border-radius: 10px; }
+.ins-math .ins-items td { padding: 6px 10px; font-weight: 400; }
+.ins-math .ins-items tr.cut td:last-child { text-decoration: line-through; color: #b42318; }
+.ins-math p { margin: 8px 0 0; }
+.ins-cuts { border: 1px dashed #cfd8de; border-radius: 12px; padding: 8px 12px; margin: 0; }
+.ins-cuts legend { font-weight: 700; padding: 0 4px; }
+.ins-cut { display: grid; grid-template-columns: 1.3fr 110px 1.6fr auto; gap: 6px; margin-bottom: 6px; align-items: center; }
+.ins-rules { border: 1px solid #e3e8ec; border-radius: 12px; padding: 8px 12px; }
+.ins-rules summary { cursor: pointer; font-weight: 600; }
+.ins-rules .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ins-card-rules { display: block; opacity: .85; margin-top: 4px; }
+@media (max-width: 600px) { .ins-cut { grid-template-columns: 1fr 100px auto; } .ins-cut input:nth-child(3) { grid-column: 1 / -1; grid-row: 2; } .ins-rules .grid3 { grid-template-columns: 1fr; } }
+@media print { .ins-math .linkbtn { display: none; } }

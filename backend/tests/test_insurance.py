@@ -194,3 +194,49 @@ def test_home_shows_who_is_admitted_and_their_bed(client):
     a.status = "discharged"; db.commit()
     assert not [x for x in client.get("/api/v1/citizens/admitted", headers=h).json() if x["id"] == a.id]
     db.close()
+
+
+def test_claim_shows_every_step_of_the_calculation(client, city, ravi, ravi_id):
+    """Bill → not covered → room-rent limit → insurer's cut → deductible → co-pay → what each side pays."""
+    desk, insurer = _reception(client), _suraksha(client)
+    org = next(i for i in client.get("/api/v1/insurance/insurers", headers=ravi).json() if i["name"] == "Suraksha Health")
+    pol = client.post("/api/v1/insurance/policies", json={
+        "insurer_org_id": org["id"], "policy_number": "SH-MATH-1", "sum_insured": 100000,
+        "room_rent_limit": 3000, "copay_percent": 10, "deductible": 1000}, headers=ravi)
+    assert pol.status_code == 200, pol.text
+    pol = pol.json()
+    assert pol["room_rent_limit"] == 3000 and pol["copay_percent"] == 10 and pol["deductible"] == 1000
+    try:
+        cid = client.post("/api/v1/hospitals/insurance/claims", json={
+            "citizen_id": ravi_id, "policy_id": pol["id"], "diagnosis": "Hernia repair", "estimate": 50000}, headers=desk).json()["id"]
+        client.post(f"/api/v1/insurance/claims/{cid}/consent", json={"allow": True}, headers=ravi)
+        client.post(f"/api/v1/hospitals/insurance/claims/{cid}/send", json={}, headers=desk)
+        pre = client.get(f"/api/v1/insurer/claims/{cid}", headers=insurer).json()["breakdown"]
+        # From the estimate: no bill lines yet; deductible ₹1,000, then 10% co-pay.
+        assert pre["basis"] == "estimate" and pre["total"] == 50000 and pre["insurer_pays"] == 44100
+        client.post(f"/api/v1/insurer/claims/{cid}/decide", json={"action": "approve", "amount": 44100}, headers=insurer)
+
+        bill = client.post("/api/v1/hospitals/billing/bills", json={"citizen_id": ravi_id, "items": [
+            {"description": "Hernia surgery package", "unit_price": 40000},
+            {"description": "Private room (per day)", "quantity": 2, "unit_price": 4000},
+            {"description": "Gloves and masks", "unit_price": 500},
+            {"description": "Registration charge", "unit_price": 200}]}, headers=desk).json()
+        client.post(f"/api/v1/hospitals/insurance/claims/{cid}/send", json={"bill_id": bill["id"]}, headers=desk)
+        b = client.get(f"/api/v1/insurer/claims/{cid}", headers=insurer).json()["breakdown"]
+        assert b["basis"] == "bill" and b["total"] == 48700 and len(b["items"]) == 4
+        steps = {s["key"]: s["amount"] for s in b["steps"]}
+        assert steps == {"not_covered": 700, "room": 2000, "deductible": 1000, "copay": 4500}
+        assert b["math"]["before_cuts"] == 46000 and b["insurer_pays"] == 40500 and b["patient_pays"] == 8200
+
+        # The insurer cuts ₹1,000 with a reason and pays what's left after the policy's rules.
+        done = client.post(f"/api/v1/insurer/claims/{cid}/decide", json={
+            "action": "approve", "amount": 39600,
+            "cuts": [{"label": "Mesh implant", "amount": 1000, "reason": "Above the agreed package rate"}]}, headers=insurer).json()
+        assert done["status"] == "settled"
+        for who, url in ((ravi, f"/api/v1/insurance/claims/{cid}"), (desk, f"/api/v1/hospitals/insurance/claims/{cid}")):
+            s = client.get(url, headers=who).json()["breakdown"]
+            assert s["insurer_pays"] == 39600 and s["patient_pays"] == 9100 and s["label"] == "Insurer paid"
+            assert {x["key"] for x in s["steps"]} == {"not_covered", "room", "cut", "deductible", "copay"}
+            assert any(x["label"] == "Mesh implant" and x["detail"] == "Above the agreed package rate" for x in s["steps"])
+    finally:
+        client.delete(f"/api/v1/insurance/policies/{pol['id']}", headers=ravi)

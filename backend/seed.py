@@ -387,6 +387,8 @@ def seed_demo_insurance():
         pol = db.query(InsurancePolicy).filter(InsurancePolicy.citizen_id == ravi.id,
                                                InsurancePolicy.policy_number == "SH-2291-7730").first()
         if pol:
+            if pol.room_rent_limit_paise is None and pol.copay_percent is None and pol.deductible_paise is None:
+                pol.room_rent_limit_paise, pol.copay_percent = 4000_00, 10  # demo rules, so a claim shows the sums
             _demo_fresh_claim(db, ins, ravi, city, org, email, pol)
             db.commit()
             return
@@ -397,6 +399,7 @@ def seed_demo_insurance():
         pol = InsurancePolicy(citizen_id=ravi.id, insurer_org_id=org.id, insurer_name=org.name,
                               policy_number="SH-2291-7730", plan_name="Family Care Plus", policy_type="family",
                               sum_insured_paise=500000_00, used_paise=80000_00, valid_from=start,
+                              room_rent_limit_paise=4000_00, copay_percent=10,
                               valid_to=date(start.year + 1, 3, 31),
                               members=json.dumps([w for n, w in wards.items() if n == "Aarav"]))
         db.add(pol)

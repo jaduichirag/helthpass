@@ -120,6 +120,8 @@ def policy_row(db: Session, pol: InsurancePolicy) -> dict:
         "on_caremybit": bool(pol.insurer_org_id), "tpa_name": pol.tpa_name, "policy_number": pol.policy_number,
         "plan_name": pol.plan_name, "policy_type": pol.policy_type,
         "sum_insured": r(pol.sum_insured_paise), "used": r(pol.used_paise), "cover_left": r(cover_left(pol)),
+        "room_rent_limit": r(pol.room_rent_limit_paise), "copay_percent": pol.copay_percent,
+        "deductible": r(pol.deductible_paise),
         "valid_from": pol.valid_from, "valid_to": pol.valid_to,
         "expired": bool(pol.valid_to and pol.valid_to < today),
         "holder_id": pol.citizen_id, "members": members, "added_by": pol.added_by,
@@ -204,6 +206,123 @@ def waiting_on(c: Claim) -> str | None:
     return None
 
 
+# Bill lines insurers in India usually don't pay for (non-medical items).
+NOT_COVERED = (
+    (("registration", "file charge", "documentation", "admission kit", "admission charge"), "Registration and paperwork"),
+    (("glove", "mask", "toiletr", "diaper", "thermometer", "bed pan", "bedpan", "belt", "brace", "nebuliser kit", "nebulizer kit"),
+     "Consumables (gloves, masks, kits)"),
+    (("attendant", "food", "diet", "meal"), "Food and attendant charges"),
+    (("telephone", "television", " tv", "laundry", "courier"), "Personal comfort items"),
+)
+
+
+def not_covered_reason(description: str) -> str | None:
+    d = f" {(description or '').lower()}"
+    for words, why in NOT_COVERED:
+        if any(w in d for w in words):
+            return why
+    return None
+
+
+def is_room(item) -> bool:
+    if item.category == "room":
+        return True
+    d = (item.description or "").lower()
+    return any(w in d for w in ("room", "ward", "bed charge", "icu")) and "per day" in d or d.startswith(("room rent", "bed charge"))
+
+
+def load_cuts(c: Claim) -> list[dict]:
+    try:
+        rows = json.loads(c.cuts) if c.cuts else []
+    except ValueError:
+        return []
+    return [x for x in rows if isinstance(x, dict) and isinstance(x.get("amount_paise"), int)]
+
+
+def pay_from(admissible: int, deductible: int, copay_percent: int, cap: int) -> dict:
+    """From the amount the policy covers to what the insurer pays: deductible, then co-pay, then the cover left."""
+    ded = min(deductible, admissible)
+    after = admissible - ded
+    copay = after * copay_percent // 100
+    after -= copay
+    capped = max(0, after - cap)
+    return {"deductible": ded, "copay": copay, "over_cover": capped, "pays": after - capped}
+
+
+def breakdown(db: Session, c: Claim, pol: InsurancePolicy | None, bill: Bill | None) -> dict:
+    """Every step from the hospital's bill (or estimate) to what the insurer and the patient pay.
+    Amounts in rupees; each step is a deduction shown as a positive number."""
+    from .models import BillItem
+    items, not_cov, room_extra, listed = [], 0, 0, 0
+    limit = (pol.room_rent_limit_paise or 0) if pol else 0
+    if bill:
+        total = bill.total_paise
+        for i in db.query(BillItem).filter(BillItem.bill_id == bill.id):
+            why, cut, kind = not_covered_reason(i.description), 0, None
+            if why:
+                kind = "not_covered"
+                cut = i.amount_paise
+                not_cov += cut
+            elif limit and is_room(i) and i.unit_price_paise > limit:
+                cut = (i.unit_price_paise - limit) * (i.quantity or 1)
+                why, kind = f"Room costs {inr(i.unit_price_paise)} a day; the policy pays up to {inr(limit)} a day", "room"
+                room_extra += cut
+            listed += i.amount_paise
+            items.append({"label": i.description, "category": i.category, "quantity": i.quantity,
+                          "unit": r(i.unit_price_paise), "amount": r(i.amount_paise), "cut": r(cut), "reason": why, "kind": kind})
+        # Discounts on the bill: the bill's total is what counts
+        if items and listed != total:
+            items.append({"label": "Discount on the bill" if listed > total else "Other charges", "category": "discount",
+                          "quantity": 1, "unit": r(total - listed), "amount": r(total - listed), "cut": 0, "reason": None})
+        basis, basis_label = "bill", f"Final bill {bill.bill_number}"
+    else:
+        total = c.estimate_paise or 0
+        items.append({"label": "Hospital's estimate", "category": "estimate", "quantity": 1, "unit": r(total),
+                      "amount": r(total), "cut": 0, "reason": None})
+        basis, basis_label = "estimate", "Hospital's estimate"
+    cuts = load_cuts(c)
+    cut_total = sum(x["amount_paise"] for x in cuts)
+    admissible = max(0, total - not_cov - room_extra - cut_total)
+    left = cover_left(pol) if pol else admissible
+    if c.status == "settled" and c.settled_paise is not None:
+        left += c.settled_paise  # its own payment is already counted as used
+    ded = (pol.deductible_paise or 0) if pol else 0
+    copay = (pol.copay_percent or 0) if pol else 0
+    m = pay_from(admissible, ded, copay, left)
+    calc = m["pays"]
+    decided = c.settled_paise if c.settled_paise is not None else (c.approved_paise if basis == "estimate" else None)
+    steps = []
+    def step(key, label, amount, detail=None):
+        if amount:
+            steps.append({"key": key, "label": label, "amount": r(amount), "detail": detail})
+    step("not_covered", "Not covered by insurance", not_cov, "Items insurers don't pay for")
+    step("room", "Room-rent limit", room_extra, f"Policy pays up to {inr(limit)} a day for the room" if limit else None)
+    for x in cuts:
+        step("cut", x.get("label") or "Cut by the insurer", x["amount_paise"], x.get("reason"))
+    step("deductible", "Deductible", m["deductible"], "The first part of each claim is yours to pay")
+    step("copay", f"Co-pay {copay}%", m["copay"], f"You pay {copay}% of what's covered")
+    step("over_cover", "More than the cover left", m["over_cover"], f"Only {inr(left)} cover was left on the policy")
+    pays, adjust = calc, 0
+    if decided is not None:
+        pays, adjust = decided, calc - decided
+        if adjust:
+            steps.append({"key": "adjust" if adjust > 0 else "extra",
+                          "label": "Other change by the insurer" if adjust > 0 else "Extra allowed by the insurer",
+                          "amount": r(abs(adjust)), "detail": c.last_note})
+    return {
+        "basis": basis, "basis_label": basis_label, "items": items, "total": r(total),
+        "covered": r(admissible), "steps": steps,
+        "insurer_pays": r(pays), "patient_pays": r(max(0, total - pays)),
+        "calculated": r(calc), "decided": decided is not None,
+        "label": ("Insurer paid" if c.settled_paise is not None else "Insurer approved" if decided is not None else "Insurer would pay"),
+        # What the insurer's form needs to work the amount out again as cuts are added.
+        "math": {"total": r(total), "before_cuts": r(max(0, total - not_cov - room_extra)), "deductible": r(ded),
+                 "copay_percent": copay, "cover_left": r(left)},
+        "terms": {"room_rent_limit": r(limit) if limit else None, "copay_percent": copay or None,
+                  "deductible": r(ded) if ded else None, "sum_insured": r(pol.sum_insured_paise) if pol else None},
+    }
+
+
 def claim_row(db: Session, c: Claim, full: bool = False) -> dict:
     pt = db.get(Citizen, c.citizen_id)
     h = db.get(Hospital, c.hospital_id)
@@ -211,7 +330,6 @@ def claim_row(db: Session, c: Claim, full: bool = False) -> dict:
     bill = db.get(Bill, c.bill_id) if c.bill_id else None
     adm = db.get(Admission, c.admission_id) if c.admission_id else None
     base = c.final_paise if c.final_paise is not None else (bill.total_paise if bill else c.estimate_paise)
-    insurer_pays = c.settled_paise if c.settled_paise is not None else c.approved_paise
     row = {
         "id": c.id, "claim_number": c.claim_number, "status": c.status, "stage": c.stage,
         "status_label": STAGE_LABEL.get(c.status, c.status), "waiting_on": waiting_on(c),
@@ -225,7 +343,7 @@ def claim_row(db: Session, c: Claim, full: bool = False) -> dict:
         "estimate": r(c.estimate_paise), "approved": r(c.approved_paise), "final": r(c.final_paise),
         "settled": r(c.settled_paise), "bill_id": c.bill_id, "bill_number": bill.bill_number if bill else None,
         "bill_total": r(bill.total_paise) if bill else None,
-        "patient_pays": r(max(0, base - (insurer_pays or 0))) if insurer_pays is not None else None,
+        "patient_pays": r(max(0, base - c.settled_paise)) if c.settled_paise is not None else None,
         "admission": ({"id": adm.id, "reason": adm.reason, "ward": adm.ward, "bed": adm.bed, "status": adm.status,
                        "admitted_at": adm.admitted_at, "discharged_at": adm.discharged_at} if adm else None),
         "consent_at": c.consent_at, "consent_by": c.consent_by, "deadline_at": c.deadline_at,
@@ -233,6 +351,9 @@ def claim_row(db: Session, c: Claim, full: bool = False) -> dict:
         "created_by": c.created_by_name, "created_at": c.created_at, "updated_at": c.updated_at,
     }
     if full:
+        row["breakdown"] = breakdown(db, c, pol, bill)
+        if c.stage == "final" or c.settled_paise is not None:
+            row["patient_pays"] = row["breakdown"]["patient_pays"]
         row["attachments"] = ids(c.attachments)
         row["history"] = [{"at": e.at, "actor": e.actor, "actor_name": e.actor_name, "action": e.action,
                            "text": e.text, "amount": r(e.amount_paise)}
@@ -356,7 +477,7 @@ def answer_query(db: Session, c: Claim, who: str, note: str | None, add: list[st
 
 
 def decide(db: Session, c: Claim, action: str, amount: float | None, note: str | None,
-           actor: str, actor_name: str | None) -> None:
+           actor: str, actor_name: str | None, cuts: list[dict] | None = None) -> None:
     """The insurer's answer: approve an amount, ask for a document, or reject.
     Approving the final bill settles the claim and puts the insurer's share on the bill."""
     if c.status not in WAITING_INSURER:
@@ -383,6 +504,13 @@ def decide(db: Session, c: Claim, action: str, amount: float | None, note: str |
     paise = p(amount)
     if not paise or paise <= 0 or paise > MAX_RUPEES * 100:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Enter the amount you approve.")
+    if cuts is not None:
+        clean = [{"label": (x.get("label") or "").strip()[:120] or "Cut by the insurer", "amount_paise": p(x.get("amount")) or 0,
+                  "reason": (x.get("reason") or "").strip()[:200] or None} for x in cuts[:20]]
+        clean = [x for x in clean if x["amount_paise"] > 0]
+        if any(x["amount_paise"] > MAX_RUPEES * 100 for x in clean):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "A cut is too large.")
+        c.cuts = json.dumps(clean) if clean else None
     left = cover_left(pol) if pol else 0
     if paise > left:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"That is more than the cover left on this policy ({inr(left)}).")

@@ -109,6 +109,79 @@ function Amounts({ c }) {
   );
 }
 
+// The same sums the server does: deductible, then co-pay, then the cover left.
+export function payFrom(m, cutTotal = 0) {
+  const covered = Math.max(0, m.before_cuts - cutTotal);
+  const deductible = Math.min(m.deductible || 0, covered);
+  let after = covered - deductible;
+  const copay = Math.floor(after * (m.copay_percent || 0)) / 100;
+  after -= copay;
+  const over = Math.max(0, after - m.cover_left);
+  return { covered, deductible, copay, over, pays: Math.round((after - over) * 100) / 100 };
+}
+
+// Every step from the bill to what the insurer and the patient pay. "draft" is the insurer's
+// unsaved cuts, so they see the result before they press Pay.
+export function ClaimMath({ c, me = false, draft = null }) {
+  const b = c.breakdown;
+  const [open, setOpen] = useState(false);
+  if (!b) return null;
+  let steps = b.steps, pays = b.insurer_pays, covered = b.covered, label = b.label;
+  if (draft) {
+    const cutTotal = draft.reduce((n, x) => n + (Number(x.amount) || 0), 0);
+    const m = payFrom(b.math, cutTotal);
+    steps = [...b.steps.filter((x) => x.key === "not_covered" || x.key === "room"),
+      ...draft.filter((x) => Number(x.amount) > 0).map((x) => ({ key: "cut", label: x.label || t("Cut by the insurer"), amount: Number(x.amount), detail: x.reason })),
+      m.deductible && { key: "deductible", amount: m.deductible },
+      m.copay && { key: "copay", amount: m.copay },
+      m.over && { key: "over_cover", amount: m.over },
+    ].filter(Boolean);
+    pays = m.pays; covered = m.covered; label = "Insurer would pay";
+  }
+  const before = steps.filter((x) => ["not_covered", "room", "cut"].includes(x.key));
+  const after = steps.filter((x) => !["not_covered", "room", "cut"].includes(x.key));
+  const pct = b.math.copay_percent, coverLeft = inr(b.math.cover_left), limit = inr(b.terms.room_rent_limit);
+  const LABEL = { not_covered: t("Not covered by insurance"), room: t("Room-rent limit"), deductible: t("Deductible"),
+    copay: t("Co-pay {pct}%", { pct }), over_cover: t("More than the cover left"), adjust: t("Other change by the insurer"), extra: t("Extra allowed by the insurer") };
+  const DETAIL = { not_covered: t("Items insurers don't pay for"), room: t("Policy pays up to {amount} a day for the room", { amount: limit }),
+    deductible: t("The first part of each claim is yours to pay"), copay: t("You pay {pct}% of what's covered", { pct }),
+    over_cover: t("Only {amount} cover was left on the policy", { amount: coverLeft }) };
+  const row = (x, i) => (
+    <tr key={x.key + i} className={x.key === "extra" ? "plus" : "minus"}>
+      <td>{x.key === "cut" ? x.label : LABEL[x.key] || x.label}{(DETAIL[x.key] || x.detail) && <small>{DETAIL[x.key] || x.detail}</small>}</td>
+      <td>{x.key === "extra" ? "+ " : "− "}{inr(x.amount)}</td>
+    </tr>);
+  const terms = b.terms;
+  const rules = [terms.room_rent_limit && t("Room up to {amount} a day", { amount: inr(terms.room_rent_limit) }),
+    terms.copay_percent && t("Co-pay {pct}%", { pct: terms.copay_percent }),
+    terms.deductible && t("Deductible {amount}", { amount: inr(terms.deductible) }),
+    t("Cover left {amount}", { amount: inr(b.math.cover_left) })].filter(Boolean);
+  const cutItems = b.items.filter((i) => i.cut > 0).length;
+  return (
+    <section className="ins-math" aria-label={t("How the amount is worked out")}>
+      <h3>{t("How the amount is worked out")}</h3>
+      <table><tbody>
+        <tr className="total"><td>{t(b.basis_label.startsWith("Final bill") ? "Final bill" : b.basis_label)}
+          {b.basis === "bill" && <button type="button" className="linkbtn" onClick={() => setOpen(!open)}>
+            {open ? t("Hide items") : t("See {n} items", { n: b.items.length })}{cutItems ? ` · ${t("{n} not paid in full", { n: cutItems })}` : ""}</button>}</td>
+          <td>{inr(b.total)}</td></tr>
+        {open && <tr><td colSpan={2} className="wrap"><table className="ins-items"><tbody>
+          {b.items.map((i, k) => <tr key={k} className={i.cut > 0 ? "cut" : ""}>
+            <td>{["discount", "estimate"].includes(i.category) ? t(i.label) : i.label}{i.quantity > 1 && <span className="muted"> · {i.quantity} × {inr(i.unit)}</span>}
+              {i.reason && <small>{i.kind === "room" ? t("Room costs {a} a day; the policy pays up to {b} a day", { a: inr(i.unit), b: limit }) : t(i.reason)}{i.cut > 0 && i.cut < i.amount ? ` · ${t("{amount} not paid", { amount: inr(i.cut) })}` : ""}</small>}</td>
+            <td>{inr(i.amount)}</td></tr>)}
+        </tbody></table></td></tr>}
+        {before.map(row)}
+        {before.length > 0 && <tr className="sub"><td>{t("Covered by the policy")}</td><td>{inr(covered)}</td></tr>}
+        {after.map(row)}
+        <tr className="pays"><td>{t(label)}</td><td>{inr(pays)}</td></tr>
+        <tr className="you"><td>{me ? t("You pay") : t("Patient pays")}<small>{t("Bill total minus what the insurer pays")}</small></td><td>{inr(Math.max(0, Math.round((b.total - pays) * 100) / 100))}</td></tr>
+      </tbody></table>
+      <p className="muted small">{t("Policy rules")}: {rules.join(" · ")}{b.basis === "estimate" ? ` · ${t("Worked out from the estimate; the final bill decides.")}` : ""}</p>
+    </section>
+  );
+}
+
 // ================================================================== patient
 function PolicyCard({ p, onEdit }) {
   const pct = p.sum_insured ? Math.round((p.cover_left / p.sum_insured) * 100) : 0;
@@ -123,6 +196,8 @@ function PolicyCard({ p, onEdit }) {
       </div>
       <div className="ins-left">{inr(p.cover_left)} <small>{t("of {amount}", { amount: inr(p.sum_insured) })}</small></div>
       <div className="ins-bar" role="img" aria-label={t("{pct}% of cover left", { pct })}><span style={{ width: `${pct}%` }} /></div>
+      {(p.room_rent_limit || p.copay_percent || p.deductible) && <small className="ins-card-rules">{[p.room_rent_limit && t("Room up to {amount} a day", { amount: inr(p.room_rent_limit) }),
+        p.copay_percent && t("Co-pay {pct}%", { pct: p.copay_percent }), p.deductible && t("Deductible {amount}", { amount: inr(p.deductible) })].filter(Boolean).join(" · ")}</small>}
       <div className="ins-people">{p.members.map((m) => <span key={m.citizen_id}>{m.first_name}</span>)}</div>
       {onEdit && <button className="linkbtn light" onClick={() => onEdit(p)}>{t("Edit")}</button>}
     </article>
@@ -135,8 +210,10 @@ function PolicyForm({ people, policy, onClose, save, desk = false }) {
     insurer_org_id: policy.insurer_org_id || "", insurer_name: policy.insurer_org_id ? "" : policy.insurer_name,
     policy_number: policy.policy_number, plan_name: policy.plan_name || "", policy_type: policy.policy_type,
     sum_insured: String(policy.sum_insured || ""), valid_to: policy.valid_to || "", tpa_name: policy.tpa_name || "",
-    members: policy.members.map((m) => m.citizen_id),
-  } : { insurer_org_id: "", insurer_name: "", policy_number: "", plan_name: "", policy_type: "individual", sum_insured: "", valid_to: "", tpa_name: "", members: [] });
+    members: policy.members.map((m) => m.citizen_id), room_rent_limit: String(policy.room_rent_limit || ""),
+    copay_percent: String(policy.copay_percent || ""), deductible: String(policy.deductible || ""),
+  } : { insurer_org_id: "", insurer_name: "", policy_number: "", plan_name: "", policy_type: "individual", sum_insured: "", valid_to: "", tpa_name: "", members: [],
+    room_rent_limit: "", copay_percent: "", deductible: "" });
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -145,7 +222,9 @@ function PolicyForm({ people, policy, onClose, save, desk = false }) {
     e.preventDefault(); setErr(""); setBusy(true);
     try {
       await save({ ...f, insurer_org_id: other || !f.insurer_org_id ? null : f.insurer_org_id, insurer_name: other ? f.insurer_name : null,
-        sum_insured: Number(f.sum_insured || 0), valid_to: f.valid_to || null, plan_name: f.plan_name || null, tpa_name: f.tpa_name || null });
+        sum_insured: Number(f.sum_insured || 0), valid_to: f.valid_to || null,
+        room_rent_limit: f.room_rent_limit ? Number(f.room_rent_limit) : null, copay_percent: f.copay_percent ? Number(f.copay_percent) : null,
+        deductible: f.deductible ? Number(f.deductible) : null, plan_name: f.plan_name || null, tpa_name: f.tpa_name || null });
       onClose(true);
     } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
@@ -165,6 +244,15 @@ function PolicyForm({ people, policy, onClose, save, desk = false }) {
           <label>{t("Sum insured (₹)")}<input type="number" min="0" step="1" inputMode="numeric" value={f.sum_insured} onChange={set("sum_insured")} required /></label>
           <label>{t("Valid till")}<input type="date" value={f.valid_to} onChange={set("valid_to")} /></label>
         </div>
+        <details className="ins-rules" open={!!(f.room_rent_limit || f.copay_percent || f.deductible)}>
+          <summary>{t("Policy rules (optional)")}</summary>
+          <p className="muted small">{t("From the policy papers. They are used to work out what the insurer pays and what you pay.")}</p>
+          <div className="grid3">
+            <label>{t("Room rent limit (₹ a day)")}<input type="number" min="0" step="1" inputMode="numeric" value={f.room_rent_limit} onChange={set("room_rent_limit")} /></label>
+            <label>{t("Co-pay (%)")}<input type="number" min="0" max="100" step="1" inputMode="numeric" value={f.copay_percent} onChange={set("copay_percent")} /></label>
+            <label>{t("Deductible (₹)")}<input type="number" min="0" step="1" inputMode="numeric" value={f.deductible} onChange={set("deductible")} /></label>
+          </div>
+        </details>
         <label>{t("TPA (optional)")}<input value={f.tpa_name} onChange={set("tpa_name")} maxLength={200} placeholder={t("The company that handles claims for the insurer, if any")} /></label>
         {!desk && people?.length > 1 && <>
           <fieldset className="ins-who"><legend>{t("Who is covered")}</legend>
@@ -297,6 +385,7 @@ export function MyClaim() {
           {c.status === "query" && <div className="note warn">{t("{insurer} asked the hospital for: {note}", { insurer: c.insurer_name, note: c.last_note })}</div>}
           <Steps c={c} />
           <Amounts c={c} />
+          <ClaimMath c={c} me />
         </div>
         <div className="card">
           <h3>{t("What goes to {insurer}", { insurer: c.insurer_name })}</h3>
@@ -436,17 +525,27 @@ function NewClaim({ patientId, onClose }) {
 }
 
 function DecisionForm({ c, onDecide, who = "insurer" }) {
+  const b = c.breakdown;
   const [action, setAction] = useState("approve");
-  const [amount, setAmount] = useState(String(c.stage === "final" ? Math.min(c.final ?? 0, c.approved ?? c.final ?? 0) || "" : c.estimate ?? ""));
+  const [cuts, setCuts] = useState([]);
+  const [typed, setTyped] = useState(false);
+  const calc = b ? payFrom(b.math, cuts.reduce((n, x) => n + (Number(x.amount) || 0), 0)).pays : null;
+  const [amount, setAmount] = useState(String(calc ?? (c.stage === "final" ? c.final : c.estimate) ?? ""));
+  useEffect(() => { if (!typed && calc != null) setAmount(String(calc)); }, [calc, typed]);
   const [note, setNote] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const go = async (e) => {
     e.preventDefault(); setErr(""); setBusy(true);
-    try { await onDecide({ action, amount: action === "approve" ? Number(amount) : null, note: note || null }); setNote(""); }
-    catch (x) { setErr(x.message); } finally { setBusy(false); }
+    try {
+      await onDecide({ action, amount: action === "approve" ? Number(amount) : null, note: note || null,
+        ...(action === "approve" ? { cuts: cuts.filter((x) => Number(x.amount) > 0).map((x) => ({ label: x.label || t("Cut by the insurer"), amount: Number(x.amount), reason: x.reason || null })) } : {}) });
+      setNote(""); setCuts([]); setTyped(false);
+    } catch (x) { setErr(x.message); } finally { setBusy(false); }
   };
   const left = c.policy?.cover_left;
+  const setCut = (i, k) => (e) => setCuts(cuts.map((x, j) => j === i ? { ...x, [k]: e.target.value } : x));
+  const cuttable = (b?.items || []).filter((i) => b.basis === "bill" && i.amount > 0 && i.cut < i.amount && !cuts.some((x) => x.label === i.label));
   return (
     <form className="form ins-decide" onSubmit={go}>
       {who === "desk" && <p className="muted small">{t("{insurer} isn't on CareMyBit. If they answered by phone or their own email, type their answer here.", { insurer: c.insurer_name })}</p>}
@@ -455,9 +554,26 @@ function DecisionForm({ c, onDecide, who = "insurer" }) {
           <button key={k} type="button" role="radio" aria-checked={action === k} className={`${action === k ? "on" : ""} ${k === "reject" ? "bad" : ""}`} onClick={() => setAction(k)}>{t(l)}</button>
         ))}
       </div>
+      {action === "approve" && b && <>
+        <ClaimMath c={c} draft={cuts} />
+        <fieldset className="ins-cuts"><legend>{t("Not paying for something?")}</legend>
+          {cuts.map((x, i) => <div className="ins-cut" key={i}>
+            <input aria-label={t("What")} placeholder={t("What")} value={x.label} onChange={setCut(i, "label")} maxLength={120} />
+            <input aria-label={t("Amount (₹)")} type="number" min="0" step="1" inputMode="numeric" value={x.amount} onChange={setCut(i, "amount")} />
+            <input aria-label={t("Reason")} placeholder={t("Reason (the patient sees it)")} value={x.reason} onChange={setCut(i, "reason")} maxLength={200} />
+            <button type="button" className="linkbtn" onClick={() => setCuts(cuts.filter((_, j) => j !== i))} aria-label={t("Remove")}>✕</button>
+          </div>)}
+          <div className="chips">
+            {cuttable.slice(0, 8).map((i) => <button type="button" key={i.label} className="chip" onClick={() => setCuts([...cuts, { label: i.label, amount: String(Math.round((i.amount - i.cut) * 100) / 100), reason: "" }])}>
+              {t("Cut")} {i.label} · {inr(i.amount - i.cut)}</button>)}
+            <button type="button" className="chip" onClick={() => setCuts([...cuts, { label: "", amount: "", reason: "" }])}>+ {t("Another cut")}</button>
+          </div>
+        </fieldset>
+      </>}
       {action === "approve" && <label>{t(c.stage === "final" ? "Amount to pay (₹)" : "Amount to approve (₹)")}
-        <input type="number" min="1" step="1" inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} required />
-        {left != null && <small className="muted">{t("Cover left on the policy: {amount}", { amount: inr(left) })}</small>}</label>}
+        <input type="number" min="1" step="0.01" inputMode="decimal" value={amount} onChange={(e) => { setTyped(true); setAmount(e.target.value); }} required />
+        {calc != null && Number(amount) !== calc ? <small className="muted">{t("Worked out: {amount}. A different amount shows as a change by the insurer; add a note why.", { amount: inr(calc) })} <button type="button" className="linkbtn" onClick={() => { setTyped(false); setAmount(String(calc)); }}>{t("Use {amount}", { amount: inr(calc) })}</button></small>
+          : left != null && <small className="muted">{t("Cover left on the policy: {amount}", { amount: inr(left) })}</small>}</label>}
       <label>{t(action === "query" ? "What document do you need?" : action === "reject" ? "Reason" : "Note to the hospital (optional)")}
         <input value={note} onChange={(e) => setNote(e.target.value)} required={action !== "approve"} maxLength={1000} /></label>
       {action === "query" && <div className="chips">{DOC_ASKS.map((d) => (
@@ -506,6 +622,7 @@ function ClaimPanel({ id, onChanged }) {
         <span className={`badge ${c.kind === "cashless" ? "green" : "amber"}`}>{t(c.kind === "cashless" ? (c.channel === "app" ? "Cashless · in app" : "Cashless · by email") : "Claim back")}</span>
       </div>
       <Amounts c={c} />
+      <ClaimMath c={c} />
       {c.deadline_at && c.waiting_on === "insurer" && <p className="small">{t("Waiting on {insurer}", { insurer: to })} · <TimeLeft at={c.deadline_at} /></p>}
       <EmailNote mail={mail} />
 
@@ -580,7 +697,7 @@ export function InsuranceDesk() {
   const q = useData(`${H}/claims`);
   const [open, setOpen] = useState(sp.get("open"));
   const [making, setMaking] = useState(sp.get("new") || null);
-  const [filter, setFilter] = useState("open");
+  const [filter, setFilter] = useState(sp.get("open") ? "all" : "open");
   const rows = (q.data?.claims || []).filter((c) => filter === "all" ? true : filter === "open"
     ? !["settled", "rejected", "cancelled"].includes(c.status) : c.waiting_on === filter);
   const n = q.data?.counts || {};
@@ -690,6 +807,7 @@ function ClaimPapers({ c, file }) {
         <tr><th>{t("Amounts")}</th><td>{[c.estimate != null && `${t("Estimate")} ${inr(c.estimate)}`, c.approved != null && `${t("Approved")} ${inr(c.approved)}`, c.final != null && `${t("Final bill")} ${inr(c.final)}`, c.settled != null && `${t("Paid")} ${inr(c.settled)}`].filter(Boolean).join(" · ")}</td></tr>
         <tr><th>{t("Consent")}</th><td>{c.consent_at ? `${c.consent_by}, ${fmtDay(c.consent_at)} ${fmtTime(c.consent_at)}` : t("Not yet given")}</td></tr>
       </tbody></table>
+      <ClaimMath c={c} />
       <h2>{t("Records")}</h2>
       <Records rows={c.records} fileUrl={file} />
       <History rows={c.history} />
@@ -768,6 +886,7 @@ function InsurerClaim({ id, onChanged }) {
         <ClaimBadge c={c} /></div>
       <Amounts c={c} />
       {c.treatment && <p>{c.treatment}</p>}
+      {c.waiting_on !== "insurer" && <ClaimMath c={c} />}
       <div><b>{t("Attached by the hospital")}</b><Records rows={c.records} fileUrl={file} />
         <p className="muted small">{t("Shared by the patient for this claim only.")}</p></div>
       {c.waiting_on === "insurer" && <DecisionForm c={c} onDecide={async (b) => {

@@ -1020,6 +1020,10 @@ class InsurancePolicy(Base):
     policy_type: Mapped[str] = mapped_column(String(20), default="individual")  # individual / family
     sum_insured_paise: Mapped[int] = mapped_column(Integer, default=0)
     used_paise: Mapped[int] = mapped_column(Integer, default=0)
+    # Policy rules used to work out a claim (all optional)
+    room_rent_limit_paise: Mapped[int | None] = mapped_column(Integer)   # most the policy pays for the room, per day
+    copay_percent: Mapped[int | None] = mapped_column(Integer)           # share of each claim the patient pays
+    deductible_paise: Mapped[int | None] = mapped_column(Integer)        # first amount of each claim the patient pays
     valid_from: Mapped[date | None] = mapped_column(Date)
     valid_to: Mapped[date | None] = mapped_column(Date)
     members: Mapped[str | None] = mapped_column(Text)
@@ -1069,6 +1073,7 @@ class Claim(Base):
     approved_paise: Mapped[int | None] = mapped_column(Integer)
     final_paise: Mapped[int | None] = mapped_column(Integer)
     settled_paise: Mapped[int | None] = mapped_column(Integer)
+    cuts: Mapped[str | None] = mapped_column(Text)  # JSON: the insurer's cuts [{label, amount_paise, reason}]
     attachments: Mapped[str | None] = mapped_column(Text)  # JSON list of record ids
     # consent / preauth / query / approved / final / settled / rejected / cancelled
     status: Mapped[str] = mapped_column(String(20), default="consent", index=True)

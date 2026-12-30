@@ -39,6 +39,9 @@ class PolicyIn(BaseModel):
     plan_name: str | None = Field(None, max_length=200)
     policy_type: Literal["individual", "family"] = "individual"
     sum_insured: float = Field(ge=0, le=ins.MAX_RUPEES)
+    room_rent_limit: float | None = Field(None, ge=0, le=ins.MAX_RUPEES)
+    copay_percent: int | None = Field(None, ge=0, le=100)
+    deductible: float | None = Field(None, ge=0, le=ins.MAX_RUPEES)
     valid_from: date | None = None
     valid_to: date | None = None
     members: list[str] = []
@@ -60,6 +63,9 @@ def _fill_policy(db: Session, pol: InsurancePolicy, body: PolicyIn, allowed_memb
     pol.plan_name = (body.plan_name or "").strip() or None
     pol.policy_type = body.policy_type
     pol.sum_insured_paise = ins.p(body.sum_insured) or 0
+    pol.room_rent_limit_paise = ins.p(body.room_rent_limit) or None
+    pol.copay_percent = body.copay_percent or None
+    pol.deductible_paise = ins.p(body.deductible) or None
     pol.valid_from, pol.valid_to = body.valid_from, body.valid_to
     members = [m for m in dict.fromkeys(body.members) if m in allowed_members and m != pol.citizen_id]
     pol.members = json.dumps(members if body.policy_type == "family" else [])
@@ -455,10 +461,17 @@ def h_answer(claim_id: str, body: AnswerIn, request: Request, current: CurrentUs
     return ins.claim_row(db, c, full=True) | {"email": mail}
 
 
+class CutIn(BaseModel):
+    label: str = Field(max_length=120)
+    amount: float = Field(ge=0, le=ins.MAX_RUPEES)
+    reason: str | None = Field(None, max_length=200)
+
+
 class DecisionIn(BaseModel):
     action: Literal["approve", "query", "reject"]
     amount: float | None = Field(None, ge=0, le=ins.MAX_RUPEES)
     note: str | None = Field(None, max_length=1000)
+    cuts: list[CutIn] | None = Field(None, max_length=20)
 
 
 @hospital_router.post("/claims/{claim_id}/record-decision", response_model=dict)
@@ -469,7 +482,7 @@ def h_record_decision(claim_id: str, body: DecisionIn, request: Request, current
     if c.channel != "email":
         raise HTTPException(status.HTTP_409_CONFLICT, f"{c.insurer_name} answers in CareMyBit.")
     who = f"{c.insurer_name} (typed in by {_staff_name(db, current)})"
-    ins.decide(db, c, body.action, body.amount, body.note, "insurer", who)
+    ins.decide(db, c, body.action, body.amount, body.note, "insurer", who, [x.model_dump() for x in body.cuts] if body.cuts is not None else None)
     db.commit()
     write_audit(db, user_id=current.id, role=current.role, action="insurance.decision_recorded", request=request,
                 target_citizen_id=c.citizen_id)
@@ -553,7 +566,7 @@ def i_decide(claim_id: str, body: DecisionIn, request: Request, current: Current
              org: Organization = Depends(_insurer), db: Session = Depends(get_db)):
     c = _i_claim(db, org, claim_id)
     who = org.authorized_representative or org.name
-    ins.decide(db, c, body.action, body.amount, body.note, "insurer", f"{org.name}" if who == org.name else f"{who}, {org.name}")
+    ins.decide(db, c, body.action, body.amount, body.note, "insurer", f"{org.name}" if who == org.name else f"{who}, {org.name}", [x.model_dump() for x in body.cuts] if body.cuts is not None else None)
     db.commit()
     write_audit(db, user_id=current.id, role=current.role, action="insurance.claim_" + body.action, request=request,
                 target_citizen_id=c.citizen_id)
@@ -638,7 +651,7 @@ def r_decide(token: str, body: DecisionIn, request: Request, db: Session = Depen
     from ..ratelimit import check as rate_check
     rate_check(request, "claim-reply", per_ip=(30, 3600))
     c = ins.by_reply_token(db, token)
-    ins.decide(db, c, body.action, body.amount, body.note, "insurer", f"{c.insurer_name} (by email link)")
+    ins.decide(db, c, body.action, body.amount, body.note, "insurer", f"{c.insurer_name} (by email link)", [x.model_dump() for x in body.cuts] if body.cuts is not None else None)
     db.commit()
     row = ins.claim_row(db, c, full=True) | {"records": ins.attached_records(db, c)}
     row["patient"].pop("citizen_id", None)
