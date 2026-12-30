@@ -95,6 +95,24 @@ def _care_notices(db: Session, citizen: Citizen) -> None:
         db.rollback()
 
 
+@router.get("/admitted", response_model=list)
+def admitted(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    """Who is in hospital right now (me, or someone I look after), and in which bed."""
+    from ..models import Bed, Ward
+    out = []
+    for c, rel in familycare.cared_for(db, citizen):
+        for a in (db.query(Admission).filter(Admission.citizen_id == c.id, Admission.status == "admitted")
+                  .order_by(Admission.admitted_at.desc())):
+            b = db.get(Bed, a.bed_id) if a.bed_id else None
+            w = db.get(Ward, b.ward_id) if b else None
+            out.append({"id": a.id, "citizen_id": c.id, "name": c.first_name, "relation": rel,
+                        "hospital": _hosp_name(db, a.hospital_id), "doctor": _doc_name(db, a.doctor_id),
+                        "reason": a.reason, "admitted_at": a.admitted_at.isoformat() if a.admitted_at else None,
+                        "ward": (w.name if w else a.ward), "bed": (b.label if b else a.bed),
+                        "room": b.room if b else None, "floor": w.floor if w else None})
+    return out
+
+
 @router.get("/dashboard", response_model=dict)
 def dashboard(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
     _care_notices(db, citizen)

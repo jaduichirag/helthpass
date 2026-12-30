@@ -1133,5 +1133,13 @@
 "RX- numbers are prescriptions, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RX- నంబర్లు ప్రిస్క్రిప్షన్లవి, సర్టిఫికెట్లవి కావు. సర్టిఫికెట్ నంబర్ సర్టిఫికెట్‌పై ముద్రించి ఉంటుంది, ఉదా. MF-2026-000001.",
 "RPT- numbers are test reports, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RPT- నంబర్లు పరీక్ష రిపోర్టులవి, సర్టిఫికెట్లవి కావు. సర్టిఫికెట్ నంబర్ సర్టిఫికెట్‌పై ముద్రించి ఉంటుంది, ఉదా. MF-2026-000001.",
 "This is a patient's CareMyBit ID, not a certificate. Health cards are checked at the hospital desk.": "ఇది రోగి CareMyBit ID, సర్టిఫికెట్ కాదు. హెల్త్ కార్డులను ఆసుపత్రి డెస్క్‌లో తనిఖీ చేస్తారు.",
-"CLM- numbers are insurance claims, not certificates.": "CLM- నంబర్లు బీమా క్లెయిమ్‌లవి, సర్టిఫికెట్లవి కావు."
+"CLM- numbers are insurance claims, not certificates.": "CLM- నంబర్లు బీమా క్లెయిమ్‌లవి, సర్టిఫికెట్లవి కావు.",
+"In hospital": "ఆసుపత్రిలో",
+"You're admitted": "మీరు అడ్మిట్ అయ్యారు",
+"{name} is admitted": "{name} అడ్మిట్ అయ్యారు",
+"Ward not set": "వార్డు నిర్ణయించలేదు",
+"Waiting for a bed. The hospital will give one soon.": "బెడ్ కోసం వేచి ఉంది. ఆసుపత్రి త్వరలో బెడ్ ఇస్తుంది.",
+"since {date}": "{date} నుండి",
+"Room {room}": "గది {room}",
+"Floor {floor}": "అంతస్తు {floor}"
 }

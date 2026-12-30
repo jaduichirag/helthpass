@@ -51,6 +51,25 @@ function HealthCardModal({ d, qr, onClose }) {
   );
 }
 
+// In hospital right now: where to find the bed, for the patient and for family visiting.
+function AdmittedCard({ a }) {
+  const days = Math.max(1, Math.floor((Date.now() - when(a.admitted_at)) / 86400000) + 1);
+  const place = [a.ward, a.room && t("Room {room}", { room: a.room }), a.floor && (/floor/i.test(a.floor) ? a.floor : t("Floor {floor}", { floor: a.floor }))].filter(Boolean).join(" · ");
+  return (
+    <section className="admit-card" aria-label={t("In hospital")}>
+      <div className="admit-bed"><Icon name="bed" size={26} /><div>
+        <small>{t("Bed")}</small><b>{a.bed || "—"}</b></div></div>
+      <div className="admit-main">
+        <span className="admit-tag">{a.relation === "You" ? t("You're admitted") : t("{name} is admitted", { name: a.name })}</span>
+        <h2>{a.hospital}</h2>
+        <p>{a.bed ? place || t("Ward not set") : t("Waiting for a bed. The hospital will give one soon.")}</p>
+        <small>{[t("Day {n}", { n: days }), t("since {date}", { date: when(a.admitted_at).toLocaleDateString(locale(), { day: "numeric", month: "short" }) }), a.doctor, a.reason].filter(Boolean).join(" · ")}</small>
+      </div>
+      <Link className="btn ghost sm" to="/history">{t("Records")}</Link>
+    </section>
+  );
+}
+
 export function CitizenDashboard() {
   const [params, setParams] = useSearchParams();
   const q = useData("/citizens/dashboard");
@@ -63,6 +82,7 @@ export function CitizenDashboard() {
   const med = useData("/family/care/medicines");
   const vax = useData("/family/care/vaccines");
   const sum = useData("/family/care/summary");
+  const inbed = useData("/citizens/admitted");
   const claims = useData("/insurance/claims");
   const [given, setGiven] = useState(null);
   const [err, setErr] = useState("");
@@ -149,6 +169,8 @@ export function CitizenDashboard() {
       </div>
 
       {err && <div className="error">{err}</div>}
+
+      {(inbed.data || []).map((a) => <AdmittedCard key={a.id} a={a} />)}
 
       <div className="home-grid">
         <section className="card needs span2" aria-labelledby="h-needs">

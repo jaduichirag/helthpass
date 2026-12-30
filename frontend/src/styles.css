@@ -1983,3 +1983,14 @@ a.ins-row:hover { border-color: #0b7a75; }
 /* Health card buttons stay on one line on tablets. */
 .hc-btn { white-space: nowrap; padding-left: 8px; padding-right: 8px; display: inline-flex; align-items: center; justify-content: center; }
 .verify-bad { background: #fdecea; border: 1px solid #f6d3cf; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; color: #7a1f16; font-size: 14px; }
+
+/* Home: in hospital right now */
+.admit-card { display: flex; align-items: center; gap: 18px; background: #0b2530; color: #fff; border-radius: 20px; padding: 18px 20px; margin-bottom: 16px; }
+.admit-bed { display: flex; align-items: center; gap: 10px; background: #0b7a75; border-radius: 16px; padding: 12px 16px; flex: none; }
+.admit-bed small { display: block; font-size: 12px; color: #cdebe7; } .admit-bed b { font-size: 26px; line-height: 1.1; font-family: "Plus Jakarta Sans", Inter, sans-serif; }
+.admit-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.admit-main h2 { margin: 2px 0 0; font-size: 19px; color: #fff; } .admit-main p { margin: 0; color: #e3eef0; font-weight: 600; }
+.admit-main small { color: #9fb4bc; }
+.admit-tag { align-self: flex-start; background: #fff7e6; color: #8a5a00; font-size: 12px; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
+.admit-card .btn.ghost { background: transparent; color: #fff; border-color: rgba(255,255,255,.35); }
+@media (max-width: 600px) { .admit-card { flex-direction: column; align-items: stretch; gap: 12px; } .admit-bed { align-self: flex-start; } }

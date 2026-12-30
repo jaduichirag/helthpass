@@ -1133,5 +1133,13 @@
 "RX- numbers are prescriptions, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RX- எண்கள் மருந்துச் சீட்டுகளுக்கானவை, சான்றிதழ்களுக்கு அல்ல. சான்றிதழ் எண் சான்றிதழில் அச்சிடப்பட்டிருக்கும், எ.கா. MF-2026-000001.",
 "RPT- numbers are test reports, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RPT- எண்கள் பரிசோதனை அறிக்கைகளுக்கானவை, சான்றிதழ்களுக்கு அல்ல. சான்றிதழ் எண் சான்றிதழில் அச்சிடப்பட்டிருக்கும், எ.கா. MF-2026-000001.",
 "This is a patient's CareMyBit ID, not a certificate. Health cards are checked at the hospital desk.": "இது நோயாளியின் CareMyBit ID, சான்றிதழ் அல்ல. ஹெல்த் கார்டுகள் மருத்துவமனை மேசையில் சரிபார்க்கப்படும்.",
-"CLM- numbers are insurance claims, not certificates.": "CLM- எண்கள் காப்பீட்டுக் கோரிக்கைகளுக்கானவை, சான்றிதழ்களுக்கு அல்ல."
+"CLM- numbers are insurance claims, not certificates.": "CLM- எண்கள் காப்பீட்டுக் கோரிக்கைகளுக்கானவை, சான்றிதழ்களுக்கு அல்ல.",
+"In hospital": "மருத்துவமனையில்",
+"You're admitted": "நீங்கள் அனுமதிக்கப்பட்டுள்ளீர்கள்",
+"{name} is admitted": "{name} அனுமதிக்கப்பட்டுள்ளார்",
+"Ward not set": "வார்டு அமைக்கப்படவில்லை",
+"Waiting for a bed. The hospital will give one soon.": "படுக்கைக்காகக் காத்திருக்கிறது. மருத்துவமனை விரைவில் படுக்கை வழங்கும்.",
+"since {date}": "{date} முதல்",
+"Room {room}": "அறை {room}",
+"Floor {floor}": "தளம் {floor}"
 }

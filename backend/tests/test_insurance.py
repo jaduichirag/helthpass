@@ -176,3 +176,21 @@ def test_insurer_manages_cashless_hospitals(client):
     t = client.post("/api/v1/insurer/hospitals", json={"hospital_id": metro["id"]}, headers=insurer).json()
     assert t["channel"] == "app"
     assert client.delete(f"/api/v1/insurer/hospitals/{t['id']}", headers=insurer).json()["ok"]
+
+
+def test_home_shows_who_is_admitted_and_their_bed(client):
+    r = client.post("/api/v1/auth/login", json={"identifier": "9990000001", "otp": "123456"})
+    h = {"Authorization": f"Bearer {r.json()['access_token']}"}
+    from app.database import SessionLocal
+    from app.models import Admission, Citizen, Hospital
+    db = SessionLocal()
+    ravi = db.query(Citizen).filter(Citizen.first_name == "Ravi").first()
+    hosp = db.query(Hospital).first()
+    a = Admission(citizen_id=ravi.id, hospital_id=hosp.id, ward="General Ward", bed="12", reason="Test stay")
+    db.add(a); db.commit()
+    rows = client.get("/api/v1/citizens/admitted", headers=h).json()
+    mine = [x for x in rows if x["id"] == a.id]
+    assert mine and mine[0]["bed"] == "12" and mine[0]["ward"] == "General Ward" and mine[0]["relation"] == "You"
+    a.status = "discharged"; db.commit()
+    assert not [x for x in client.get("/api/v1/citizens/admitted", headers=h).json() if x["id"] == a.id]
+    db.close()

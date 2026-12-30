@@ -1133,5 +1133,13 @@
 "RX- numbers are prescriptions, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RX- નંબર પ્રિસ્ક્રિપ્શનના હોય છે, પ્રમાણપત્રના નહીં. પ્રમાણપત્રનો નંબર પ્રમાણપત્ર પર છપાયેલો હોય છે, જેમ કે MF-2026-000001.",
 "RPT- numbers are test reports, not certificates. Certificate numbers are printed on the certificate, for example MF-2026-000001.": "RPT- નંબર તપાસ રિપોર્ટના હોય છે, પ્રમાણપત્રના નહીં. પ્રમાણપત્રનો નંબર પ્રમાણપત્ર પર છપાયેલો હોય છે, જેમ કે MF-2026-000001.",
 "This is a patient's CareMyBit ID, not a certificate. Health cards are checked at the hospital desk.": "આ દર્દીની CareMyBit ID છે, પ્રમાણપત્ર નથી. હેલ્થ કાર્ડ હોસ્પિટલ ડેસ્ક પર તપાસાય છે.",
-"CLM- numbers are insurance claims, not certificates.": "CLM- નંબર વીમા ક્લેમના હોય છે, પ્રમાણપત્રના નહીં."
+"CLM- numbers are insurance claims, not certificates.": "CLM- નંબર વીમા ક્લેમના હોય છે, પ્રમાણપત્રના નહીં.",
+"In hospital": "હોસ્પિટલમાં",
+"You're admitted": "તમે દાખલ છો",
+"{name} is admitted": "{name} દાખલ છે",
+"Ward not set": "વોર્ડ નક્કી નથી",
+"Waiting for a bed. The hospital will give one soon.": "બેડની રાહ છે. હોસ્પિટલ જલ્દી બેડ આપશે.",
+"since {date}": "{date} થી",
+"Room {room}": "રૂમ {room}",
+"Floor {floor}": "માળ {floor}"
 }
