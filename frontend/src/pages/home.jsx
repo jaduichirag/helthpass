@@ -10,6 +10,7 @@ import { PageTitle, PageLoader, Modal, BrandMark, SetupLine, Icon, refreshCounts
 import { MyCarers, Avatar } from "./family";
 import { GivenForm, hhmm } from "./familycare";
 import { inr } from "./billing";
+import { LabResults } from "./lab";
 
 function greeting() {
   const h = new Date().getHours();
@@ -68,6 +69,30 @@ function StayBill({ b, done = false }) {
 
 // Just home from hospital: medicines, follow-up, advice and when to come back at once.
 const seenKey = (id) => `cmb_dis_${id}`;
+// A new lab report: what's outside the usual range, explained, with a link to every result.
+function LabCard({ r }) {
+  const key = "cmb_lab_" + r.id;
+  const [hidden, setHidden] = useState(() => localStorage.getItem(key) === "1");
+  if (hidden) return null;
+  const me = r.relation === "You";
+  const date = new Date(r.date).toLocaleDateString(locale(), { day: "numeric", month: "short" });
+  return (
+    <section className={"card lab-card " + (r.off ? "warn" : "ok")} aria-label={t("Lab report")}>
+      <div className="lab-chead">
+        <span className="lab-ico"><Icon name="flask" size={22} /></span>
+        <div><h2>{me ? t("Your {test} report is ready", { test: r.type }) : t("{name}'s {test} report is ready", { name: r.name, test: r.type })}</h2>
+          <p className="muted small">{[r.hospital, date].filter(Boolean).join(" · ")}</p></div>
+        <button className="linkish small" onClick={() => { localStorage.setItem(key, "1"); setHidden(true); }}>{t("Hide")}</button>
+      </div>
+      {r.off ? <LabResults results={r.flagged.slice(0, 3)} total={r.total} off={r.off} /> : (
+        <p className="lab-sum ok">{t("All {n} results are in the usual range", { n: r.total })}</p>
+      )}
+      <Link className="btn ghost sm" to={me ? `/history?ref=${r.id}` : `/family?person=${r.citizen_id}`}>
+        {t("See all {n} results", { n: r.total })}</Link>
+    </section>
+  );
+}
+
 function DischargeCard({ d }) {
   const [hidden, setHidden] = useState(() => localStorage.getItem(seenKey(d.id)) === "1");
   if (hidden) return null;
@@ -149,6 +174,8 @@ export function CitizenDashboard() {
   const inbed = useData("/citizens/admitted");
   const home = useData("/citizens/discharged");
   const claims = useData("/insurance/claims");
+  const labs = useData("/citizens/lab-reports/recent");
+  const refill = useData("/citizens/refills");
   const [given, setGiven] = useState(null);
   const [err, setErr] = useState("");
   if (q.loading || q.error) return <>{q.error ? <><PageTitle title="Home" /><div className="error">{q.error}</div></> : <PageLoader />}</>;
@@ -181,7 +208,26 @@ export function CitizenDashboard() {
     if (!window.confirm(t("Cancel this appointment? The hospital is told."))) return;
     try { await api.post(`/appointments/mine/${a.id}/cancel`, {}); ap.reload(); } catch (e) { setErr(e.message); }
   };
-  const needCount = doses.length + vaxNow.filter((x) => x.status !== "soon" || x.days <= 7).length + pending.length + toAllow.length + (d.emergency_profile_complete ? 0 : 1);
+  // Medicines from one prescription that run out together are one reminder.
+  const refills = Object.values((refill.data || []).reduce((g, x) => {
+    const k = `${x.citizen_id}|${x.prescription_id}|${x.runs_out}`;
+    (g[k] = g[k] || { ...x, key: k, meds: [] }).meds.push(x);
+    return g;
+  }, {}));
+  const answerRefill = async (g, action) => {
+    setErr("");
+    try { for (const x of g.meds) await api.post(`/citizens/refills/${x.item_id}`, { action }); refill.reload(); refreshCounts(); }
+    catch (e) { setErr(e.message); }
+  };
+  const refillTitle = (g) => {
+    const n = g.days_left, me = g.relation === "You";
+    const k = n < 0 ? "ran out" : n === 0 ? "last day today" : n === 1 ? "1 day left" : "{n} days left";
+    const what = g.meds.length > 1 ? t("{n} medicines", { n: g.meds.length }) : g.medicine;
+    return me ? t("Your {medicine}: " + k, { medicine: what, n }) : t("{name}'s {medicine}: " + k, { name: g.name, medicine: what, n });
+  };
+  const refillSub = (g) => g.meds.length > 1 ? g.meds.map((m) => [m.medicine, m.dosage].filter(Boolean).join(" ")).join(", ")
+    : [[g.dosage, g.frequency].filter(Boolean).join(" · "), t("{n}-day supply from {date}", { n: g.supply_days, date: day(g.prescribed_on) })].filter(Boolean).join(" · ");
+  const needCount = refills.length + doses.length + vaxNow.filter((x) => x.status !== "soon" || x.days <= 7).length + pending.length + toAllow.length + (d.emergency_profile_complete ? 0 : 1);
   const whoName = (p) => (p.relation === "You" ? t("You") : p.first_name);
   const doseTitle = (x) => (x.who.relation === "You"
     ? (x.status === "missed" ? t("You missed {medicine}", { medicine: [x.medicine, x.dose].filter(Boolean).join(" ") }) : t("Time for {medicine}", { medicine: [x.medicine, x.dose].filter(Boolean).join(" ") }))
@@ -237,6 +283,7 @@ export function CitizenDashboard() {
 
       {(inbed.data || []).map((a) => <AdmittedCard key={a.id} a={a} />)}
       {(home.data || []).map((d) => <DischargeCard key={d.id} d={d} />)}
+      {(labs.data || []).slice(0, 2).map((r) => <LabCard key={r.id} r={r} />)}
 
       <div className="home-grid">
         <section className="card needs span2" aria-labelledby="h-needs">
@@ -261,6 +308,13 @@ export function CitizenDashboard() {
                 sub={[hhmm(x.slot), x.instructions, x.who.relation !== "You" && t(x.who.relation)].filter(Boolean).join(" · ")}>
                 <button className="btn sm" onClick={() => mark(x, "taken")}>{t("Mark taken")}</button>
                 <button className="btn sm ghost" onClick={() => mark(x, "skipped")}>{t("Skip")}</button>
+              </Need>
+            ))}
+            {refills.map((x) => (
+              <Need key={"r" + x.key} tone={x.days_left < 0 ? "bad" : "warn"} who={x.relation !== "You" ? x.name : null} icon="pill"
+                title={refillTitle(x)} sub={refillSub(x)}>
+                <button className="btn sm" onClick={() => answerRefill(x, "refilled")}>{t("Bought more")}</button>
+                <button className="btn sm ghost" onClick={() => answerRefill(x, "stopped")}>{t("Doctor stopped it")}</button>
               </Need>
             ))}
             {vaxNow.map((x) => (

@@ -5,6 +5,7 @@ import { api } from "../api";
 import { useData } from "../hooks";
 import { t, locale } from "../i18n";
 import { Empty, Icon, Modal, PageLoader } from "../components";
+import { LabResults } from "./lab";
 
 // Which filter each kind of record belongs to.
 const GROUP = {
@@ -100,7 +101,9 @@ export function Records() {
     });
   }, [all, type, find]);
 
-  const selKey = open && groups.some((g) => g.key === open) ? open : groups[0]?.key;
+  const ref = params.get("ref");
+  const refKey = ref && groups.find((g) => g.items.some((e) => e.ref_id === ref))?.key;
+  const selKey = open && groups.some((g) => g.key === open) ? open : refKey || groups[0]?.key;
   const sel = groups.find((g) => g.key === selKey);
   const nRecords = all.length;
   const nVisits = new Set(all.map((e) => `${dayKey(e.date)}|${e.hospital || ""}`)).size;
@@ -200,6 +203,8 @@ function VisitDetail({ g }) {
             </div>
             {e.kind === "bill" ? (
               <p>{e.description} · <b>{inr(e.bill.total)}</b>{e.bill.balance > 0 && e.bill.status !== "cancelled" && <span className="due"> · {t("{amount} due", { amount: inr(e.bill.balance) })}</span>}</p>
+            ) : e.kind === "report" && e.results ? (
+              <LabResults results={e.results} />
             ) : e.kind === "prescription" && e.items ? (
               <>
                 {e.description && <p className="muted">{e.description.split(" — ")[0]}</p>}

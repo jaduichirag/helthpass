@@ -148,6 +148,46 @@ def _discharge_meds(db: Session, a: Admission) -> list[dict]:
              "instructions": i.instructions} for i in rx.items]
 
 
+@router.get("/lab-reports/recent", response_model=list)
+def recent_lab_reports(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    """Lab reports with results from the last 14 days (me, or someone I look after), for Home."""
+    from datetime import timedelta
+    from .. import labguide
+    from ..models import LabResult
+    since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=14)
+    out = []
+    for c, rel in familycare.cared_for(db, citizen):
+        for r in (db.query(Report).filter(Report.citizen_id == c.id, Report.report_date >= since)
+                  .order_by(Report.report_date.desc()).limit(5)):
+            res = [labguide.explain(x.test_name, x.value, x.unit, x.ref_low, x.ref_high, c.gender)
+                   for x in db.query(LabResult).filter(LabResult.report_id == r.id).order_by(LabResult.sort)]
+            if not res:
+                continue
+            off = [x for x in res if x["status"] not in ("normal", "unknown")]
+            out.append({"id": r.id, "citizen_id": c.id, "name": c.first_name, "relation": rel, "type": r.report_type,
+                        "date": r.report_date.isoformat(), "hospital": _hosp_name(db, r.hospital_id),
+                        "total": len(res), "off": len(off), "flagged": off})
+    out.sort(key=lambda x: x["date"], reverse=True)
+    return out
+
+
+@router.get("/refills", response_model=list)
+def refills_due(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    """Regular medicines (mine or my family's) that run out in the next few days, or just ran out."""
+    from .. import refills
+    return refills.due(db, citizen)
+
+
+@router.post("/refills/{item_id}", response_model=dict)
+def refill_answer(item_id: str, body: schemas.RefillAnswer, citizen: Citizen = Depends(get_current_citizen),
+                  db: Session = Depends(get_db)):
+    from .. import refills
+    out = refills.answer(db, citizen, item_id, body.action, body.days)
+    if not out:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Medicine not found")
+    return out
+
+
 @router.get("/discharged", response_model=list)
 def discharged(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
     """Recent hospital stays that ended (me, or someone I look after): medicines, follow-up and warning signs."""
@@ -434,10 +474,19 @@ def timeline_entries(db: Session, citizen: Citizen) -> list[schemas.TimelineEntr
             kind="surgery", title=s.surgery_name, description=s.outcome,
             date=s.surgery_date, hospital=_hosp_name(db, s.hospital_id),
             doctor=_doc_name(db, s.doctor_id), ref_id=s.id))
+    from ..models import LabResult
+    from .. import labguide
     for r in db.query(Report).filter(Report.citizen_id == citizen.id):
+        res = [labguide.explain(x.test_name, x.value, x.unit, x.ref_low, x.ref_high, citizen.gender)
+               for x in db.query(LabResult).filter(LabResult.report_id == r.id).order_by(LabResult.sort)]
+        off = sum(1 for x in res if x["status"] not in ("normal", "unknown"))
+        desc = r.status
+        if res:
+            desc = (f"{off} of {len(res)} results outside the usual range" if off else "All results in the usual range")
         entries.append(schemas.TimelineEntry(
             kind="report", title=f"{r.report_type} report {r.report_number}",
-            description=r.status, date=r.report_date, hospital=_hosp_name(db, r.hospital_id), ref_id=r.id))
+            description=desc, date=r.report_date, hospital=_hosp_name(db, r.hospital_id), ref_id=r.id,
+            results=res or None))
     for d in db.query(Disease).filter(Disease.citizen_id == citizen.id):
         dt = datetime.combine(d.diagnosis_date, datetime.min.time()) if d.diagnosis_date else None
         if dt:

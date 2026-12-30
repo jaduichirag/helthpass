@@ -123,6 +123,7 @@ def run():
         seed_demo_family()
         seed_demo_scan()
         seed_demo_insurance()
+        seed_demo_lab_refills()
         sync_demo_passwords()
     if settings.is_production or not settings.seed_demo_data:
         ensure_admin()
@@ -737,6 +738,52 @@ def seed_demo():
         print("Family demo: Ravi (Aadhaar 1111 2222 3333) shares FULL with Meera;")
         print("             Meera (Aadhaar 2222 3333 4444) shares EMERGENCY-only with Ravi.")
         print("Sample certificate to verify publicly: " + ravi_fit.certificate_number)
+    finally:
+        db.close()
+
+
+def seed_demo_lab_refills():
+    """Ravi has a recent lipid and sugar report with results (a few outside the usual range), and his
+    mother Kamla's regular medicines run out in 3 days. Both are kept recent on every start, until
+    someone answers the refill reminder; the demo then stays as they left it."""
+    from app import refills
+    from app.models import Guardianship, LabResult, MedicineRefill
+    db = SessionLocal()
+    try:
+        city = db.query(Hospital).filter(Hospital.email == "city.hospital@caremybit.in").first()
+        sharma = db.query(Doctor).filter(Doctor.email == "dr.sharma@cityhospital.in").first()
+        ravi = db.query(Citizen).join(User, User.id == Citizen.user_id).filter(User.mobile_number == "9990000001").first()
+        if not city or not ravi:
+            return
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+        has = (db.query(Report).join(LabResult, LabResult.report_id == Report.id)
+               .filter(Report.citizen_id == ravi.id, Report.report_type == "Lipid profile and blood sugar").first())
+        if not has:
+            has = Report(report_number=services.gen_report_number(db), citizen_id=ravi.id, hospital_id=city.id,
+                         doctor_id=sharma.id if sharma else None, report_type="Lipid profile and blood sugar", status="final")
+            db.add(has); db.flush()
+            rows = [("Fasting blood sugar", "108", "mg/dL", 70, 99), ("HbA1c", "5.9", "%", 4.0, 5.6),
+                    ("Total cholesterol", "224", "mg/dL", None, 200), ("LDL cholesterol", "148", "mg/dL", None, 100),
+                    ("HDL cholesterol", "42", "mg/dL", 40, None), ("Triglycerides", "168", "mg/dL", None, 150),
+                    ("Haemoglobin", "14.2", "g/dL", 13, 17)]
+            for i, (n, v, u, lo, hi) in enumerate(rows):
+                db.add(LabResult(report_id=has.id, citizen_id=ravi.id, test_name=n, value=v, unit=u, ref_low=lo, ref_high=hi, sort=i))
+        naive = lambda d: d.replace(tzinfo=None) if d and d.tzinfo else d
+        if naive(has.report_date) < now - timedelta(days=10):
+            has.report_date = now - timedelta(days=1)
+        wards = [db.get(Citizen, g.ward_citizen_id) for g in db.query(Guardianship).filter(
+            Guardianship.guardian_citizen_id == ravi.id, Guardianship.status == "active")]
+        kamla = next((w for w in wards if w and w.first_name == "Kamla"), None)
+        if kamla:
+            rx = (db.query(Prescription).filter(Prescription.citizen_id == kamla.id,
+                                                Prescription.diagnosis.like("Type 2 diabetes, high blood pressure%"))
+                  .order_by(Prescription.prescription_date.desc()).first())
+            if rx and not db.query(MedicineRefill).filter(
+                    MedicineRefill.prescription_item_id.in_([i.id for i in rx.items])).first():
+                left = (naive(rx.prescription_date) + timedelta(days=refills.ONGOING_SUPPLY) - now).days
+                if not 1 <= left <= refills.REMIND_DAYS:
+                    rx.prescription_date = now - timedelta(days=refills.ONGOING_SUPPLY - 3)
+        db.commit()
     finally:
         db.close()
 

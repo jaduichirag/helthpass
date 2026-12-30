@@ -650,6 +650,13 @@ def create_surgery(
     return surgery
 
 
+@router.get("/lab-tests", response_model=dict)
+def lab_tests(current: CurrentUser = Depends(Clinical)):
+    """Common tests with their units and usual ranges, for the results form."""
+    from .. import labguide
+    return labguide.catalogue()
+
+
 @router.post("/reports", response_model=schemas.ReportSchema)
 def create_report(
     body: schemas.ReportCreate,
@@ -661,9 +668,21 @@ def create_report(
     report = Report(report_number=services.gen_report_number(db), citizen_id=body.citizen_id,
                     hospital_id=hospital.id, report_type=body.report_type, file_path=body.file_path)
     db.add(report)
+    db.flush()
+    from ..models import LabResult
+    from .. import labguide
     citizen = db.get(Citizen, body.citizen_id)
+    flagged = 0
+    for i, x in enumerate(body.results):
+        db.add(LabResult(report_id=report.id, citizen_id=body.citizen_id, test_name=x.test.strip(), value=x.value.strip(),
+                         unit=(x.unit or "").strip() or None, ref_low=x.low, ref_high=x.high, sort=i))
+        e = labguide.explain(x.test, x.value, x.unit, x.low, x.high, citizen.gender if citizen else None)
+        flagged += e["status"] not in ("normal", "unknown")
     if citizen:
-        _notify(db, citizen, "New report", f"{body.report_type} report uploaded", "report")
+        msg = f"{body.report_type} report uploaded"
+        if body.results:
+            msg += f": {flagged} of {len(body.results)} results outside the usual range" if flagged else ": all results in the usual range"
+        _notify(db, citizen, "New report", msg + ". Open it to see what each result means.", "report")
     db.commit()
     db.refresh(report)
     write_audit(db, user_id=current.id, role=current.role, action="record.report.created",

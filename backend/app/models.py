@@ -423,6 +423,31 @@ class Report(Base):
     report_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
+class LabResult(Base):
+    """One line on a lab report: test, value, unit and the lab's normal range."""
+    __tablename__ = "lab_results"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    report_id: Mapped[str] = mapped_column(ForeignKey("reports.id"), index=True)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    test_name: Mapped[str] = mapped_column(String(120))
+    value: Mapped[str] = mapped_column(String(60))
+    unit: Mapped[str | None] = mapped_column(String(30))
+    ref_low: Mapped[float | None] = mapped_column(Float)
+    ref_high: Mapped[float | None] = mapped_column(Float)
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class MedicineRefill(Base):
+    """The patient's answer to a refill reminder: bought more (until when), or the doctor stopped it."""
+    __tablename__ = "medicine_refills"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    prescription_item_id: Mapped[str] = mapped_column(String(36), index=True, unique=True)
+    until: Mapped[date | None] = mapped_column(Date)
+    stopped: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
 class Vaccination(Base):
     __tablename__ = "vaccinations"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)

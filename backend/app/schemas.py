@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+from typing import Literal
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
@@ -208,10 +209,24 @@ class SurgerySchema(ORMModel):
     implants: list[ImplantSchema] = []
 
 
+class LabResultIn(BaseModel):
+    test: str = Field(min_length=1, max_length=120)
+    value: str = Field(min_length=1, max_length=60)
+    unit: str | None = Field(default=None, max_length=30)
+    low: float | None = None
+    high: float | None = None
+
+
+class RefillAnswer(BaseModel):
+    action: Literal["refilled", "stopped"]
+    days: int | None = Field(default=None, ge=1, le=365)
+
+
 class ReportCreate(BaseModel):
     citizen_id: str
     report_type: str
     file_path: str | None = None
+    results: list[LabResultIn] = Field(default_factory=list, max_length=80)
 
 
 class ReportSchema(ORMModel):
@@ -545,6 +560,8 @@ class TimelineEntry(BaseModel):
     printable: bool = False
     # Medicines on a prescription, for the Records page.
     items: list[dict] | None = None
+    # Lab results with what each one means (lab reports).
+    results: list[dict] | None = None
 
 
 class ActivityEntry(BaseModel):

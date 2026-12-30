@@ -338,6 +338,8 @@ def refresh_notices(db: Session, user: User) -> int:
                 db, f"med:{user.id}:{c.id}:{d['reminder_id']}:{now.date().isoformat()}:{d['slot']}", user.id,
                 f"{who}: {d['medicine']} ({d['slot']}) not marked as taken",
                 "Check that the dose was taken, then mark it on the Family page.", "medicine")
+    from . import refills
+    made += refills.notices(db, me, user.id, now.date())
     if made:
         db.commit()
     return made

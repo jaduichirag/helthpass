@@ -9,6 +9,7 @@ import { AccessPanel, SourceTag } from "./interop";
 import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDeskPanel, fmtTime } from "./operations";
 import { ScanList, ScanUploadForm } from "./imaging";
 import { PatientCover } from "./insurance";
+import { LabReportForm } from "./lab";
 import { useSetup } from "../setup";
 import { QrScanner, ScanButton } from "../qr/QrScanner";
 import { DeskMobileButton } from "./contact";
@@ -558,7 +559,7 @@ function RecordTable({ title, rows, cols, empty }) {
 }
 
 function RecordModal({ kind, citizenId, appointmentId, onClose }) {
-  const NEW = { scan: ["Upload scan images", ScanUploadForm], visit: ["Visit note", VisitForm], vitals: ["Record vitals", VitalsForm], admission: ["Admit patient", AdmitForm], referral: ["Refer patient", ReferralForm] };
+  const NEW = { scan: ["Upload scan images", ScanUploadForm], visit: ["Visit note", VisitForm], vitals: ["Record vitals", VitalsForm], admission: ["Admit patient", AdmitForm], referral: ["Refer patient", ReferralForm], report: ["Lab report", LabReportForm] };
   if (NEW[kind]) {
     const [t, Form] = NEW[kind];
     return <Modal title={t} onClose={onClose}><Form citizenId={citizenId} appointmentId={appointmentId} onDone={onClose} /></Modal>;
