@@ -9,6 +9,7 @@ from fastapi.exception_handlers import http_exception_handler, request_validatio
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import idempotency, ratelimit
@@ -222,7 +223,15 @@ def root():
 
 @app.get("/api/v1/health", tags=["health"])
 def health():
-    return {"status": "ok"}
+    """Called when the app opens (to wake a sleeping server early) and every 10 minutes by a
+    scheduled job (to keep it awake). A tiny query keeps the database connection warm too."""
+    db_ok = True
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+    except Exception:
+        db_ok = False
+    return {"status": "ok", "db": db_ok}
 
 
 @app.get("/api/v1/config", tags=["health"])

@@ -1,0 +1,26 @@
+# Keeps the CareMyBit server awake. On Render's free plan the server sleeps after
+# 15 minutes without visitors, and the next person then waits about a minute.
+# This calls the health check every 10 minutes so it never falls asleep.
+# One always-on free service uses about 744 of the account's 750 free hours a month.
+# To stop it: Actions tab → "Keep server awake" → ⋯ → Disable workflow.
+name: Keep server awake
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the health check
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 90 https://healthpass-api.onrender.com/api/v1/health; then exit 0; fi
+            sleep 20
+          done
+          echo "The server did not answer after 3 tries" && exit 1

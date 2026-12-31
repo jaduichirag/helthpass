@@ -11,6 +11,12 @@ if (OLD_HOSTS.includes(window.location.hostname)) {
   window.location.replace("https://caremybit.in" + window.location.pathname + window.location.search + window.location.hash);
 }
 import { AuthProvider, useAuth } from "./auth";
+import { API_BASE } from "./api";
+
+// Wake the server as soon as the app opens. On the free plan it sleeps after 15 minutes
+// without visitors and needs about a minute to start; this way it starts while the person
+// is still typing their number, not after they tap Send OTP.
+try { fetch(`${API_BASE}/health`, { cache: "no-store", credentials: "omit" }).catch(() => {}); } catch {}
 import { Protected, BusyBar, AccountTabs, Toasts } from "./components";
 import { Records } from "./pages/records";
 import { LabTrends } from "./pages/lab";
