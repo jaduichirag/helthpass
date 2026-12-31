@@ -2156,3 +2156,16 @@ a.ins-row:hover { border-color: #0b7a75; }
 @media (max-width: 640px) { .adm-banner { flex-wrap: wrap; } .adm-acts { width: 100%; } .adm-acts .btn { flex: 1; } }
 .menu .menu-off { opacity: .6; cursor: not-allowed; }
 .menu .menu-off small { color: #8a5a00; }
+/* Patient file tabs: small pills that wrap (all visible on a computer), swipe on a phone */
+.ptabs.ptabs-pills { flex-wrap: wrap; gap: 6px; border-bottom: 0; margin: 16px 0 14px; overflow: visible; }
+.ptabs.ptabs-pills button { border: 1px solid #e3e8ec; border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600;
+  color: #5b6b78; background: #fff; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ptabs.ptabs-pills button:hover { border-color: #b9dcd9; color: #0b2530; }
+.ptabs.ptabs-pills button.on { background: #0b7a75; border-color: #0b7a75; color: #fff; }
+.ptabs.ptabs-pills .count { font-size: 11px; min-width: 18px; padding: 0 5px; border-radius: 999px; background: #eef2f4; color: #5b6b78; line-height: 18px; text-align: center; }
+.ptabs.ptabs-pills button.on .count { background: rgba(255,255,255,.22); color: #fff; }
+@media (max-width: 640px) {
+  .ptabs.ptabs-pills { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; margin-right: -16px; padding-right: 16px; }
+}
+.access-acts { flex-wrap: nowrap; }
+@media (max-width: 640px) { .access-acts { flex-wrap: wrap; width: 100%; } .access-acts > .btn { width: 100%; } }

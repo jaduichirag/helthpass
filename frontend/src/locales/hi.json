@@ -1368,5 +1368,7 @@
 "Discharge patient": "छुट्टी दें",
 "Bed {bed}": "बेड {bed}",
 "Already admitted here": "पहले से यहाँ भर्ती",
-"Already admitted. Use Move bed or Discharge at the top of this page.": "पहले से भर्ती है। इस पेज के ऊपर बेड बदलें या छुट्टी दें इस्तेमाल करें।"
+"Already admitted. Use Move bed or Discharge at the top of this page.": "पहले से भर्ती है। इस पेज के ऊपर बेड बदलें या छुट्टी दें इस्तेमाल करें।",
+"Stays & referrals": "ठहराव और रेफ़रल",
+"Reports & files": "रिपोर्ट और फ़ाइलें"
 }

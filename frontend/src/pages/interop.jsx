@@ -113,9 +113,9 @@ export function AccessPanel({ citizenId, access, onChange }) {
             : <>Other hospitals' records stay hidden until the patient agrees.</>}
           {" "}Ask the patient for access to see their full history.
         </div>
-        <div className="row" style={{ flexWrap: "nowrap" }}>
+        <div className="row access-acts">
           <ShareCodeBox citizenId={citizenId} onDone={onChange} />
-          <button className="btn" onClick={() => setModal(true)}>Request access</button>
+          <button className="btn" onClick={() => setModal(true)}>{t("Request access")}</button>
         </div>
       </div>
       {access.scope === "emergency" && <div className="muted small" style={{ margin: "-6px 0 12px" }}>{t("The patient shared their emergency details: allergies and conditions from every hospital are shown.")}</div>}

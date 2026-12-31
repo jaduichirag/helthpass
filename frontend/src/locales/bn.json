@@ -1368,5 +1368,7 @@
 "Discharge patient": "ছুটি দিন",
 "Bed {bed}": "বেড {bed}",
 "Already admitted here": "ইতিমধ্যে এখানে ভর্তি",
-"Already admitted. Use Move bed or Discharge at the top of this page.": "ইতিমধ্যে ভর্তি। এই পাতার উপরে বেড বদলান বা ছুটি দিন ব্যবহার করুন।"
+"Already admitted. Use Move bed or Discharge at the top of this page.": "ইতিমধ্যে ভর্তি। এই পাতার উপরে বেড বদলান বা ছুটি দিন ব্যবহার করুন।",
+"Stays & referrals": "ভর্তি ও রেফারাল",
+"Reports & files": "রিপোর্ট ও ফাইল"
 }

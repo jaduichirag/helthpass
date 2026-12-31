@@ -1368,5 +1368,7 @@
 "Discharge patient": "ഡിസ്ചാർജ് ചെയ്യുക",
 "Bed {bed}": "ബെഡ് {bed}",
 "Already admitted here": "ഇതിനകം ഇവിടെ അഡ്മിറ്റ്",
-"Already admitted. Use Move bed or Discharge at the top of this page.": "ഇതിനകം അഡ്മിറ്റാണ്. ഈ പേജിന്റെ മുകളിൽ ബെഡ് മാറ്റുക അല്ലെങ്കിൽ ഡിസ്ചാർജ് ഉപയോഗിക്കുക."
+"Already admitted. Use Move bed or Discharge at the top of this page.": "ഇതിനകം അഡ്മിറ്റാണ്. ഈ പേജിന്റെ മുകളിൽ ബെഡ് മാറ്റുക അല്ലെങ്കിൽ ഡിസ്ചാർജ് ഉപയോഗിക്കുക.",
+"Stays & referrals": "അഡ്മിഷനും റഫറലും",
+"Reports & files": "റിപ്പോർട്ടുകളും ഫയലുകളും"
 }

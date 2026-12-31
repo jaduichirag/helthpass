@@ -423,7 +423,7 @@ export function PatientProfile() {
     ["scans", "Scans", d.scans?.length],
     ["immun", "Vaccinations", d.vaccinations?.length],
     ["certs", "Certificates", d.certificates?.length],
-    ["stays", "Admissions & referrals", (d.admissions?.length || 0) + (d.referrals?.length || 0)],
+    ["stays", "Stays & referrals", (d.admissions?.length || 0) + (d.referrals?.length || 0)],
   ];
 
   return (
@@ -460,10 +460,10 @@ export function PatientProfile() {
       <AdmittedBanner d={d} onChange={q.reload} />
       <FamilyHistoryCard family={d.family} />
 
-      <div className="ptabs" role="tablist">
+      <div className="ptabs ptabs-pills" role="tablist">
         {tabs.map(([k, label, n]) => (
           <button key={k} role="tab" className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
-            {label}{n ? <span className="count">{n}</span> : null}
+            {t(label)}{n ? <span className="count">{n}</span> : null}
           </button>
         ))}
       </div>
