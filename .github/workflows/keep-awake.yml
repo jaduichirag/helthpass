@@ -1,13 +1,14 @@
 # Keeps the CareMyBit server awake. On Render's free plan the server sleeps after
 # 15 minutes without visitors, and the next person then waits about a minute.
-# This calls the health check every 10 minutes so it never falls asleep.
+# This calls the health check about every 5 minutes, at quiet minutes, because GitHub
+# often skips or delays scheduled runs at busy times such as :00 and :10.
 # One always-on free service uses about 744 of the account's 750 free hours a month.
 # To stop it: Actions tab → "Keep server awake" → ⋯ → Disable workflow.
 name: Keep server awake
 
 on:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "3,8,13,18,23,28,33,38,43,48,53,58 * * * *"
   workflow_dispatch:
 
 permissions: {}
