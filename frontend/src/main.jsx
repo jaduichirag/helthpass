@@ -97,7 +97,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/vaccinations" element={<Navigate to="/history?type=Vaccinations" replace />} />
           <Route path="/certificates" element={<Navigate to="/history?type=Certificates" replace />} />
           <Route path="/emergency" element={<Protected roles={C}><AccountTabs><Emergency /></AccountTabs></Protected>} />
-          <Route path="/sharing" element={<Protected roles={C}><Sharing /></Protected>} />
+          <Route path="/sharing" element={<Protected roles={C}><AccountTabs><Sharing /></AccountTabs></Protected>} />
           <Route path="/consent" element={<Navigate to="/sharing?tab=organizations" replace />} />
           <Route path="/requests" element={<Navigate to="/sharing?tab=requests" replace />} />
           <Route path="/notifications" element={<Protected roles={C}><Notifications /></Protected>} />

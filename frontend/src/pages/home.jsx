@@ -73,6 +73,7 @@ const seenKey = (id) => `cmb_dis_${id}`;
 function LabCard({ r }) {
   const key = "cmb_lab_" + r.id;
   const [hidden, setHidden] = useState(() => localStorage.getItem(key) === "1");
+  const [open, setOpen] = useState(false);
   if (hidden) return null;
   const me = r.relation === "You";
   const date = new Date(r.date).toLocaleDateString(locale(), { day: "numeric", month: "short" });
@@ -84,18 +85,27 @@ function LabCard({ r }) {
           <p className="muted small">{[r.hospital, date].filter(Boolean).join(" · ")}</p></div>
         <button className="linkish small" onClick={() => { localStorage.setItem(key, "1"); setHidden(true); }}>{t("Hide")}</button>
       </div>
-      {r.off ? <LabResults results={r.flagged.slice(0, 3)} total={r.total} off={r.off}
-        trendsTo={me ? "/lab-trends" : `/lab-trends?person=${r.citizen_id}`} /> : (
-        <p className="lab-sum ok">{t("All {n} results are in the usual range", { n: r.total })}</p>
-      )}
-      <Link className="btn ghost sm" to={me ? `/history?ref=${r.id}` : `/family?person=${r.citizen_id}`}>
-        {t("See all {n} results", { n: r.total })}</Link>
+      {!open ? (<>
+        <p className={"lab-sum " + (r.off ? "warn" : "ok")}>{r.off ? t("{off} of {n} results are outside the usual range", { off: r.off, n: r.total }) : t("All {n} results are in the usual range", { n: r.total })}</p>
+        <div className="row tight">
+          {r.off > 0 && <button className="btn sm" onClick={() => setOpen(true)}>{t("Read the report")}</button>}
+          <Link className="btn ghost sm" to={me ? "/lab-trends" : `/lab-trends?person=${r.citizen_id}`}>{t("See how results changed")}</Link>
+        </div>
+      </>) : (<>
+        <LabResults results={r.flagged.slice(0, 3)} total={r.total} off={r.off}
+          trendsTo={me ? "/lab-trends" : `/lab-trends?person=${r.citizen_id}`} />
+        <div className="row tight">
+          <Link className="btn ghost sm" to={me ? `/history?ref=${r.id}` : `/family?person=${r.citizen_id}`}>{t("See all {n} results", { n: r.total })}</Link>
+          <button className="btn ghost sm" onClick={() => setOpen(false)}>{t("Show less")}</button>
+        </div>
+      </>)}
     </section>
   );
 }
 
 function DischargeCard({ d }) {
   const [hidden, setHidden] = useState(() => localStorage.getItem(seenKey(d.id)) === "1");
+  const [open, setOpen] = useState(false);
   if (hidden) return null;
   const who = d.relation === "You" ? t("You were discharged") : t("{name} was discharged", { name: d.name });
   const on = when(d.discharged_at).toLocaleDateString(locale(), { day: "numeric", month: "short" });
@@ -108,6 +118,15 @@ function DischargeCard({ d }) {
         <div><b>{who}</b><small>{[d.hospital, on, d.reason, d.condition && t(d.condition)].filter(Boolean).join(" · ")}</small></div>
         <button className="linkbtn" onClick={() => { localStorage.setItem(seenKey(d.id), "1"); setHidden(true); }}>{t("Hide")}</button>
       </div>
+      {!open ? (
+        <div className="dis-short">
+          <span>{[d.medicines.length ? t("{n} medicines to take", { n: d.medicines.length }) : null, fu ? t("Follow-up {date}", { date: fu }) : null].filter(Boolean).join(" · ") || t("Advice from the hospital")}</span>
+          <div className="row tight">
+            <button className="btn sm" onClick={() => setOpen(true)}>{t("Medicines and warning signs")}</button>
+            <a className="btn sm ghost dis-108" href="tel:108">{t("Call 108 ambulance")}</a>
+          </div>
+        </div>
+      ) : (<>
       <div className="dis-grid">
         <div className="dis-box">
           <h3><Icon name="pill" size={17} /> {t("Medicines to take")}</h3>
@@ -134,7 +153,9 @@ function DischargeCard({ d }) {
       <div className="dis-foot">
         {d.bill && <StayBill b={d.bill} done />}
         <Link className="btn ghost sm" to="/history">{t("Full discharge summary")}</Link>
+        <button className="btn ghost sm" onClick={() => setOpen(false)}>{t("Show less")}</button>
       </div>
+      </>)}
     </section>
   );
 }
@@ -275,7 +296,7 @@ export function CitizenDashboard() {
           <p>{needCount ? (needCount === 1 ? t("1 thing needs you today. Everything else is up to date.") : t("{n} things need you today. Everything else is up to date.", { n: needCount })) : t("Nothing needs you today. Everything is up to date.")}</p>
         </div>
         <div className="home-acts">
-          <Link className="btn ghost" to="/history"><Icon name="records" size={17} />{t("My records")}</Link>
+          <Link className="btn ghost sos-btn" to="/emergency"><Icon name="heart" size={17} />{t("Emergency card")}</Link>
           <Link className="btn" to="/sharing?share=1"><Icon name="share" size={17} />{t("Share with a doctor")}</Link>
         </div>
       </div>
@@ -283,11 +304,9 @@ export function CitizenDashboard() {
       {err && <div className="error">{err}</div>}
 
       {(inbed.data || []).map((a) => <AdmittedCard key={a.id} a={a} />)}
-      {(home.data || []).map((d) => <DischargeCard key={d.id} d={d} />)}
-      {(labs.data || []).slice(0, 2).map((r) => <LabCard key={r.id} r={r} />)}
 
-      <div className="home-grid">
-        <section className="card needs span2" aria-labelledby="h-needs">
+      <div className="home-today">
+        <section className="card needs" aria-labelledby="h-needs">
           <div className="card-head"><h2 id="h-needs">{t("Needs you today")}</h2>{needCount > 0 && <span className="count-pill">{needCount}</span>}
             <Link to="/family" className="more">{t("Family")}</Link></div>
           <ul className="need-list">
@@ -347,87 +366,20 @@ export function CitizenDashboard() {
           )}
         </section>
 
-        <section className="hc" aria-label={t("Health card")}>
-          <div className="hc-top"><span className="hc-brand"><BrandMark size={15} /> CareMyBit</span><span className="hc-chip">{t("Health card")}</span></div>
-          <div className="hc-who">
-            {photo.data?.photo ? <img className="hc-photo" src={photo.data.photo} alt="" />
-              : <Link to="/profile#photo" className="hc-photo add">{t("Add photo")}</Link>}
-            <div><div className="hc-name">{d.profile.name}</div><div className="hc-id">{d.profile.healthpass_id}</div></div>
-          </div>
-          <div className="hc-facts">
-            <div><small>{t("Blood")}</small><b>{d.profile.blood_group || "—"}</b></div>
-            <div><small>{t("Age")}</small><b>{d.profile.age ?? "—"}</b></div>
-            <div><small>{t("Donor")}</small><b>{me ? (me.organ_donor ? t("Yes") : t("No")) : "—"}</b></div>
-          </div>
-          <div className="hc-acts">
-            <button className="hc-btn main" onClick={() => setParams({ card: "1" }, { replace: true })}>{t("Show QR")}</button>
-            <button className="hc-btn" onClick={() => api.download("/citizens/health-card", "HealthCard.pdf")}>{t("Download PDF")}</button>
-          </div>
-          <SetupLine />
-        </section>
-
-        <section className="card" aria-labelledby="h-health">
-          <div className="card-head"><h2 id="h-health">{t("My health")}</h2><Link to="/history?type=Conditions" className="more">{t("Details")}</Link></div>
-          <div className="lbl">{t("Conditions")}</div>
-          {d.active_diseases.length ? <div className="chips">{d.active_diseases.map((n) => <span key={n}>{n}</span>)}</div>
-            : <p className="muted small">{t("None recorded.")}</p>}
-          <div className="lbl">{t("Allergies")}</div>
-          {me?.allergies?.length ? <div className="chips">{me.allergies.map((a) => <span key={a.allergen} className="red">{a.allergen}{a.severity ? ` · ${t(a.severity)}` : ""}</span>)}</div>
-            : <p className="muted small">{t("None recorded.")}</p>}
-        </section>
-
-        <section className="card" aria-labelledby="h-meds">
-          <div className="card-head"><h2 id="h-meds">{t("My medicines")}</h2><Link to="/family?tab=medicines" className="more">{t("Reminders")}</Link></div>
-          {myMeds.length ? (
-            <ul className="med-list">{myMeds.map((m, i) => (
-              <li key={i}><span className={`med-dot c${i % 4}`} /><div><b>{m.name}</b>{m.sub && <small>{m.sub}</small>}</div><span className="med-when">{m.when}</span></li>
-            ))}</ul>
-          ) : <p className="muted small">{t("No medicines right now. They appear here when a doctor writes a prescription.")}</p>}
-        </section>
-
-        <section className="card" aria-labelledby="h-fam">
-          <div className="card-head"><h2 id="h-fam">{t("My family")}</h2><Link to="/family" className="more">{t("Open")}</Link></div>
-          {fam.length ? (
-            <ul className="fam-list">{fam.map((p) => {
-              const [tone, text] = famStatus(p);
-              return (
-                <li key={p.citizen_id}>
-                  <span className="fam-av-wrap"><Avatar name={p.name} size={40} />{tone && <i className={`st ${tone}`} />}</span>
-                  <div><b>{p.first_name} · {t(p.relation)}{p.age != null ? `, ${p.age}` : ""}</b><small className={tone}>{text}</small></div>
-                </li>
-              );
-            })}</ul>
-          ) : <p className="muted small">{t("Add children or elders who have no phone, and connect relatives.")} <Link to="/family">{t("Add family member")}</Link></p>}
-        </section>
-
-        <section className="card span2" aria-labelledby="h-recent">
-          <div className="card-head"><h2 id="h-recent">{t("Recent records")}</h2><Link to="/history" className="more">{t("Full history")}</Link></div>
-          {recent.length ? (
-            <ul className="rec-list">{recent.map((e, i) => {
-              const [icon, label, tone] = KIND[e.kind] || ["records", e.kind, "blue"];
-              return (
-                <li key={i}>
-                  <span className={`rec-ico ${tone}`}><Icon name={icon} size={18} /></span>
-                  <div className="rec-main"><b>{e.title}</b><small>{[t(label), e.hospital, shortDate(e.date)].filter(Boolean).join(" · ")}</small></div>
-                  {e.kind === "scan" && e.ref_id ? <Link to={`/scans/${e.ref_id}`}>{t("View")}</Link> : <Link to={`/history?q=${encodeURIComponent(e.title)}`}>{t("View")}</Link>}
-                </li>
-              );
-            })}</ul>
-          ) : <p className="muted">{t("Nothing recorded yet. When a hospital treats you, it shows up here.")}</p>}
-        </section>
-
-        <section className="card" aria-labelledby="h-who">
-          <div className="card-head"><h2 id="h-who">{t("Who can see my records")}</h2></div>
-          {withAccess.length ? (
-            <div className="who amber"><Icon name="shield" size={22} /><div><b>{t("{n} hospitals can see them now", { n: withAccess.length })}</b>
-              <small>{withAccess.slice(0, 3).map((g) => g.hospital_name).join(", ")}</small></div></div>
-          ) : (
-            <div className="who"><Icon name="shield" size={22} /><div><b>{t("Only you right now")}</b><small>{t("No hospital has open access")}</small></div></div>
-          )}
-          <p className="muted small">{t("A hospital can only open your history after you approve it, and every look is logged.")}</p>
-          <div className="row tight"><Link to="/sharing">{t("Manage sharing")}</Link><Link to="/access-logs">{t("Access log")}</Link></div>
-        </section>
       </div>
+
+      {(home.data || []).map((d) => <DischargeCard key={d.id} d={d} />)}
+      {(labs.data || []).slice(0, 2).map((r) => <LabCard key={r.id} r={r} />)}
+
+      <div className="home-tiles">
+        <Link to="/history" className="home-tile"><Icon name="records" size={22} /><b>{t("My records")}</b><span>{t("Every hospital, every visit")}</span></Link>
+        <Link to="/family" className="home-tile"><Icon name="family" size={22} /><b>{t("Family")}</b>
+          <span>{fam.length ? fam.map((p) => p.first_name).join(", ") : t("Add a family member")}</span></Link>
+        <button type="button" className="home-tile" onClick={() => setParams({ card: "1" }, { replace: true })}><Icon name="qr" size={22} /><b>{t("Show my QR")}</b><span>{t("At the hospital desk")}</span></button>
+        <Link to="/sharing" className="home-tile"><Icon name="shield" size={22} /><b>{t("Who can see my records")}</b>
+          <span>{withAccess.length ? t("{n} hospitals can see them now", { n: withAccess.length }) : t("Only you right now")}</span></Link>
+      </div>
+      <SetupLine />
 
       {showCard && <HealthCardModal d={d} qr={qr.data?.qr_image} onClose={closeCard} />}
       {given && <GivenForm child={given.who} v={given} onClose={() => setGiven(null)} onDone={() => { setGiven(null); vax.reload(); refreshCounts(); }} />}

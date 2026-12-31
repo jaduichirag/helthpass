@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MobileInput, isMobile } from "../mobile";
 import { useNavigate, useParams, Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted, PageLoader, toast } from "../components";
+import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted, PageLoader, toast, Icon } from "../components";
 import { AccessPanel, SourceTag } from "./interop";
 import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDeskPanel, fmtTime, DischargeModal } from "./operations";
 import { MoveModal } from "./beds";
@@ -45,25 +45,19 @@ export function HospitalDashboard() {
   const title = isDoctor ? `${greeting()}, ${d.me.name}` : staff ? `${greeting()}, ${first(staff.name)}` : d.hospital.name;
   const sub = isDoctor ? `${d.me.specialization || "Doctor"} · ${d.hospital.name}${d.me.visiting ? " (visiting)" : ""}`
     : staff ? `${STAFF_ROLE[staff.role]}${staff.department ? ` · ${staff.department}` : ""} · ${d.hospital.name}` : `Hospital code ${d.hospital.code || "—"}`;
-  const tile = (to, n, label) => (to ? <Link to={to} className="tile" key={label}><b>{n}</b><span>{label}</span></Link>
-    : <div className="tile" key={label}><b>{n}</b><span>{label}</span></div>);
-  const tiles = {
-    doctor: [tile("/h/appointments", qn.waiting || 0, "Waiting for me"), tile("/h/appointments", qn.scheduled || 0, "Booked, still to come"),
-      tile(null, d.records_added_30d, "Records I added · 30 days"), tile("/h/inpatients", d.inpatients, "In-patients")],
-    nurse: [tile("/h/appointments", qn.waiting || 0, "Waiting"), tile("/h/appointments", qn.in_consultation || 0, "With a doctor"),
-      tile("/h/appointments", qn.scheduled || 0, "Booked, still to come"), tile("/h/inpatients", d.inpatients, "In-patients")],
-    receptionist: [tile("/h/appointments", qn.waiting || 0, "Waiting"), tile("/h/appointments", qn.scheduled || 0, "Booked, still to come"),
-      tile("/h/appointments", qn.in_consultation || 0, "With a doctor"), tile("/h/appointments", qn.completed || 0, "Seen today")],
-    hospital_admin: [tile("/h/appointments", d.todays_appointments, "Patients today"),
-      tile("/h/staff", d.active_doctors, `Doctors${d.pending_doctors ? ` · ${d.pending_doctors} pending` : ""}`),
-      tile("/h/staff?tab=nurse", d.staff_count, "Nurses and reception"), tile("/h/inpatients", d.inpatients, "In-patients")],
-  }[role] || [];
-  const quick = role === "receptionist"
-    ? [["/h/appointments", "Open the queue"], ["/h/patients", "Find a patient"],
-      ...(can("billing.make") ? [["/h/billing", "Billing desk"]] : []), ["/h/register-patient", "Register a patient"], ["/help", "How-to guides"]]
-    : [["/h/appointments", isDoctor ? "My queue" : "Queue"], ["/h/patients", "Find a patient"],
-      ...(has("inpatients") ? [["/h/inpatients", "In-patients"]] : []), ...(can("billing.make") && role !== "hospital_admin" ? [["/h/billing", "Billing desk"]] : []),
-      ...(d.referrals_in ? [["/h/referrals", `Referrals received (${d.referrals_in} new)`]] : [["/h/access", "Patient access"]]), ["/help", "How-to guides"]];
+  const actions = [
+    [ "/h/appointments", "calendar", isDoctor ? "My queue" : "Queue and bookings", t("{n} waiting", { n: qn.waiting || 0 })],
+    ...(can("patients.register") ? [["/h/register-patient", "user", "New patient", t("Register at the desk")]] : []),
+    ...(has("inpatients") ? [["/h/beds", "bed", "Beds", (d.inpatients === 1 ? t("1 in-patient") : t("{n} in-patients", { n: d.inpatients || 0 }))]] : []),
+    ...(has("billing") && can("billing.make") ? [["/h/billing", "bill", "New bill", t("Charge or take payment")]] : []),
+    ...(role === "hospital_admin" ? [["/h/staff", "patients", "Staff", (d.active_doctors === 1 ? t("1 doctor") : t("{n} doctors", { n: d.active_doctors || 0 }))]] : []),
+    ...(has("referrals") ? [["/h/referrals", "share", "Referrals", d.referrals_in ? t("{n} new", { n: d.referrals_in }) : t("Send or receive")]] : []),
+  ].slice(0, 4);
+  const needs = [
+    ...(d.referrals_in ? [["/h/referrals", (d.referrals_in === 1 ? t("1 referral received, not yet seen") : t("{n} referrals received, not yet seen", { n: d.referrals_in }))]] : []),
+    ...(role === "hospital_admin" && d.pending_doctors ? [["/h/staff", (d.pending_doctors === 1 ? t("1 doctor waiting for verification") : t("{n} doctors waiting for verification", { n: d.pending_doctors }))]] : []),
+    ...(qn.waiting ? [["/h/appointments", (qn.waiting === 1 ? t("1 patient waiting") : t("{n} patients waiting", { n: qn.waiting }))]] : []),
+  ];
   return (
     <>
       <div className="dash-head">
@@ -96,33 +90,44 @@ export function HospitalDashboard() {
         records: isDoctor && d.records_added_30d > 0,
       }} />
 
-      <div className="tiles tiles-4">{tiles}</div>
+      <h2 className="today-ask">{t("Who is the patient?")}</h2>
+      <TodayFind />
+
+      <div className="today-acts">
+        {actions.map(([to, icon, label, note]) => (
+          <Link key={to + label} to={to} className="today-act">
+            <Icon name={icon} size={24} /><b>{t(label)}</b><span>{note}</span>
+          </Link>
+        ))}
+      </div>
 
       <div className="dash-cols section-gap">
         <div className="card">
-          <div className="card-head"><h3>{isDoctor ? "My queue now" : "Queue now"}</h3><Link to="/h/appointments">Open queue</Link></div>
+          <div className="card-head"><h3>{t(isDoctor ? "Waiting for me" : "Waiting now")}</h3><Link to="/h/appointments">{t("Whole queue")}</Link></div>
           {d.today.length ? (
-            <ul className="appt-list">
+            <ul className="today-q">
               {d.today.map((a) => (
                 <li key={a.id}>
-                  <time>{a.token_number ? `#${a.token_number}` : fmtTime(a.scheduled_at)}</time>
+                  <span className="today-token">{a.token_number ? a.token_number : fmtTime(a.scheduled_at)}</span>
                   <div>
-                    {a.patient && !locked ? <Link to={`/h/patients/${a.patient.citizen_id}`}><b>{a.patient.name}</b></Link> : <b>{a.patient?.name || "Patient"}</b>}
-                    <small>{[!isDoctor && (a.doctor?.name || "No doctor yet"), a.reason || a.department].filter(Boolean).join(" · ")}</small>
+                    <b>{a.patient?.name || t("Patient")}</b>
+                    <small>{[!isDoctor && (a.doctor?.name || t("No doctor yet")), a.reason || a.department, t(QSTATUS[a.status])].filter(Boolean).join(" · ")}</small>
                   </div>
-                  <span className={`badge ${{ waiting: "amber", in_consultation: "blue" }[a.status] || "gray"}`}>{QSTATUS[a.status]}</span>
+                  {a.patient && !locked && <Link className="btn sm" to={`/h/patients/${a.patient.citizen_id}`}>{t("Open")}</Link>}
                 </li>
               ))}
             </ul>
-          ) : <div className="list-empty">{role === "receptionist" ? "No one waiting. Add a walk-in from the queue." : "No one waiting right now."}</div>}
+          ) : <div className="list-empty">{t(role === "receptionist" ? "No one waiting. Add a walk-in from the queue." : "No one waiting right now.")}</div>}
         </div>
         <div className="side-stack">
+          {needs.length > 0 && (
+            <div className="card">
+              <h3>{t("Needs you")}</h3>
+              <ul className="today-needs">{needs.map(([to, text]) => <li key={to + text}><Link to={to}>{text}</Link></li>)}</ul>
+            </div>
+          )}
           <div className="card">
-            <h3>Quick actions</h3>
-            <div className="quick-links">{quick.map(([to, l]) => <Link key={to} to={to}>{l}</Link>)}</div>
-          </div>
-          <div className="card">
-            <h3>Recently opened</h3>
+            <h3>{t("Recently opened")}</h3>
             {d.recent_patients.length ? (
               <ul className="mini-list">
                 {d.recent_patients.map((p) => (
@@ -132,7 +137,7 @@ export function HospitalDashboard() {
                   </li>
                 ))}
               </ul>
-            ) : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Patients you open will be listed here for quick access.</p>}
+            ) : <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>{t("Patients you open will be listed here for quick access.")}</p>}
           </div>
         </div>
       </div>
@@ -140,9 +145,40 @@ export function HospitalDashboard() {
   );
 }
 
-export function PatientSearch() {
+// The big "Who is the patient?" box on Today: type and press Enter, or scan the card.
+function TodayFind() {
   const nav = useNavigate();
   const [q, setQ] = useState("");
+  const [scan, setScan] = useState(false);
+  const [err, setErr] = useState("");
+  const scanned = async (text) => {
+    setScan(false); setErr("");
+    const s = parseScan(text);
+    if (s.kind === "share" || s.kind === "patient") { nav(`/h/patients?q=${encodeURIComponent(s.kind === "share" ? text : s.id)}`); return; }
+    try { const r = await findPatientByScan(api, text, t); if (r.patient) nav(`/h/patients/${r.patient.citizen_id}`); else setErr(r.error); }
+    catch (x) { setErr(x.message); }
+  };
+  return (
+    <>
+      <form className="today-find" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim().length >= 3) nav(`/h/patients?q=${encodeURIComponent(q.trim())}`); }}>
+        <label className="today-box">
+          <Icon name="search" size={22} />
+          <span className="sr-only">{t("Find a patient")}</span>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("Name, mobile number, CareMyBit ID, Aadhaar or share code")} autoComplete="off" />
+        </label>
+        <button type="button" className="btn today-scan" onClick={() => setScan(true)}><Icon name="scan" size={20} />{t("Scan card")}</button>
+      </form>
+      {scan && <QrScanner title={t("Scan the patient's health card")} hint={t("Point the camera at the QR code on the patient's CareMyBit card or phone.")}
+        onResult={scanned} onClose={() => setScan(false)} />}
+      {err && <div className="error">{err}</div>}
+    </>
+  );
+}
+
+export function PatientSearch() {
+  const nav = useNavigate();
+  const [sp] = useSearchParams();
+  const [q, setQ] = useState(sp.get("q") || "");
   const [results, setResults] = useState(null);
   const [err, setErr] = useState("");
   const [scan, setScan] = useState(false);
@@ -168,6 +204,7 @@ export function PatientSearch() {
     } catch (e) { setErr(e.message); }
   };
   const search = (e) => { e.preventDefault(); run(q); };
+  useEffect(() => { if (sp.get("q")) run(sp.get("q")); }, []);
   const scanned = (text) => { setScan(false); const s = parseScan(text); if (s.kind === "patient") setQ(s.id); run(text); };
   return (
     <>
@@ -403,7 +440,7 @@ export function PatientProfile() {
   const { session } = useAuth();
   const q = useData(`/hospitals/patients/${id}`);
   const [modal, setModal] = useState(null);
-  const [tab, setTab] = useState(params.get("tab") || "overview");
+  const [tabKey, setTab] = useState(params.get("tab") || "overview");
   const { has: hasFeature, can: canDo } = useSetup();
   if (q.loading || q.error) return <><PageTitle title="Patient" /><Loading q={q} /></>;
   const d = q.data;
@@ -412,25 +449,33 @@ export function PatientProfile() {
   const latestVitals = d.vitals?.[0];
   const timeline = buildTimeline(d);
   const active = (d.diseases || []).filter((x) => (x.status || "").toLowerCase() !== "resolved");
-  const tabs = [
-    ["overview", "Overview", null],
-    ["visits", "Visits", d.visits?.length],
-    ["vitals", "Vitals", d.vitals?.length],
-    ["meds", "Prescriptions", d.prescriptions?.length],
-    ["conditions", "Conditions", (d.diseases?.length || 0) + (d.allergies?.length || 0)],
-    ["procedures", "Surgeries", d.surgeries?.length],
-    ["results", "Reports & files", (d.reports?.length || 0) + (d.documents?.length || 0)],
-    ["scans", "Scans", d.scans?.length],
-    ["immun", "Vaccinations", d.vaccinations?.length],
-    ["certs", "Certificates", d.certificates?.length],
-    ["stays", "Stays & referrals", (d.admissions?.length || 0) + (d.referrals?.length || 0)],
-  ];
+  // Four tabs; each holds the old sections that belong together.
+  const GROUPS = {
+    overview: ["overview"],
+    visits: ["visits", "stays", "vitals", "procedures"],
+    meds: ["meds", "conditions", "immun"],
+    files: ["results", "scans", "certs"],
+  };
+  const PART = {
+    visits: ["Visits", d.visits?.length], stays: ["Stays & referrals", (d.admissions?.length || 0) + (d.referrals?.length || 0)],
+    vitals: ["Vitals", d.vitals?.length], procedures: ["Surgeries", d.surgeries?.length],
+    meds: ["Prescriptions", d.prescriptions?.length], conditions: ["Conditions and allergies", (d.diseases?.length || 0) + (d.allergies?.length || 0)],
+    immun: ["Vaccinations", d.vaccinations?.length],
+    results: ["Reports & files", (d.reports?.length || 0) + (d.documents?.length || 0)], scans: ["Scans", d.scans?.length], certs: ["Certificates", d.certificates?.length],
+  };
+  const count = (g) => GROUPS[g].reduce((n, k) => n + (PART[k]?.[1] || 0), 0);
+  const tabs = [["overview", "Summary", null], ["visits", "Visits", count("visits")], ["meds", "Medicines", count("meds")], ["files", "Files", count("files")]];
+  const groupOf = (k) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(k)) || "overview";
+  const tab = groupOf(tabKey);
+  const show = (k) => GROUPS[tab].includes(k);
+  const Part = ({ k }) => (GROUPS[tab].length > 1 ? <h2 className="part-head">{t(PART[k][0])}{PART[k][1] ? <span className="count">{PART[k][1]}</span> : null}</h2> : null);
 
   return (
     <>
       <Link to="/h/patients" className="back-link">← Patients</Link>
 
-      <div className="card patient-head">
+      <div className="card ph-card">
+      <div className="patient-head">
         {d.photo ? <img className="ph-avatar photo" src={d.photo} alt={t("Patient photo")} /> : <div className="ph-avatar">{initialsOf(p)}</div>}
         <div className="ph-main">
           <h1>{p.first_name} {p.last_name || ""}</h1>
@@ -448,6 +493,9 @@ export function PatientProfile() {
           <AddRecordMenu onPick={setModal} role={session?.role} admitted={(d.admissions || []).some((x) => x.own_record && x.status === "admitted")} />
         </div>
       </div>
+      <AdmittedBanner d={d} onChange={q.reload} />
+      {d.access && <AccessPanel compact citizenId={id} access={d.access} onChange={q.reload} />}
+      </div>
       {appt && (
         <div className="alert-strip info">
           <div><b>{t("In consultation.")}</b> {t("Write up the whole visit on one screen to finish this appointment.")}</div>
@@ -456,8 +504,6 @@ export function PatientProfile() {
       )}
 
       <CarerNote family={d.family} />
-      {d.access && <AccessPanel citizenId={id} access={d.access} onChange={q.reload} />}
-      <AdmittedBanner d={d} onChange={q.reload} />
       <FamilyHistoryCard family={d.family} />
 
       <div className="ptabs ptabs-pills" role="tablist">
@@ -468,7 +514,7 @@ export function PatientProfile() {
         ))}
       </div>
 
-      {tab === "overview" && (
+      {show("overview") && (
         <div className="overview-grid">
           <div className="card">
             <h3>Recent activity</h3>
@@ -518,7 +564,7 @@ export function PatientProfile() {
         </div>
       )}
 
-      {tab === "visits" && (d.visits?.length ? (
+      {show("visits") && <Part k="visits" />}{show("visits") && (d.visits?.length ? (
         <div className="section-gap-sm visit-cards">
           {d.visits.map((v) => (
             <div key={v.id} className="card visit-card">
@@ -534,12 +580,12 @@ export function PatientProfile() {
             </div>
           ))}
         </div>) : <Empty text="No visits recorded." />)}
-      {tab === "vitals" && <RecordTable rows={d.vitals} empty="No vitals recorded."
+      {show("vitals") && <Part k="vitals" />}{show("vitals") && <RecordTable rows={d.vitals} empty="No vitals recorded."
         cols={[["When", (x) => `${fmtD(x.recorded_at)}, ${fmtTime(x.recorded_at)}`], ["BP", (x) => (x.bp_systolic ? `${x.bp_systolic}/${x.bp_diastolic}` : "—")],
           ["Pulse", (x) => x.pulse ?? "—"], ["Temp °F", (x) => x.temperature_f ?? "—"], ["SpO₂", (x) => (x.spo2 ? `${x.spo2}%` : "—")],
           ["Weight", (x) => (x.weight_kg ? `${x.weight_kg} kg` : "—")], ["Sugar", (x) => (x.blood_sugar ? `${x.blood_sugar} ${x.sugar_type || ""}` : "—")],
           ["By", (x) => x.recorded_by_name || "—"]]} />}
-      {tab === "stays" && (<>
+      {show("stays") && <Part k="stays" />}{show("stays") && (<>
         <RecordTable title="Admissions" rows={d.admissions} empty="No admissions."
           cols={[["Admitted", (x) => fmtD(x.admitted_at)], ["Reason", (x) => x.reason], ["Ward / bed", (x) => [x.ward, x.bed].filter(Boolean).join(" · ") || "—"],
             ["Status", (x) => (x.status === "discharged" ? <>Discharged {fmtD(x.discharged_at)}<div className="muted small">{x.discharge_condition}</div></> : <span className="badge amber">Admitted</span>)],
@@ -548,35 +594,35 @@ export function PatientProfile() {
           cols={[["Date", (x) => fmtD(x.created_date)], ["To", (x) => <>{x.to_name}<div className="muted small">{[x.to_department, x.to_doctor].filter(Boolean).join(" · ")}</div></>],
             ["Reason", (x) => x.reason], ["Urgency", (x) => x.urgency], ["Status", (x) => x.status]]} />
       </>)}
-      {tab === "meds" && <RecordTable rows={d.prescriptions} empty="No prescriptions."
+      {show("meds") && <Part k="meds" />}{show("meds") && <RecordTable rows={d.prescriptions} empty="No prescriptions."
         cols={[["Date", (x) => fmtD(x.prescription_date)], ["Number", (x) => x.prescription_number], ["Diagnosis", (x) => x.diagnosis || "—"],
           ["Medicines", (x) => <ul className="mini-list">{(x.items || []).map((i, k) => <li key={k}><b>{i.medicine_name}</b><small>{[i.dosage, i.frequency, i.duration].filter(Boolean).join(" · ")}</small></li>)}</ul>]]} />}
-      {tab === "conditions" && (<>
+      {show("conditions") && <Part k="conditions" />}{show("conditions") && (<>
         <RecordTable rows={d.diseases} empty="No conditions recorded."
           cols={[["Condition", (x) => x.disease_name], ["Status", (x) => <Badge status={x.status} />], ["Diagnosed", (x) => fmtD(x.diagnosis_date)], ["Notes", (x) => x.notes || "—"]]} />
         {d.access?.full_access && <RecordTable title="Allergies" rows={d.allergies} empty="No known allergies."
           cols={[["Allergen", (x) => x.allergen], ["Severity", (x) => x.severity || "—"], ["Notes", (x) => x.notes || "—"]]} />}
       </>)}
-      {tab === "procedures" && <RecordTable rows={d.surgeries} empty="No surgeries."
+      {show("procedures") && <Part k="procedures" />}{show("procedures") && <RecordTable rows={d.surgeries} empty="No surgeries."
         cols={[["Date", (x) => fmtD(x.surgery_date)], ["Surgery", (x) => x.surgery_name], ["Outcome", (x) => x.outcome || "—"],
           ["Implants", (x) => (x.implants || []).map((i) => i.implant_type).join(", ") || "—"]]} />}
-      {tab === "results" && (<>
+      {show("results") && <Part k="results" />}{show("results") && (<>
         <RecordTable title="Reports" rows={d.reports} empty="No reports."
           cols={[["Date", (x) => fmtD(x.report_date)], ["Type", (x) => x.report_type], ["Number", (x) => x.report_number], ["Status", (x) => <Badge status={x.status} />]]} />
         <RecordTable title="Documents" rows={d.documents} empty="No documents uploaded."
           cols={[["Uploaded", (x) => fmtD(x.created_date)], ["Title", (x) => x.title || x.filename], ["Category", (x) => x.category],
             ["", (x) => <button className="btn ghost sm" onClick={() => api.download(`/documents/${x.id}/download`, x.filename).catch((e) => alert(e.message))}>Download</button>]]} />
       </>)}
-      {tab === "scans" && (
+      {show("scans") && <Part k="scans" />}{show("scans") && (
         <div className="card section-gap-sm">
           <div className="card-head"><h3>Scans</h3>
             {session?.role !== "receptionist" && hasFeature("scans") && <button className="btn sm" onClick={() => setModal("scan")}>Upload scan</button>}</div>
           <ScanList rows={d.scans} empty="No scans yet. Upload X-ray, CT or MRI images from a CD or folder." />
         </div>
       )}
-      {tab === "immun" && <RecordTable rows={d.vaccinations} empty="No vaccinations."
+      {show("immun") && <Part k="immun" />}{show("immun") && <RecordTable rows={d.vaccinations} empty="No vaccinations."
         cols={[["Date", (x) => fmtD(x.vaccination_date)], ["Vaccine", (x) => x.vaccine_name], ["Dose", (x) => x.dose_number ?? "—"], ["Next due", (x) => fmtD(x.next_due_date)]]} />}
-      {tab === "certs" && <RecordTable rows={d.certificates} empty="No certificates."
+      {show("certs") && <Part k="certs" />}{show("certs") && <RecordTable rows={d.certificates} empty="No certificates."
         cols={[["Issued", (x) => fmtD(x.issue_date)], ["Type", (x) => x.certificate_type], ["Number", (x) => x.certificate_number], ["Status", (x) => <Badge status={x.status} />]]} />}
 
       {modal && <RecordModal kind={modal} citizenId={id} appointmentId={appt}

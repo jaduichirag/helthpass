@@ -150,9 +150,59 @@ const CITIZEN_MENU = [
   { to: "/history", label: "Records", icon: "records", also: ["/documents", "/diseases", "/prescriptions", "/surgeries", "/reports",
     "/vaccinations", "/certificates", "/bills", "/scans"] },
   { to: "/family", label: "Family", icon: "family", badge: "family" },
-  { to: "/sharing", label: "Sharing", icon: "shield", also: ["/access-logs"] },
-  { to: "/account", label: "Account", icon: "user", also: ["/insurance", "/profile", "/emergency", "/security", "/settings", "/my-data", "/help", "/notifications"] },
+  { to: "/profile", label: "Me", icon: "user", also: ["/account", "/sharing", "/access-logs", "/insurance", "/emergency", "/security", "/settings", "/my-data", "/help", "/notifications"] },
 ];
+// Staff see five places; everything else sits under "More".
+const HOSPITAL_ROLES = ["hospital_admin", "doctor", "nurse", "receptionist"];
+const STAFF_MAIN = [
+  { to: "/h/dashboard", label: "Today", icon: "home", also: ["/h/appointments"] },
+  { to: "/h/patients", label: "Patients", icon: "patients", also: ["/h/register-patient", "/h/access"] },
+  { to: "/h/beds", label: "Beds", icon: "bed", also: ["/h/inpatients"] },
+  { to: "/h/billing", label: "Billing", icon: "bill", also: ["/h/insurance", "/h/billing/prices"] },
+];
+function staffPlaces(role, sections) {
+  const all = sections.flatMap(([title, links]) => links.map(([to, label]) => ({ to, label, section: title })));
+  let main;
+  if (HOSPITAL_ROLES.includes(role)) {
+    main = STAFF_MAIN.filter((m) => all.some((l) => l.to === m.to));
+    // Billing off but the insurance desk on: the Billing place opens the insurance desk.
+    if (!main.some((m) => m.to === "/h/billing") && all.some((l) => l.to === "/h/insurance"))
+      main.push({ to: "/h/insurance", label: "Billing", icon: "bill" });
+  } else {
+    const work = all.filter((l) => l.section !== "Account");
+    main = (work.length <= 5 ? work : work.slice(0, 4)).map((l) => ({ to: l.to, label: l.label, icon: SECTION_ICON[l.section] || "records" }));
+  }
+  const covered = new Set(main.flatMap((m) => [m.to, ...(m.also || [])]));
+  const more = sections.map(([title, links]) => [title, links.filter(([to]) => !covered.has(to))]).filter(([, l]) => l.length);
+  return { main, more };
+}
+
+// The "More" button in the staff top bar: the rarer pages, grouped.
+function StaffMore({ more, path }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(false); }, [path]);
+  if (!more.length) return null;
+  const on = more.some(([, links]) => links.some(([to]) => path === to || path.startsWith(to + "/")));
+  return (
+    <div className="menu-wrap">
+      <button type="button" className={"snav" + (on ? " on" : "")} aria-expanded={open} onClick={() => setOpen(!open)}>
+        {t("More")}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </button>
+      {open && (<>
+        <div className="menu-scrim" onClick={() => setOpen(false)} />
+        <div className="snav-more" role="menu">
+          {more.map(([title, links]) => (
+            <div key={title} className="snav-group">
+              <div className="snav-head"><Icon name={SECTION_ICON[title] || "records"} size={15} />{t(title)}</div>
+              {links.map(([to, label]) => <Link key={to} role="menuitem" to={to} className={path === to ? "on" : ""}>{t(label)}</Link>)}
+            </div>
+          ))}
+        </div>
+      </>)}
+    </div>
+  );
+}
+
 // Pages the top search can jump to.
 const SEARCH_PAGES = [["/dashboard", "Home"], ["/history", "Records"], ["/history?type=Prescriptions", "Prescriptions"],
   ["/history?type=Reports", "Reports"], ["/history?type=Scans", "Scans"], ["/history?type=Certificates", "Certificates"],
@@ -161,7 +211,7 @@ const SEARCH_PAGES = [["/dashboard", "Home"], ["/history", "Records"], ["/histor
   ["/profile", "Profile"], ["/emergency", "Emergency profile"], ["/security", "Security"], ["/settings", "Settings"],
   ["/my-data", "My data"], ["/notifications", "Notifications"], ["/help", "Help"]];
 // The Account pages, shown as tabs at the top of each.
-export const ACCOUNT_TABS = [["/profile", "Profile"], ["/insurance", "Insurance"], ["/emergency", "Emergency profile"], ["/security", "Security"],
+export const ACCOUNT_TABS = [["/profile", "Profile"], ["/sharing", "Sharing"], ["/insurance", "Insurance"], ["/emergency", "Emergency profile"], ["/security", "Security"],
   ["/settings", "Language and settings"], ["/my-data", "My data"], ["/help", "Help"]];
 const inMenu = (m, path) => [m.to, ...(m.also || [])].some((to) => path === to || path.startsWith(to + "/"));
 
@@ -320,6 +370,7 @@ export function Layout({ children }) {
       return (!f || has(f)) && (!p || can(p));
     })])
     .filter(([, links]) => links.length);
+  const places = staffPlaces(session?.role, sections);
   const acting = isActing();
   const doLogout = async (reason) => {
     // In a family member's account, "log out" goes back to your own.
@@ -374,7 +425,13 @@ export function Layout({ children }) {
                 )}
               </div>
             );
-          }) : sections.map(([title, links]) => (
+          }) : <>
+            {places.main.map((m) => {
+              const on = inMenu(m, path);
+              return <NavLink key={m.to} to={m.to} className={"navlink top" + (on ? " active" : "")} aria-current={on ? "page" : undefined}><Icon name={m.icon} />{t(m.label)}</NavLink>;
+            })}
+            {places.more.length > 0 && <div className="navsection nav-more-head">{t("More")}</div>}
+            {places.more.map(([title, links]) => (
             <div key={title} className="navgroup">
               <div className="navsection"><Icon name={SECTION_ICON[title] || "records"} size={15} />{t(title)}</div>
               {links.map(([to, label]) => (
@@ -384,6 +441,7 @@ export function Layout({ children }) {
               ))}
             </div>
           ))}
+          </>}
         </nav>
         {citizen && (
           <div className="side-sos">
@@ -397,7 +455,17 @@ export function Layout({ children }) {
       <div className="main">
         <header className="topbar">
           <button className="burger" aria-label={t("Open menu")} onClick={() => setOpen(true)}><span /><span /><span /></button>
-          {citizen ? <TopSearch /> : <div className="topbar-title">{t(portal)}</div>}
+          {citizen ? <TopSearch /> : <>
+            <div className="topbar-title">{t(portal)}</div>
+            <Link to={places.main[0]?.to || "/"} className="staff-brand" title={brand?.name || "CareMyBit"}>
+              {brand?.logo ? <img src={brand.logo} alt="" /> : <span className="logo-mark"><BrandMark size={18} /></span>}
+              <b>{brand?.name || t(portal)}</b>
+            </Link>
+            <nav className="staff-nav" aria-label={t("Main")}>
+              {places.main.map((m) => <NavLink key={m.to} to={m.to} className={"snav" + (inMenu(m, path) ? " on" : "")} aria-current={inMenu(m, path) ? "page" : undefined}>{t(m.label)}</NavLink>)}
+              <StaffMore more={places.more} path={path} />
+            </nav>
+          </>}
           <div className="topbar-spacer" />
           {session?.role === "doctor" && <HospitalSwitcher />}
           {citizen && (
@@ -432,9 +500,8 @@ export function Layout({ children }) {
         <nav className="tabbar" aria-label={t("Quick menu")}>
           <NavLink to="/dashboard" className={"tab-i" + (path === "/dashboard" ? " on" : "")}><Icon name="home" size={22} /><span>{t("Home")}</span></NavLink>
           <NavLink to="/history" className={"tab-i" + (inMenu(CITIZEN_MENU[1], path) ? " on" : "")}><Icon name="records" size={22} /><span>{t("Records")}</span></NavLink>
-          <Link to="/dashboard?card=1" className="tab-i tab-card" aria-label={t("Show my health card")}><span className="tab-fab"><Icon name="card" size={22} /></span><span>{t("Card")}</span></Link>
           <NavLink to="/family" className={"tab-i" + (path === "/family" ? " on" : "")}><Icon name="family" size={22} /><span>{t("Family")}</span>{c.family ? <span className="dot" /> : null}</NavLink>
-          <button type="button" className="tab-i" onClick={() => setOpen(true)}><Icon name="menu" size={22} /><span>{t("More")}</span></button>
+          <NavLink to="/profile" className={"tab-i" + (inMenu(CITIZEN_MENU[3], path) ? " on" : "")}><Icon name="user" size={22} /><span>{t("Me")}</span></NavLink>
         </nav>
       )}
     </div>

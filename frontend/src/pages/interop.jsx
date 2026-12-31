@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { useData } from "../hooks";
-import { Badge, PageTitle, Empty, Modal, PageLoader, toast } from "../components";
+import { Badge, PageTitle, Empty, Modal, PageLoader, toast, Icon } from "../components";
 import { t } from "../i18n";
 
 const METHOD_LABEL = { otp: "OTP at the desk", app: "Approved in app", break_glass: "Emergency (break-glass)", code: "Patient's share code" };
@@ -88,8 +88,32 @@ export function HospitalAccess({ embedded }) {
 }
 
 // ------------------------------------------------------- hospital: profile -- //
-export function AccessPanel({ citizenId, access, onChange }) {
+export function AccessPanel({ citizenId, access, onChange, compact }) {
   const [modal, setModal] = useState(false);
+  const [code, setCode] = useState(false);
+  // One quiet line on the patient file; the share-code box opens only when asked.
+  if (compact) {
+    if (access.full_access) {
+      const g = access.grant;
+      return <div className="access-line ok"><Icon name="check" size={16} /><span><b>{t("Full history visible")}</b>{g ? ` · ${t("until {when}", { when: fmt(g.expires_at) })}` : ""}</span></div>;
+    }
+    return (
+      <>
+        <div className="access-line">
+          <Icon name="lock" size={16} />
+          <span>{access.scope === "some"
+            ? t("Showing your hospital's records and the {n} records the patient picked.", { n: access.grant?.items_count || 0 })
+            : access.hidden_records > 0 ? t("Showing your hospital's records only. {n} more from other hospitals are hidden.", { n: access.hidden_records })
+            : t("Showing your hospital's records only.")}</span>
+          <button type="button" className="linkbtn" onClick={() => setCode(!code)}>{t("Use a share code")}</button>
+          <button type="button" className="linkbtn" onClick={() => setModal(true)}>{t("Ask to see everything")}</button>
+        </div>
+        {code && <div className="access-code"><ShareCodeBox citizenId={citizenId} onDone={onChange} /></div>}
+        {access.scope === "emergency" && <div className="muted small">{t("The patient shared their emergency details: allergies and conditions from every hospital are shown.")}</div>}
+        {modal && <RequestAccessModal citizenId={citizenId} onClose={(changed) => { setModal(false); if (changed) onChange(); }} />}
+      </>
+    );
+  }
   if (access.full_access) {
     const g = access.grant;
     return (
