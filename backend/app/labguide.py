@@ -228,4 +228,10 @@ def explain(test: str, value, unit: str | None, low: float | None, high: float |
             meaning = t[6]
     return {"test": test, "value": value, "unit": unit or (t[2] if t else None), "low": low, "high": high,
             "range_from": src if (low is not None or high is not None) else None, "status": status,
-            "what": t[4] if t else None, "meaning": meaning, "known": bool(t)}
+            "what": t[4] if t else None, "meaning": meaning, "known": bool(t), "key": key_of(test)}
+
+
+def key_of(test: str) -> str:
+    """The same test under different names on different reports ("HbA1c", "Glycated haemoglobin") shares one key."""
+    t = find(test)
+    return t[0] if t else "x:" + re.sub(r"\(.*?\)", "", _norm(test)).strip()

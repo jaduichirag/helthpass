@@ -2121,3 +2121,29 @@ a.ins-row:hover { border-color: #0b7a75; }
 .lab-ico { width: 44px; height: 44px; flex: none; border-radius: 14px; display: grid; place-items: center; background: #e6f3f2; color: #0b7a75; }
 .lab-card.warn .lab-ico { background: #fcebcb; color: #8a5a00; }
 .lab-panels .chip.on { background: #0b7a75; border-color: #0b7a75; color: #fff; }
+/* Lab trends */
+.lab-hist { display: flex; align-items: center; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+.lab-hist .lab-chart { width: 160px; height: 40px; flex: none; }
+.lab-chart { display: block; overflow: visible; }
+.lab-chart.big { width: 100%; height: auto; }
+.lab-cband { fill: #e3f3ec; }
+.lab-cline { fill: none; stroke: #8aa4b2; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.lab-cdot { stroke: #fff; stroke-width: 2; }
+.lab-cdot.ok { fill: #127a46; } .lab-cdot.warn { fill: #d98e04; } .lab-cdot.bad { fill: #c2362f; } .lab-cdot.plain { fill: #5b6b78; }
+.lab-cval { font-size: 13px; font-weight: 700; fill: #0b2530; text-anchor: middle; }
+.lab-cdate { font-size: 11.5px; fill: #5b6b78; text-anchor: middle; }
+.lab-trend { margin: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13px; min-width: 0; }
+.lab-trend b { font-size: 13.5px; } .lab-trend span { color: #5b6b78; }
+.lab-trend.ok b { color: #127a46; } .lab-trend.bad b { color: #b3261e; } .lab-trend.plain b { color: #2b3847; }
+.lab-tlink { font-weight: 600; color: #0b7a75; }
+.trend-sub { margin: -6px 0 14px; }
+.trends .lab-sum.plain { background: #eef6f5; color: #075e5a; margin-bottom: 14px; }
+.trend-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.trend-card { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.trend-card.warn { border-color: #f1d49b; } .trend-card.bad { border-color: #f0b4ae; }
+.trend-head { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; }
+.trend-head h2 { margin: 0; font-size: 17px; } .trend-head small { color: #5b6b78; font-size: 12.5px; }
+.trend-head .pill { font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+@media (max-width: 640px) { .trend-grid { grid-template-columns: 1fr; } .trend-head { grid-template-columns: 1fr auto; } .trend-head .pill { grid-column: 1 / -1; justify-self: start; } }
+.trend-people { margin-bottom: 12px; }
+.trend-people .chip.on { background: #e6f3f2; border-color: #0b7a75; color: #075e5a; }

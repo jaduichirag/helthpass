@@ -1339,5 +1339,22 @@
 "The body is fighting an infection or inflammation; the doctor looks for where.": "శరీరం ఇన్ఫెక్షన్ లేదా వాపుతో పోరాడుతోంది; ఎక్కడో డాక్టర్ చూస్తారు.",
 "Can rise with inflammation or too much iron.": "వాపు లేదా అధిక ఇనుము వల్ల పెరగవచ్చు.",
 "Low iron stores, the most common cause of anaemia.": "తక్కువ ఇనుము నిల్వలు, రక్తహీనతకు అత్యంత సాధారణ కారణం.",
-"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "పెద్దదైన ప్రోస్టేట్, ఇన్ఫెక్షన్ లేదా అరుదుగా క్యాన్సర్ వల్ల పెరగవచ్చు. డాక్టర్ సలహా ఇస్తారు."
+"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "పెద్దదైన ప్రోస్టేట్, ఇన్ఫెక్షన్ లేదా అరుదుగా క్యాన్సర్ వల్ల పెరగవచ్చు. డాక్టర్ సలహా ఇస్తారు.",
+"Lab trends": "ల్యాబ్ ధోరణులు",
+"All reports": "అన్ని రిపోర్ట్‌లు",
+"How your results changed over time": "కాలక్రమేణా మీ ఫలితాలు ఎలా మారాయి",
+"How {name}'s results changed over time": "కాలక్రమేణా {name} ఫలితాలు ఎలా మారాయి",
+"No trends yet. When a test has been done twice or more, you'll see here how it changed.": "ఇంకా ధోరణులు లేవు. ఏదైనా పరీక్ష రెండు లేదా అంతకంటే ఎక్కువ సార్లు జరిగితే, అది ఎలా మారిందో ఇక్కడ కనిపిస్తుంది.",
+"See how your results changed over time": "కాలక్రమేణా మీ ఫలితాలు ఎలా మారాయో చూడండి",
+"{from} in {date}, now {to}": "{date}లో {from}, ఇప్పుడు {to}",
+"{n} getting better": "{n} మెరుగవుతున్నాయి",
+"{n} need a look": "{n} గమనించాలి",
+"{n} tests with more than one result": "ఒకటి కంటే ఎక్కువ ఫలితాలు ఉన్న {n} పరీక్షలు",
+"Back in the usual range": "మళ్లీ సాధారణ పరిధిలో",
+"Moving toward the usual range": "సాధారణ పరిధి వైపు వెళ్తోంది",
+"Moving away from the usual range": "సాధారణ పరిధి నుండి దూరమవుతోంది",
+"In the usual range each time": "ప్రతిసారీ సాధారణ పరిధిలో",
+"About the same": "దాదాపు అలాగే",
+"Going up": "పెరుగుతోంది",
+"Going down": "తగ్గుతోంది"
 }

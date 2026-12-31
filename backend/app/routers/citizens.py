@@ -148,25 +148,43 @@ def _discharge_meds(db: Session, a: Admission) -> list[dict]:
              "instructions": i.instructions} for i in rx.items]
 
 
+@router.get("/lab-trends", response_model=dict)
+def lab_trends(person: str | None = None, citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
+    """How each test has changed over time, for me or someone I look after."""
+    from .. import labtrends
+    people = familycare.cared_for(db, citizen)
+    c = next((c for c, _ in people if c.id == person), None) if person else citizen
+    if not c:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Person not found")
+    return {"person": {"id": c.id, "name": c.first_name, "relation": next(r for p, r in people if p.id == c.id)},
+            "people": [{"id": p.id, "name": p.first_name, "relation": r} for p, r in people],
+            "tests": labtrends.overview(db, c)}
+
+
 @router.get("/lab-reports/recent", response_model=list)
 def recent_lab_reports(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
     """Lab reports with results from the last 14 days (me, or someone I look after), for Home."""
     from datetime import timedelta
     from .. import labguide
     from ..models import LabResult
+    from .. import labtrends
     since = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(days=14)
     out = []
     for c, rel in familycare.cared_for(db, citizen):
+        series = None
         for r in (db.query(Report).filter(Report.citizen_id == c.id, Report.report_date >= since)
                   .order_by(Report.report_date.desc()).limit(5)):
             res = [labguide.explain(x.test_name, x.value, x.unit, x.ref_low, x.ref_high, c.gender)
                    for x in db.query(LabResult).filter(LabResult.report_id == r.id).order_by(LabResult.sort)]
             if not res:
                 continue
+            series = series if series is not None else labtrends.points(db, c)
+            labtrends.attach(series, r.id, res)
             off = [x for x in res if x["status"] not in ("normal", "unknown")]
             out.append({"id": r.id, "citizen_id": c.id, "name": c.first_name, "relation": rel, "type": r.report_type,
                         "date": r.report_date.isoformat(), "hospital": _hosp_name(db, r.hospital_id),
-                        "total": len(res), "off": len(off), "flagged": off})
+                        "total": len(res), "off": len(off), "flagged": off,
+                        "trends": sum(1 for x in res if x.get("trend"))})
     out.sort(key=lambda x: x["date"], reverse=True)
     return out
 
@@ -476,9 +494,14 @@ def timeline_entries(db: Session, citizen: Citizen) -> list[schemas.TimelineEntr
             doctor=_doc_name(db, s.doctor_id), ref_id=s.id))
     from ..models import LabResult
     from .. import labguide
+    from .. import labtrends
+    series = None
     for r in db.query(Report).filter(Report.citizen_id == citizen.id):
         res = [labguide.explain(x.test_name, x.value, x.unit, x.ref_low, x.ref_high, citizen.gender)
                for x in db.query(LabResult).filter(LabResult.report_id == r.id).order_by(LabResult.sort)]
+        if res:
+            series = series if series is not None else labtrends.points(db, citizen)
+            labtrends.attach(series, r.id, res)
         off = sum(1 for x in res if x["status"] not in ("normal", "unknown"))
         desc = r.status
         if res:

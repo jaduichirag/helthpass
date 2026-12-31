@@ -1339,5 +1339,22 @@
 "The body is fighting an infection or inflammation; the doctor looks for where.": "ശരീരം അണുബാധയോടോ വീക്കത്തോടോ പോരാടുന്നു; എവിടെയെന്ന് ഡോക്ടർ നോക്കും.",
 "Can rise with inflammation or too much iron.": "വീക്കമോ അധിക ഇരുമ്പോ കാരണം കൂടാം.",
 "Low iron stores, the most common cause of anaemia.": "കുറഞ്ഞ ഇരുമ്പ് ശേഖരം, വിളർച്ചയുടെ ഏറ്റവും സാധാരണ കാരണം.",
-"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "വലുതായ പ്രോസ്റ്റേറ്റ്, അണുബാധ അല്ലെങ്കിൽ അപൂർവമായി കാൻസർ കാരണം കൂടാം. ഡോക്ടർ ഉപദേശിക്കും."
+"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "വലുതായ പ്രോസ്റ്റേറ്റ്, അണുബാധ അല്ലെങ്കിൽ അപൂർവമായി കാൻസർ കാരണം കൂടാം. ഡോക്ടർ ഉപദേശിക്കും.",
+"Lab trends": "ലാബ് പ്രവണതകൾ",
+"All reports": "എല്ലാ റിപ്പോർട്ടുകളും",
+"How your results changed over time": "കാലക്രമേണ നിങ്ങളുടെ ഫലങ്ങൾ എങ്ങനെ മാറി",
+"How {name}'s results changed over time": "കാലക്രമേണ {name} ന്റെ ഫലങ്ങൾ എങ്ങനെ മാറി",
+"No trends yet. When a test has been done twice or more, you'll see here how it changed.": "ഇതുവരെ പ്രവണതകളൊന്നുമില്ല. ഒരു പരിശോധന രണ്ടോ അതിലധികമോ തവണ നടന്നാൽ, അത് എങ്ങനെ മാറിയെന്ന് ഇവിടെ കാണാം.",
+"See how your results changed over time": "കാലക്രമേണ നിങ്ങളുടെ ഫലങ്ങൾ എങ്ങനെ മാറിയെന്ന് കാണുക",
+"{from} in {date}, now {to}": "{date} ൽ {from}, ഇപ്പോൾ {to}",
+"{n} getting better": "{n} മെച്ചപ്പെടുന്നു",
+"{n} need a look": "{n} ശ്രദ്ധിക്കണം",
+"{n} tests with more than one result": "ഒന്നിലധികം ഫലങ്ങളുള്ള {n} പരിശോധനകൾ",
+"Back in the usual range": "വീണ്ടും സാധാരണ പരിധിയിൽ",
+"Moving toward the usual range": "സാധാരണ പരിധിയിലേക്ക് നീങ്ങുന്നു",
+"Moving away from the usual range": "സാധാരണ പരിധിയിൽ നിന്ന് അകലുന്നു",
+"In the usual range each time": "ഓരോ തവണയും സാധാരണ പരിധിയിൽ",
+"About the same": "ഏകദേശം അതുപോലെ",
+"Going up": "കൂടുന്നു",
+"Going down": "കുറയുന്നു"
 }

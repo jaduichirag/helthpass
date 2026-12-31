@@ -84,7 +84,8 @@ function LabCard({ r }) {
           <p className="muted small">{[r.hospital, date].filter(Boolean).join(" · ")}</p></div>
         <button className="linkish small" onClick={() => { localStorage.setItem(key, "1"); setHidden(true); }}>{t("Hide")}</button>
       </div>
-      {r.off ? <LabResults results={r.flagged.slice(0, 3)} total={r.total} off={r.off} /> : (
+      {r.off ? <LabResults results={r.flagged.slice(0, 3)} total={r.total} off={r.off}
+        trendsTo={me ? "/lab-trends" : `/lab-trends?person=${r.citizen_id}`} /> : (
         <p className="lab-sum ok">{t("All {n} results are in the usual range", { n: r.total })}</p>
       )}
       <Link className="btn ghost sm" to={me ? `/history?ref=${r.id}` : `/family?person=${r.citizen_id}`}>

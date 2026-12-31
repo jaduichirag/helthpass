@@ -1339,5 +1339,22 @@
 "The body is fighting an infection or inflammation; the doctor looks for where.": "ଶରୀର ସଂକ୍ରମଣ ବା ପ୍ରଦାହ ସହ ଲଢ଼ୁଛି; କେଉଁଠି ଡାକ୍ତର ଦେଖିବେ।",
 "Can rise with inflammation or too much iron.": "ପ୍ରଦାହ ବା ଅଧିକ ଲୌହରେ ବଢ଼ିପାରେ।",
 "Low iron stores, the most common cause of anaemia.": "କମ୍ ଲୌହ ସଞ୍ଚୟ, ରକ୍ତହୀନତାର ସବୁଠାରୁ ସାଧାରଣ କାରଣ।",
-"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "ବଡ଼ ପ୍ରୋଷ୍ଟେଟ୍, ସଂକ୍ରମଣ ବା କ୍ୱଚିତ କର୍କଟରୁ ବଢ଼ିପାରେ। ଡାକ୍ତର ପରାମର୍ଶ ଦେବେ।"
+"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "ବଡ଼ ପ୍ରୋଷ୍ଟେଟ୍, ସଂକ୍ରମଣ ବା କ୍ୱଚିତ କର୍କଟରୁ ବଢ଼ିପାରେ। ଡାକ୍ତର ପରାମର୍ଶ ଦେବେ।",
+"Lab trends": "ଲ୍ୟାବ୍ ଧାରା",
+"All reports": "ସମସ୍ତ ରିପୋର୍ଟ",
+"How your results changed over time": "ସମୟ ସହ ଆପଣଙ୍କ ଫଳାଫଳ କିପରି ବଦଳିଲା",
+"How {name}'s results changed over time": "ସମୟ ସହ {name}ଙ୍କ ଫଳାଫଳ କିପରି ବଦଳିଲା",
+"No trends yet. When a test has been done twice or more, you'll see here how it changed.": "ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଧାରା ନାହିଁ। କୌଣସି ପରୀକ୍ଷା ଦୁଇ ବା ଅଧିକ ଥର ହେଲେ, ତାହା କିପରି ବଦଳିଲା ଏଠାରେ ଦେଖାଯିବ।",
+"See how your results changed over time": "ସମୟ ସହ ଆପଣଙ୍କ ଫଳାଫଳ କିପରି ବଦଳିଲା ଦେଖନ୍ତୁ",
+"{from} in {date}, now {to}": "{date}ରେ {from}, ଏବେ {to}",
+"{n} getting better": "{n}ଟି ଉନ୍ନତି କରୁଛି",
+"{n} need a look": "{n}ଟି ଉପରେ ଧ୍ୟାନ ଦିଅନ୍ତୁ",
+"{n} tests with more than one result": "ଏକରୁ ଅଧିକ ଫଳାଫଳ ଥିବା {n}ଟି ପରୀକ୍ଷା",
+"Back in the usual range": "ପୁଣି ସାଧାରଣ ସୀମା ମଧ୍ୟରେ",
+"Moving toward the usual range": "ସାଧାରଣ ସୀମା ଆଡ଼କୁ ଯାଉଛି",
+"Moving away from the usual range": "ସାଧାରଣ ସୀମାରୁ ଦୂରେଇ ଯାଉଛି",
+"In the usual range each time": "ପ୍ରତି ଥର ସାଧାରଣ ସୀମା ମଧ୍ୟରେ",
+"About the same": "ପ୍ରାୟ ସମାନ",
+"Going up": "ବଢ଼ୁଛି",
+"Going down": "କମୁଛି"
 }

@@ -13,6 +13,7 @@ if (OLD_HOSTS.includes(window.location.hostname)) {
 import { AuthProvider, useAuth } from "./auth";
 import { Protected, BusyBar, AccountTabs, Toasts } from "./components";
 import { Records } from "./pages/records";
+import { LabTrends } from "./pages/lab";
 import { Consult } from "./pages/consult";
 
 import { Login, Register, HospitalRegister, PublicVerify } from "./pages/auth";
@@ -79,6 +80,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/dashboard" element={<Protected roles={C}><CitizenDashboard /></Protected>} />
           <Route path="/profile" element={<Protected roles={C}><AccountTabs><Profile /></AccountTabs></Protected>} />
           <Route path="/history" element={<Protected roles={C}><Records /></Protected>} />
+          <Route path="/lab-trends" element={<Protected roles={C}><LabTrends /></Protected>} />
           <Route path="/account" element={<Navigate to="/profile" replace />} />
           <Route path="/documents" element={<Protected roles={C}><Documents /></Protected>} />
           <Route path="/family" element={<Protected roles={C}><Family /></Protected>} />

@@ -11,6 +11,7 @@ import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import guardians
@@ -296,7 +297,13 @@ def suggestions(db: Session, c: Citizen, today: date | None = None) -> list[dict
 def _notify_once(db: Session, key: str, user_id: str, title: str, message: str, category: str) -> bool:
     if db.get(CareNotice, key):
         return False
-    db.add(CareNotice(key=key))
+    # Two requests can get here at once (Home loads several lists together): only one may send it.
+    try:
+        with db.begin_nested():
+            db.add(CareNotice(key=key))
+            db.flush()
+    except IntegrityError:
+        return False
     db.add(Notification(user_id=user_id, title=title, message=message, category=category))
     return True
 
@@ -341,5 +348,9 @@ def refresh_notices(db: Session, user: User) -> int:
     from . import refills
     made += refills.notices(db, me, user.id, now.date())
     if made:
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:   # the other request sent the same notices first
+            db.rollback()
+            return 0
     return made

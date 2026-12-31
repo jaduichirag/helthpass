@@ -1339,5 +1339,22 @@
 "The body is fighting an infection or inflammation; the doctor looks for where.": "शरीर किसी संक्रमण या सूजन से लड़ रहा है; डॉक्टर देखेंगे कि कहाँ।",
 "Can rise with inflammation or too much iron.": "सूजन या ज़्यादा आयरन से बढ़ सकता है।",
 "Low iron stores, the most common cause of anaemia.": "आयरन का भंडार कम, जो एनीमिया का सबसे आम कारण है।",
-"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "बढ़े हुए प्रोस्टेट, संक्रमण या कभी-कभी कैंसर से बढ़ सकता है। डॉक्टर सलाह देंगे।"
+"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "बढ़े हुए प्रोस्टेट, संक्रमण या कभी-कभी कैंसर से बढ़ सकता है। डॉक्टर सलाह देंगे।",
+"Lab trends": "लैब रुझान",
+"All reports": "सभी रिपोर्ट",
+"How your results changed over time": "समय के साथ आपके नतीजे कैसे बदले",
+"How {name}'s results changed over time": "समय के साथ {name} के नतीजे कैसे बदले",
+"No trends yet. When a test has been done twice or more, you'll see here how it changed.": "अभी कोई रुझान नहीं। जब कोई जाँच दो या ज़्यादा बार हो जाएगी, तो यहाँ दिखेगा कि वह कैसे बदली।",
+"See how your results changed over time": "देखें समय के साथ आपके नतीजे कैसे बदले",
+"{from} in {date}, now {to}": "{date} में {from}, अब {to}",
+"{n} getting better": "{n} में सुधार",
+"{n} need a look": "{n} पर ध्यान दें",
+"{n} tests with more than one result": "{n} जाँचें जिनके एक से ज़्यादा नतीजे हैं",
+"Back in the usual range": "फिर से सामान्य दायरे में",
+"Moving toward the usual range": "सामान्य दायरे की ओर बढ़ रहा है",
+"Moving away from the usual range": "सामान्य दायरे से दूर जा रहा है",
+"In the usual range each time": "हर बार सामान्य दायरे में",
+"About the same": "लगभग वैसा ही",
+"Going up": "बढ़ रहा है",
+"Going down": "घट रहा है"
 }

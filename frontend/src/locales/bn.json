@@ -1339,5 +1339,22 @@
 "The body is fighting an infection or inflammation; the doctor looks for where.": "শরীর কোনো সংক্রমণ বা প্রদাহের সঙ্গে লড়ছে; ডাক্তার দেখবেন কোথায়।",
 "Can rise with inflammation or too much iron.": "প্রদাহ বা অতিরিক্ত আয়রনে বাড়তে পারে।",
 "Low iron stores, the most common cause of anaemia.": "আয়রনের মজুত কম, রক্তাল্পতার সবচেয়ে সাধারণ কারণ।",
-"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "বড় প্রোস্টেট, সংক্রমণ বা কদাচিৎ ক্যান্সারে বাড়তে পারে। ডাক্তার পরামর্শ দেবেন।"
+"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "বড় প্রোস্টেট, সংক্রমণ বা কদাচিৎ ক্যান্সারে বাড়তে পারে। ডাক্তার পরামর্শ দেবেন।",
+"Lab trends": "ল্যাব প্রবণতা",
+"All reports": "সব রিপোর্ট",
+"How your results changed over time": "সময়ের সঙ্গে আপনার ফলাফল কীভাবে বদলেছে",
+"How {name}'s results changed over time": "সময়ের সঙ্গে {name}-এর ফলাফল কীভাবে বদলেছে",
+"No trends yet. When a test has been done twice or more, you'll see here how it changed.": "এখনও কোনো প্রবণতা নেই। কোনো পরীক্ষা দুই বা তার বেশি বার হলে, সেটা কীভাবে বদলেছে এখানে দেখা যাবে।",
+"See how your results changed over time": "সময়ের সঙ্গে আপনার ফলাফল কীভাবে বদলেছে দেখুন",
+"{from} in {date}, now {to}": "{date}-এ {from}, এখন {to}",
+"{n} getting better": "{n}টি ভালো হচ্ছে",
+"{n} need a look": "{n}টি দেখা দরকার",
+"{n} tests with more than one result": "একাধিক ফলাফল আছে এমন {n}টি পরীক্ষা",
+"Back in the usual range": "আবার স্বাভাবিক সীমার মধ্যে",
+"Moving toward the usual range": "স্বাভাবিক সীমার দিকে যাচ্ছে",
+"Moving away from the usual range": "স্বাভাবিক সীমা থেকে দূরে যাচ্ছে",
+"In the usual range each time": "প্রতিবার স্বাভাবিক সীমার মধ্যে",
+"About the same": "প্রায় একই",
+"Going up": "বাড়ছে",
+"Going down": "কমছে"
 }

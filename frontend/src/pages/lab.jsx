@@ -1,8 +1,10 @@
 // Lab reports: the hospital types in the results; the patient sees what each one means.
 import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
-import { t } from "../i18n";
+import { t, locale } from "../i18n";
+import { PageTitle, PageLoader, Empty } from "../components";
 
 const num = (v) => { const m = String(v ?? "").replace(/,/g, "").match(/-?\d+(?:\.\d+)?/); return m ? parseFloat(m[0]) : null; };
 const fmt = (n) => (n == null ? "" : Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 }));
@@ -42,6 +44,52 @@ function RangeBar({ r }) {
   );
 }
 
+const monthYear = (iso) => new Date(iso + "T00:00:00").toLocaleDateString(locale(), { month: "short", year: "numeric" });
+const DIRECTION = { back: ["Back in the usual range", "ok"], toward: ["Moving toward the usual range", "ok"],
+  away: ["Moving away from the usual range", "bad"], steady: ["In the usual range each time", "ok"],
+  same: ["About the same", "plain"], up: ["Going up", "plain"], down: ["Going down", "plain"] };
+
+// "Moving toward the usual range · 6.6 in Apr 2026, now 5.9"
+export function TrendLine({ tr }) {
+  if (!tr) return null;
+  const [label, tone] = DIRECTION[tr.direction] || DIRECTION.same;
+  return (
+    <p className={"lab-trend " + tone}>
+      <b>{tr.change === "up" ? "↗" : tr.change === "down" ? "↘" : "→"} {t(label)}</b>
+      <span>{t("{from} in {date}, now {to}", { from: tr.from, date: monthYear(tr.from_date), to: tr.to })}</span>
+    </p>
+  );
+}
+
+// A line through each value, over the usual range as a band. Small on a result, bigger on the trends page.
+export function TrendChart({ pts, low, high, big }) {
+  const W = big ? 640 : 220, H = big ? 190 : 54, P = big ? { l: 12, r: 12, t: 30, b: 30 } : { l: 6, r: 6, t: 8, b: 8 };
+  const vals = pts.map((p) => p.value);
+  // Include the range's edges, so a "below 100" band shows even when every value is above it.
+  let min = Math.min(...vals, low ?? Infinity, high ?? Infinity), max = Math.max(...vals, high ?? -Infinity, low ?? -Infinity);
+  if (!isFinite(min)) min = Math.min(...vals); if (!isFinite(max)) max = Math.max(...vals);
+  const pad = (max - min) * 0.15 || Math.abs(max) * 0.1 || 1; min -= pad; max += pad;
+  if (low == null && min < 0 && vals.every((v) => v >= 0)) min = 0;
+  const x = (i) => P.l + (pts.length === 1 ? (W - P.l - P.r) / 2 : (i * (W - P.l - P.r)) / (pts.length - 1));
+  const y = (v) => P.t + (1 - (v - min) / (max - min)) * (H - P.t - P.b);
+  const top = high != null ? y(Math.min(high, max)) : P.t, bot = low != null ? y(Math.max(low, min)) : H - P.b;
+  const tone = (p) => TONE[p.status || statusOf(p.value, low, high)];
+  return (
+    <svg className={"lab-chart" + (big ? " big" : "")} viewBox={`0 0 ${W} ${H}`} role="img"
+      aria-label={pts.map((p) => `${monthYear(p.date)}: ${fmt(p.value)}`).join(", ")}>
+      {(low != null || high != null) && <rect x={P.l} width={W - P.l - P.r} y={top} height={Math.max(0, bot - top)} className="lab-cband" rx="4" />}
+      <polyline points={pts.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")} className="lab-cline" />
+      {pts.map((p, i) => (
+        <g key={i}>
+          <circle cx={x(i)} cy={y(p.value)} r={big ? 6 : 3.5} className={"lab-cdot " + tone(p)} />
+          {big && <text x={x(i)} y={y(p.value) - 12} className="lab-cval">{p.shown ?? fmt(p.value)}</text>}
+          {big && <text x={x(i)} y={H - 8} className="lab-cdate">{monthYear(p.date)}</text>}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
 function ResultRow({ r }) {
   const off = offRange(r);
   const [open, setOpen] = useState(off);
@@ -54,7 +102,9 @@ function ResultRow({ r }) {
         <span className="lab-val"><b>{r.value}</b>{r.unit && <small>{r.unit}</small>}</span>
         <span className={"pill " + TONE[r.status]}>{t(LABEL[r.status])}</span>
       </button>
-      <RangeBar r={r} />
+      {r.history ? (
+        <div className="lab-hist"><TrendChart pts={r.history} low={r.low} high={r.high} /><TrendLine tr={r.trend} /></div>
+      ) : <RangeBar r={r} />}
       {open && (r.what || r.meaning) && (
         <div className="lab-more">
           {r.what && <p><b>{t("What it measures")}</b> {t(r.what)}</p>}
@@ -67,7 +117,7 @@ function ResultRow({ r }) {
 }
 
 // The patient's view of one report.
-export function LabResults({ results, total, off: offCount }) {
+export function LabResults({ results, total, off: offCount, trendsTo = "/lab-trends" }) {
   const off = offCount ?? results.filter(offRange).length;
   total = total ?? results.length;
   return (
@@ -77,6 +127,7 @@ export function LabResults({ results, total, off: offCount }) {
           : t("All {n} results are in the usual range", { n: total })}
       </p>
       <ul className="lab-list">{results.map((r, i) => <ResultRow key={i} r={r} />)}</ul>
+      {trendsTo && results.some((r) => r.trend) && <Link className="small lab-tlink" to={trendsTo}>{t("See how your results changed over time")}</Link>}
       <p className="muted small lab-note">{t("This explains your results in simple words. It isn't a diagnosis: talk to your doctor about what to do.")}</p>
     </div>
   );
@@ -151,4 +202,51 @@ export function LabReportForm({ citizenId, onDone }) {
     <button className="btn section-gap" style={{ width: "100%" }} disabled={busy} onClick={save}>
       {filled.length ? `Save report with ${filled.length} result${filled.length > 1 ? "s" : ""}` : "Save report"}</button>
   </>);
+}
+
+// Every test with two or more results, for me or someone I look after.
+export function LabTrends() {
+  const [params, setParams] = useSearchParams();
+  const person = params.get("person") || "";
+  const d = useData("/citizens/lab-trends" + (person ? `?person=${person}` : ""));
+  if (d.loading && !d.data) return <PageLoader />;
+  if (d.error) return <div className="error">{d.error}</div>;
+  const { tests = [], people = [], person: who } = d.data || {};
+  const better = tests.filter((x) => ["back", "toward"].includes(x.trend?.direction)).length;
+  const worse = tests.filter((x) => x.trend?.direction === "away").length;
+  return (
+    <div className="trends">
+      <PageTitle title="Lab trends"><Link className="btn ghost sm" to="/history?type=Reports">{t("All reports")}</Link></PageTitle>
+      <p className="muted trend-sub">{who && who.relation !== "You" ? t("How {name}'s results changed over time", { name: who.name })
+        : t("How your results changed over time")}</p>
+      {people.length > 1 && (
+        <div className="chips trend-people">{people.map((p) => (
+          <button key={p.id} className={"chip" + (who?.id === p.id ? " on" : "")}
+            onClick={() => setParams(p.relation === "You" ? {} : { person: p.id }, { replace: true })}>{p.relation === "You" ? t("You") : p.name}</button>
+        ))}</div>
+      )}
+      {!tests.length ? (
+        <Empty text={t("No trends yet. When a test has been done twice or more, you'll see here how it changed.")} />
+      ) : (<>
+        <p className="lab-sum plain">{[
+          t("{n} tests with more than one result", { n: tests.length }),
+          better && t("{n} getting better", { n: better }),
+          worse && t("{n} need a look", { n: worse }),
+        ].filter(Boolean).join(" · ")}</p>
+        <div className="trend-grid">{tests.map((x) => (
+          <section key={x.key} className={"card trend-card " + TONE[x.status]}>
+            <div className="trend-head">
+              <div><h2>{x.test}</h2>{rangeText(x) && <small>{t("Usual range {range}", { range: rangeText(x) })}</small>}</div>
+              <div className="lab-val"><b>{x.latest}</b>{x.unit && <small>{x.unit}</small>}</div>
+              <span className={"pill " + TONE[x.status]}>{t(LABEL[x.status])}</span>
+            </div>
+            <TrendLine tr={x.trend} />
+            <TrendChart pts={x.points} low={x.low} high={x.high} big />
+            {x.what && <p className="muted small">{t(x.what)}</p>}
+          </section>
+        ))}</div>
+        <p className="muted small lab-note">{t("This explains your results in simple words. It isn't a diagnosis: talk to your doctor about what to do.")}</p>
+      </>)}
+    </div>
+  );
 }

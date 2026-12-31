@@ -1339,5 +1339,22 @@
 "The body is fighting an infection or inflammation; the doctor looks for where.": "शरीर संसर्ग किंवा सुजेशी लढत आहे; डॉक्टर कुठे ते पाहतील.",
 "Can rise with inflammation or too much iron.": "सूज किंवा जास्त लोहामुळे वाढू शकते.",
 "Low iron stores, the most common cause of anaemia.": "लोहाचा कमी साठा, ॲनिमियाचे सर्वात सामान्य कारण.",
-"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "वाढलेले प्रोस्टेट, संसर्ग किंवा क्वचित कर्करोगामुळे वाढू शकते. डॉक्टर सल्ला देतील."
+"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "वाढलेले प्रोस्टेट, संसर्ग किंवा क्वचित कर्करोगामुळे वाढू शकते. डॉक्टर सल्ला देतील.",
+"Lab trends": "लॅब कल",
+"All reports": "सर्व रिपोर्ट",
+"How your results changed over time": "कालांतराने तुमचे निकाल कसे बदलले",
+"How {name}'s results changed over time": "कालांतराने {name} यांचे निकाल कसे बदलले",
+"No trends yet. When a test has been done twice or more, you'll see here how it changed.": "अजून कोणताही कल नाही. एखादी चाचणी दोन किंवा अधिक वेळा झाली की ती कशी बदलली ते इथे दिसेल.",
+"See how your results changed over time": "कालांतराने तुमचे निकाल कसे बदलले ते पाहा",
+"{from} in {date}, now {to}": "{date} मध्ये {from}, आता {to}",
+"{n} getting better": "{n} मध्ये सुधारणा",
+"{n} need a look": "{n} कडे लक्ष द्या",
+"{n} tests with more than one result": "{n} चाचण्या ज्यांचे एकापेक्षा जास्त निकाल आहेत",
+"Back in the usual range": "पुन्हा नेहमीच्या मर्यादेत",
+"Moving toward the usual range": "नेहमीच्या मर्यादेकडे जात आहे",
+"Moving away from the usual range": "नेहमीच्या मर्यादेपासून दूर जात आहे",
+"In the usual range each time": "प्रत्येक वेळी नेहमीच्या मर्यादेत",
+"About the same": "जवळपास तसेच",
+"Going up": "वाढत आहे",
+"Going down": "कमी होत आहे"
 }

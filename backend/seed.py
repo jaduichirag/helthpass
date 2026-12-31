@@ -771,6 +771,19 @@ def seed_demo_lab_refills():
         naive = lambda d: d.replace(tzinfo=None) if d and d.tzinfo else d
         if naive(has.report_date) < now - timedelta(days=10):
             has.report_date = now - timedelta(days=1)
+        # Two earlier reports, so Lab trends has a story: sugar and cholesterol coming down.
+        same = db.query(Report).filter(Report.citizen_id == ravi.id, Report.report_type == "Lipid profile and blood sugar").count()
+        if same < 3:
+            for days, vals in ((270, ("132", "6.6", "252", "170", "37", "196", "13.8")), (120, ("118", "6.2", "238", "158", "40", "181", "14.0"))):
+                old = Report(report_number=services.gen_report_number(db), citizen_id=ravi.id, hospital_id=city.id,
+                             doctor_id=sharma.id if sharma else None, report_type="Lipid profile and blood sugar",
+                             status="final", report_date=now - timedelta(days=days))
+                db.add(old); db.flush()
+                rows = [("Fasting blood sugar", "mg/dL", 70, 99), ("HbA1c", "%", 4.0, 5.6), ("Total cholesterol", "mg/dL", None, 200),
+                        ("LDL cholesterol", "mg/dL", None, 100), ("HDL cholesterol", "mg/dL", 40, None),
+                        ("Triglycerides", "mg/dL", None, 150), ("Haemoglobin", "g/dL", 13, 17)]
+                for i, ((n, u, lo, hi), v) in enumerate(zip(rows, vals)):
+                    db.add(LabResult(report_id=old.id, citizen_id=ravi.id, test_name=n, value=v, unit=u, ref_low=lo, ref_high=hi, sort=i))
         wards = [db.get(Citizen, g.ward_citizen_id) for g in db.query(Guardianship).filter(
             Guardianship.guardian_citizen_id == ravi.id, Guardianship.status == "active")]
         kamla = next((w for w in wards if w and w.first_name == "Kamla"), None)

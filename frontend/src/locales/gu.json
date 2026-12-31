@@ -1339,5 +1339,22 @@
 "The body is fighting an infection or inflammation; the doctor looks for where.": "શરીર કોઈ ચેપ કે સોજા સામે લડી રહ્યું છે; ડૉક્ટર ક્યાં તે શોધશે.",
 "Can rise with inflammation or too much iron.": "સોજા કે વધુ આયર્નથી વધી શકે.",
 "Low iron stores, the most common cause of anaemia.": "આયર્નનો ઓછો સંગ્રહ, એનીમિયાનું સૌથી સામાન્ય કારણ.",
-"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "મોટું પ્રોસ્ટેટ, ચેપ કે ક્યારેક કેન્સરથી વધી શકે. ડૉક્ટર સલાહ આપશે."
+"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "મોટું પ્રોસ્ટેટ, ચેપ કે ક્યારેક કેન્સરથી વધી શકે. ડૉક્ટર સલાહ આપશે.",
+"Lab trends": "લેબ વલણ",
+"All reports": "બધા રિપોર્ટ",
+"How your results changed over time": "સમય સાથે તમારાં પરિણામો કેવી રીતે બદલાયાં",
+"How {name}'s results changed over time": "સમય સાથે {name}નાં પરિણામો કેવી રીતે બદલાયાં",
+"No trends yet. When a test has been done twice or more, you'll see here how it changed.": "હજી કોઈ વલણ નથી. કોઈ તપાસ બે કે વધુ વાર થશે ત્યારે અહીં દેખાશે કે તે કેવી રીતે બદલાઈ.",
+"See how your results changed over time": "સમય સાથે તમારાં પરિણામો કેવી રીતે બદલાયાં તે જુઓ",
+"{from} in {date}, now {to}": "{date}માં {from}, હવે {to}",
+"{n} getting better": "{n}માં સુધારો",
+"{n} need a look": "{n} પર ધ્યાન આપો",
+"{n} tests with more than one result": "{n} તપાસ જેનાં એકથી વધુ પરિણામો છે",
+"Back in the usual range": "ફરી સામાન્ય શ્રેણીમાં",
+"Moving toward the usual range": "સામાન્ય શ્રેણી તરફ જઈ રહ્યું છે",
+"Moving away from the usual range": "સામાન્ય શ્રેણીથી દૂર જઈ રહ્યું છે",
+"In the usual range each time": "દર વખતે સામાન્ય શ્રેણીમાં",
+"About the same": "લગભગ એવું જ",
+"Going up": "વધી રહ્યું છે",
+"Going down": "ઘટી રહ્યું છે"
 }

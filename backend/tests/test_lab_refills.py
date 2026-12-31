@@ -70,3 +70,51 @@ def test_refill_reminder_then_refilled_then_stopped(client, city, ravi, ravi_id)
         assert client.post("/api/v1/citizens/refills/nope", json={"action": "stopped"}, headers=ravi).status_code == 404
     finally:
         db.close()
+
+
+def test_notices_from_two_requests_at_once_do_not_fail(ravi_id):
+    """Home loads several lists at once; each makes due notices. The second one must not error."""
+    from app import familycare
+    from app.database import SessionLocal
+    from app.models import CareNotice, Citizen
+    a, b = SessionLocal(), SessionLocal()
+    try:
+        me = a.get(Citizen, ravi_id)
+        key = "test-race:" + ravi_id
+        b.add(CareNotice(key=key)); b.commit()          # the other request got there first
+        a.query(CareNotice).filter(CareNotice.key == key).count()
+        assert familycare._notify_once(a, key + "x", me.user_id, "t", "m", "medicine") is True
+        a.commit()
+        # same key again, as if the check ran before the other request's insert was visible
+        a.expire_all()
+        orig = a.get
+        a.get = lambda model, k: None if model is CareNotice else orig(model, k)
+        assert familycare._notify_once(a, key, me.user_id, "t", "m", "medicine") is False
+        a.commit()
+    finally:
+        a.close(); b.close()
+
+
+def test_lab_trends_across_reports(client, city, ravi, ravi_id):
+    from app import labtrends
+    pts = [{"value": v, "shown": str(v), "date": d, "low": 4.0, "high": 5.6, "status": "x"} for v, d in
+           ((6.6, "2026-01-01"), (6.2, "2026-05-01"), (5.9, "2026-09-01"))]
+    assert labtrends.trend(pts)["direction"] == "toward" and labtrends.trend(pts)["change"] == "down"
+    assert labtrends.trend(pts[:1]) is None
+    back = [dict(pts[0]), dict(pts[0], value=5.2, shown="5.2")]
+    assert labtrends.trend(back)["direction"] == "back"
+    worse = [dict(pts[2]), dict(pts[0])]
+    assert labtrends.trend(worse)["direction"] == "away"
+
+    ids = []
+    for v in ("25", "12"):   # same test under two names
+        r = client.post("/api/v1/hospitals/reports", json={"citizen_id": ravi_id, "report_type": "Trend check", "results": [
+            {"test": "Serum Ferritin" if v == "25" else "Ferritin", "value": v, "unit": "ng/mL", "low": 30, "high": 400}]}, headers=city)
+        ids.append(r.json()["id"])
+    d = client.get("/api/v1/citizens/lab-trends", headers=ravi).json()
+    fe = next(x for x in d["tests"] if x["key"] == "ferritin")
+    assert fe["latest"] == "12" and fe["trend"]["direction"] == "away" and len(fe["points"]) >= 2
+    tl = client.get("/api/v1/citizens/timeline", headers=ravi).json()
+    e = next(x for x in tl if x["kind"] == "report" and x["ref_id"] == ids[1])
+    assert e["results"][0]["history"][-1]["value"] == 12.0 and e["results"][0]["trend"]
+    assert client.get("/api/v1/citizens/lab-trends?person=nobody", headers=ravi).status_code == 404

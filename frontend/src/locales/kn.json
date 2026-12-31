@@ -1339,5 +1339,22 @@
 "The body is fighting an infection or inflammation; the doctor looks for where.": "ದೇಹ ಸೋಂಕು ಅಥವಾ ಉರಿಯೂತದ ವಿರುದ್ಧ ಹೋರಾಡುತ್ತಿದೆ; ಎಲ್ಲಿ ಎಂದು ವೈದ್ಯರು ನೋಡುತ್ತಾರೆ.",
 "Can rise with inflammation or too much iron.": "ಉರಿಯೂತ ಅಥವಾ ಹೆಚ್ಚು ಕಬ್ಬಿಣದಿಂದ ಹೆಚ್ಚಾಗಬಹುದು.",
 "Low iron stores, the most common cause of anaemia.": "ಕಡಿಮೆ ಕಬ್ಬಿಣದ ಸಂಗ್ರಹ, ರಕ್ತಹೀನತೆಯ ಅತ್ಯಂತ ಸಾಮಾನ್ಯ ಕಾರಣ.",
-"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "ದೊಡ್ಡ ಪ್ರಾಸ್ಟೇಟ್, ಸೋಂಕು ಅಥವಾ ವಿರಳವಾಗಿ ಕ್ಯಾನ್ಸರ್‌ನಿಂದ ಹೆಚ್ಚಾಗಬಹುದು. ವೈದ್ಯರು ಸಲಹೆ ನೀಡುತ್ತಾರೆ."
+"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "ದೊಡ್ಡ ಪ್ರಾಸ್ಟೇಟ್, ಸೋಂಕು ಅಥವಾ ವಿರಳವಾಗಿ ಕ್ಯಾನ್ಸರ್‌ನಿಂದ ಹೆಚ್ಚಾಗಬಹುದು. ವೈದ್ಯರು ಸಲಹೆ ನೀಡುತ್ತಾರೆ.",
+"Lab trends": "ಲ್ಯಾಬ್ ಪ್ರವೃತ್ತಿಗಳು",
+"All reports": "ಎಲ್ಲಾ ವರದಿಗಳು",
+"How your results changed over time": "ಕಾಲಾನಂತರದಲ್ಲಿ ನಿಮ್ಮ ಫಲಿತಾಂಶಗಳು ಹೇಗೆ ಬದಲಾದವು",
+"How {name}'s results changed over time": "ಕಾಲಾನಂತರದಲ್ಲಿ {name} ಅವರ ಫಲಿತಾಂಶಗಳು ಹೇಗೆ ಬದಲಾದವು",
+"No trends yet. When a test has been done twice or more, you'll see here how it changed.": "ಇನ್ನೂ ಯಾವುದೇ ಪ್ರವೃತ್ತಿ ಇಲ್ಲ. ಒಂದು ಪರೀಕ್ಷೆ ಎರಡು ಅಥವಾ ಹೆಚ್ಚು ಬಾರಿ ಆದಾಗ, ಅದು ಹೇಗೆ ಬದಲಾಯಿತು ಎಂದು ಇಲ್ಲಿ ಕಾಣುತ್ತದೆ.",
+"See how your results changed over time": "ಕಾಲಾನಂತರದಲ್ಲಿ ನಿಮ್ಮ ಫಲಿತಾಂಶಗಳು ಹೇಗೆ ಬದಲಾದವು ನೋಡಿ",
+"{from} in {date}, now {to}": "{date} ರಲ್ಲಿ {from}, ಈಗ {to}",
+"{n} getting better": "{n} ಸುಧಾರಿಸುತ್ತಿವೆ",
+"{n} need a look": "{n} ಗಮನಿಸಬೇಕು",
+"{n} tests with more than one result": "ಒಂದಕ್ಕಿಂತ ಹೆಚ್ಚು ಫಲಿತಾಂಶಗಳಿರುವ {n} ಪರೀಕ್ಷೆಗಳು",
+"Back in the usual range": "ಮತ್ತೆ ಸಾಮಾನ್ಯ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ",
+"Moving toward the usual range": "ಸಾಮಾನ್ಯ ವ್ಯಾಪ್ತಿಯ ಕಡೆಗೆ ಸಾಗುತ್ತಿದೆ",
+"Moving away from the usual range": "ಸಾಮಾನ್ಯ ವ್ಯಾಪ್ತಿಯಿಂದ ದೂರ ಸಾಗುತ್ತಿದೆ",
+"In the usual range each time": "ಪ್ರತಿ ಬಾರಿಯೂ ಸಾಮಾನ್ಯ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ",
+"About the same": "ಬಹುತೇಕ ಅದೇ",
+"Going up": "ಹೆಚ್ಚುತ್ತಿದೆ",
+"Going down": "ಕಡಿಮೆಯಾಗುತ್ತಿದೆ"
 }

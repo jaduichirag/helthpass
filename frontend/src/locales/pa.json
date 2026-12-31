@@ -1339,5 +1339,22 @@
 "The body is fighting an infection or inflammation; the doctor looks for where.": "ਸਰੀਰ ਕਿਸੇ ਲਾਗ ਜਾਂ ਸੋਜ ਨਾਲ ਲੜ ਰਿਹਾ ਹੈ; ਡਾਕਟਰ ਵੇਖਣਗੇ ਕਿ ਕਿੱਥੇ।",
 "Can rise with inflammation or too much iron.": "ਸੋਜ ਜਾਂ ਵੱਧ ਆਇਰਨ ਨਾਲ ਵੱਧ ਸਕਦਾ ਹੈ।",
 "Low iron stores, the most common cause of anaemia.": "ਆਇਰਨ ਦਾ ਘੱਟ ਭੰਡਾਰ, ਅਨੀਮੀਆ ਦਾ ਸਭ ਤੋਂ ਆਮ ਕਾਰਨ।",
-"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "ਵੱਡੇ ਪ੍ਰੋਸਟੇਟ, ਲਾਗ ਜਾਂ ਕਦੇ-ਕਦਾਈਂ ਕੈਂਸਰ ਨਾਲ ਵੱਧ ਸਕਦਾ ਹੈ। ਡਾਕਟਰ ਸਲਾਹ ਦੇਣਗੇ।"
+"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "ਵੱਡੇ ਪ੍ਰੋਸਟੇਟ, ਲਾਗ ਜਾਂ ਕਦੇ-ਕਦਾਈਂ ਕੈਂਸਰ ਨਾਲ ਵੱਧ ਸਕਦਾ ਹੈ। ਡਾਕਟਰ ਸਲਾਹ ਦੇਣਗੇ।",
+"Lab trends": "ਲੈਬ ਰੁਝਾਨ",
+"All reports": "ਸਾਰੀਆਂ ਰਿਪੋਰਟਾਂ",
+"How your results changed over time": "ਸਮੇਂ ਨਾਲ ਤੁਹਾਡੇ ਨਤੀਜੇ ਕਿਵੇਂ ਬਦਲੇ",
+"How {name}'s results changed over time": "ਸਮੇਂ ਨਾਲ {name} ਦੇ ਨਤੀਜੇ ਕਿਵੇਂ ਬਦਲੇ",
+"No trends yet. When a test has been done twice or more, you'll see here how it changed.": "ਅਜੇ ਕੋਈ ਰੁਝਾਨ ਨਹੀਂ। ਜਦੋਂ ਕੋਈ ਜਾਂਚ ਦੋ ਜਾਂ ਵੱਧ ਵਾਰ ਹੋ ਜਾਵੇਗੀ, ਤਾਂ ਇੱਥੇ ਦਿਸੇਗਾ ਕਿ ਉਹ ਕਿਵੇਂ ਬਦਲੀ।",
+"See how your results changed over time": "ਦੇਖੋ ਸਮੇਂ ਨਾਲ ਤੁਹਾਡੇ ਨਤੀਜੇ ਕਿਵੇਂ ਬਦਲੇ",
+"{from} in {date}, now {to}": "{date} ਵਿੱਚ {from}, ਹੁਣ {to}",
+"{n} getting better": "{n} ਵਿੱਚ ਸੁਧਾਰ",
+"{n} need a look": "{n} ਵੱਲ ਧਿਆਨ ਦਿਓ",
+"{n} tests with more than one result": "{n} ਜਾਂਚਾਂ ਜਿਨ੍ਹਾਂ ਦੇ ਇੱਕ ਤੋਂ ਵੱਧ ਨਤੀਜੇ ਹਨ",
+"Back in the usual range": "ਮੁੜ ਆਮ ਹੱਦ ਵਿੱਚ",
+"Moving toward the usual range": "ਆਮ ਹੱਦ ਵੱਲ ਜਾ ਰਿਹਾ ਹੈ",
+"Moving away from the usual range": "ਆਮ ਹੱਦ ਤੋਂ ਦੂਰ ਜਾ ਰਿਹਾ ਹੈ",
+"In the usual range each time": "ਹਰ ਵਾਰ ਆਮ ਹੱਦ ਵਿੱਚ",
+"About the same": "ਲਗਭਗ ਉਹੀ",
+"Going up": "ਵੱਧ ਰਿਹਾ ਹੈ",
+"Going down": "ਘੱਟ ਰਿਹਾ ਹੈ"
 }

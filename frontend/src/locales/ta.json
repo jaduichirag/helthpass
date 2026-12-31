@@ -1339,5 +1339,22 @@
 "The body is fighting an infection or inflammation; the doctor looks for where.": "உடல் தொற்று அல்லது அழற்சியை எதிர்த்துப் போராடுகிறது; எங்கே என்று மருத்துவர் பார்ப்பார்.",
 "Can rise with inflammation or too much iron.": "அழற்சி அல்லது அதிக இரும்புச்சத்தால் அதிகரிக்கலாம்.",
 "Low iron stores, the most common cause of anaemia.": "குறைந்த இரும்புச் சேமிப்பு, இரத்த சோகையின் மிகப் பொதுவான காரணம்.",
-"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "பெரிதான புரோஸ்டேட், தொற்று அல்லது அரிதாக புற்றுநோயால் அதிகரிக்கலாம். மருத்துவர் ஆலோசனை தருவார்."
+"Can rise with an enlarged prostate, infection or, less often, cancer. Your doctor will advise.": "பெரிதான புரோஸ்டேட், தொற்று அல்லது அரிதாக புற்றுநோயால் அதிகரிக்கலாம். மருத்துவர் ஆலோசனை தருவார்.",
+"Lab trends": "ஆய்வக போக்குகள்",
+"All reports": "எல்லா அறிக்கைகளும்",
+"How your results changed over time": "காலப்போக்கில் உங்கள் முடிவுகள் எப்படி மாறின",
+"How {name}'s results changed over time": "காலப்போக்கில் {name} அவர்களின் முடிவுகள் எப்படி மாறின",
+"No trends yet. When a test has been done twice or more, you'll see here how it changed.": "இன்னும் போக்குகள் இல்லை. ஒரு பரிசோதனை இரண்டு அல்லது அதற்கு மேல் செய்யப்பட்டதும், அது எப்படி மாறியது என்று இங்கே தெரியும்.",
+"See how your results changed over time": "காலப்போக்கில் உங்கள் முடிவுகள் எப்படி மாறின என்று பாருங்கள்",
+"{from} in {date}, now {to}": "{date} இல் {from}, இப்போது {to}",
+"{n} getting better": "{n} மேம்படுகின்றன",
+"{n} need a look": "{n} கவனிக்க வேண்டியவை",
+"{n} tests with more than one result": "ஒன்றுக்கு மேற்பட்ட முடிவுகள் உள்ள {n} பரிசோதனைகள்",
+"Back in the usual range": "மீண்டும் வழக்கமான வரம்பில்",
+"Moving toward the usual range": "வழக்கமான வரம்பை நோக்கிச் செல்கிறது",
+"Moving away from the usual range": "வழக்கமான வரம்பிலிருந்து விலகிச் செல்கிறது",
+"In the usual range each time": "ஒவ்வொரு முறையும் வழக்கமான வரம்பில்",
+"About the same": "ஏறக்குறைய அதே",
+"Going up": "அதிகரிக்கிறது",
+"Going down": "குறைகிறது"
 }
