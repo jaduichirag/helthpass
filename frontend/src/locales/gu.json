@@ -1356,5 +1356,17 @@
 "In the usual range each time": "દર વખતે સામાન્ય શ્રેણીમાં",
 "About the same": "લગભગ એવું જ",
 "Going up": "વધી રહ્યું છે",
-"Going down": "ઘટી રહ્યું છે"
+"Going down": "ઘટી રહ્યું છે",
+"Admitted here": "અહીં દાખલ",
+"Condition at discharge": "રજા સમયે સ્થિતિ",
+"Referred": "રિફર કર્યા",
+"Left against medical advice": "ડૉક્ટરની સલાહ વિરુદ્ધ ગયા",
+"Deceased": "અવસાન",
+"Diagnosis, treatment given, course in hospital": "નિદાન, આપેલી સારવાર, હોસ્પિટલમાં સ્થિતિ",
+"Advice and medicines": "સલાહ અને દવાઓ",
+"Follow-up date": "ફૉલો-અપ તારીખ",
+"Discharge patient": "રજા આપો",
+"Bed {bed}": "બેડ {bed}",
+"Already admitted here": "પહેલેથી અહીં દાખલ",
+"Already admitted. Use Move bed or Discharge at the top of this page.": "પહેલેથી દાખલ છે. આ પેજની ઉપર બેડ બદલો અથવા રજા આપો વાપરો."
 }

@@ -1356,5 +1356,17 @@
 "In the usual range each time": "ప్రతిసారీ సాధారణ పరిధిలో",
 "About the same": "దాదాపు అలాగే",
 "Going up": "పెరుగుతోంది",
-"Going down": "తగ్గుతోంది"
+"Going down": "తగ్గుతోంది",
+"Admitted here": "ఇక్కడ చేరారు",
+"Condition at discharge": "డిశ్చార్జ్ సమయంలో పరిస్థితి",
+"Referred": "రెఫర్ చేశారు",
+"Left against medical advice": "వైద్య సలహాకు వ్యతిరేకంగా వెళ్లారు",
+"Deceased": "మరణం",
+"Diagnosis, treatment given, course in hospital": "రోగనిర్ధారణ, ఇచ్చిన చికిత్స, ఆసుపత్రిలో పరిస్థితి",
+"Advice and medicines": "సలహా మరియు మందులు",
+"Follow-up date": "ఫాలో-అప్ తేదీ",
+"Discharge patient": "డిశ్చార్జ్ చేయండి",
+"Bed {bed}": "బెడ్ {bed}",
+"Already admitted here": "ఇప్పటికే ఇక్కడ చేరారు",
+"Already admitted. Use Move bed or Discharge at the top of this page.": "ఇప్పటికే చేరారు. ఈ పేజీ పైన బెడ్ మార్చండి లేదా డిశ్చార్జ్ ఉపయోగించండి."
 }

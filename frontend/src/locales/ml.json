@@ -1356,5 +1356,17 @@
 "In the usual range each time": "ഓരോ തവണയും സാധാരണ പരിധിയിൽ",
 "About the same": "ഏകദേശം അതുപോലെ",
 "Going up": "കൂടുന്നു",
-"Going down": "കുറയുന്നു"
+"Going down": "കുറയുന്നു",
+"Admitted here": "ഇവിടെ അഡ്മിറ്റ്",
+"Condition at discharge": "ഡിസ്ചാർജ് സമയത്തെ അവസ്ഥ",
+"Referred": "റഫർ ചെയ്തു",
+"Left against medical advice": "ഡോക്ടറുടെ ഉപദേശത്തിന് വിരുദ്ധമായി പോയി",
+"Deceased": "മരണം",
+"Diagnosis, treatment given, course in hospital": "രോഗനിർണയം, നൽകിയ ചികിത്സ, ആശുപത്രിയിലെ അവസ്ഥ",
+"Advice and medicines": "ഉപദേശവും മരുന്നുകളും",
+"Follow-up date": "ഫോളോ-അപ്പ് തീയതി",
+"Discharge patient": "ഡിസ്ചാർജ് ചെയ്യുക",
+"Bed {bed}": "ബെഡ് {bed}",
+"Already admitted here": "ഇതിനകം ഇവിടെ അഡ്മിറ്റ്",
+"Already admitted. Use Move bed or Discharge at the top of this page.": "ഇതിനകം അഡ്മിറ്റാണ്. ഈ പേജിന്റെ മുകളിൽ ബെഡ് മാറ്റുക അല്ലെങ്കിൽ ഡിസ്ചാർജ് ഉപയോഗിക്കുക."
 }

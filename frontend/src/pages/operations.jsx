@@ -726,7 +726,7 @@ export function VisitInvites({ onChange }) {
 const WARNING_SIGNS = ["Fever above 101°F (38.3°C)", "Bleeding or pus from the wound", "Severe or growing pain", "Trouble breathing",
   "Chest pain", "Vomiting that won't stop", "Fainting or confusion", "Swelling or pain in the leg"];
 
-function DischargeModal({ adm, onClose }) {
+export function DischargeModal({ adm, onClose }) {
   const [f, setF] = useState({ discharge_condition: "Stable", discharge_summary: "", discharge_advice: "", warning_signs: "", follow_up_date: "" });
   const addSign = (w) => setF((v) => ({ ...v, warning_signs: v.warning_signs.split("\n").includes(w) ? v.warning_signs : [v.warning_signs.trim(), w].filter(Boolean).join("\n") }));
   const [err, setErr] = useState("");
@@ -736,19 +736,19 @@ function DischargeModal({ adm, onClose }) {
     catch (x) { setErr(x.message); }
   };
   return (
-    <Modal title={`Discharge · ${adm.patient?.name}`} onClose={() => onClose(false)}>
+    <Modal title={`${t("Discharge")} · ${adm.patient?.name || adm.name || ""}`} onClose={() => onClose(false)}>
       {err && <div className="error">{err}</div>}
-      <label>Condition at discharge</label>
+      <label>{t("Condition at discharge")}</label>
       <select value={f.discharge_condition} onChange={set("discharge_condition")}>
-        {["Stable", "Improved", "Recovered", "Referred", "Left against medical advice", "Deceased"].map((c) => <option key={c}>{c}</option>)}
+        {["Stable", "Improved", "Recovered", "Referred", "Left against medical advice", "Deceased"].map((c) => <option key={c} value={c}>{t(c)}</option>)}
       </select>
-      <label>Discharge summary</label><textarea rows={5} value={f.discharge_summary} onChange={set("discharge_summary")} placeholder="Diagnosis, treatment given, course in hospital" />
-      <label>Advice and medicines</label><textarea value={f.discharge_advice} onChange={set("discharge_advice")} />
+      <label>{t("Discharge summary")}</label><textarea rows={5} value={f.discharge_summary} onChange={set("discharge_summary")} placeholder={t("Diagnosis, treatment given, course in hospital")} />
+      <label>{t("Advice and medicines")}</label><textarea value={f.discharge_advice} onChange={set("discharge_advice")} />
       <label>{t("Come back at once if (warning signs)")}</label>
       <textarea rows={3} value={f.warning_signs} onChange={set("warning_signs")} placeholder={t("One per line. The patient sees these on their phone.")} />
       <div className="chips">{WARNING_SIGNS.map((w) => <button type="button" key={w} className="chip" onClick={() => addSign(t(w))}>+ {t(w)}</button>)}</div>
-      <label>Follow-up date</label><input type="date" value={f.follow_up_date} onChange={set("follow_up_date")} />
-      <button className="btn section-gap" style={{ width: "100%" }} disabled={!f.discharge_summary.trim()} onClick={save}>Discharge patient</button>
+      <label>{t("Follow-up date")}</label><input type="date" value={f.follow_up_date} onChange={set("follow_up_date")} />
+      <button className="btn section-gap" style={{ width: "100%" }} disabled={!f.discharge_summary.trim()} onClick={save}>{t("Discharge patient")}</button>
     </Modal>
   );
 }

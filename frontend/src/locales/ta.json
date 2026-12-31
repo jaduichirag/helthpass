@@ -1356,5 +1356,17 @@
 "In the usual range each time": "ஒவ்வொரு முறையும் வழக்கமான வரம்பில்",
 "About the same": "ஏறக்குறைய அதே",
 "Going up": "அதிகரிக்கிறது",
-"Going down": "குறைகிறது"
+"Going down": "குறைகிறது",
+"Admitted here": "இங்கே அனுமதிக்கப்பட்டவர்",
+"Condition at discharge": "டிஸ்சார்ஜ் நேர நிலை",
+"Referred": "பரிந்துரைக்கப்பட்டார்",
+"Left against medical advice": "மருத்துவ ஆலோசனைக்கு எதிராக சென்றார்",
+"Deceased": "இறப்பு",
+"Diagnosis, treatment given, course in hospital": "நோயறிதல், அளித்த சிகிச்சை, மருத்துவமனையில் நிலை",
+"Advice and medicines": "ஆலோசனையும் மருந்துகளும்",
+"Follow-up date": "மறு பரிசோதனை தேதி",
+"Discharge patient": "டிஸ்சார்ஜ் செய்",
+"Bed {bed}": "படுக்கை {bed}",
+"Already admitted here": "ஏற்கனவே இங்கே அனுமதிக்கப்பட்டவர்",
+"Already admitted. Use Move bed or Discharge at the top of this page.": "ஏற்கனவே அனுமதிக்கப்பட்டுள்ளார். இந்தப் பக்கத்தின் மேலே படுக்கை மாற்று அல்லது டிஸ்சார்ஜ் பயன்படுத்தவும்."
 }

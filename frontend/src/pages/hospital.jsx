@@ -6,7 +6,8 @@ import { useAuth } from "../auth";
 import { useData } from "../hooks";
 import { Badge, PageTitle, Empty, Modal, ActivityFeed, GettingStarted, PageLoader, toast } from "../components";
 import { AccessPanel, SourceTag } from "./interop";
-import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDeskPanel, fmtTime } from "./operations";
+import { VisitInvites, VitalsForm, AdmitForm, ReferralForm, VisitForm, FrontDeskPanel, fmtTime, DischargeModal } from "./operations";
+import { MoveModal } from "./beds";
 import { ScanList, ScanUploadForm } from "./imaging";
 import { PatientCover } from "./insurance";
 import { LabReportForm } from "./lab";
@@ -15,6 +16,7 @@ import { QrScanner, ScanButton } from "../qr/QrScanner";
 import { DeskMobileButton } from "./contact";
 import { parseScan, findPatientByScan } from "../qr/parse";
 import { t } from "../i18n";
+const tr = t;   // for places where "t" is a local name
 
 function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
 
@@ -275,7 +277,7 @@ const fmtD = (v) => (v ? new Date(v).toLocaleDateString(undefined, { day: "numer
 // Kinds that belong to a feature the hospital can turn off.
 const ADD_FEATURE = { scan: "scans", admission: "inpatients", referral: "referrals" };
 
-function AddRecordMenu({ onPick, role }) {
+function AddRecordMenu({ onPick, role, admitted }) {
   const [open, setOpen] = useState(false);
   const { has, can } = useSetup();
   const allowed = ADD_BY_ROLE[role];
@@ -287,9 +289,15 @@ function AddRecordMenu({ onPick, role }) {
         <div className="menu">
           {ADD_ACTIONS.filter(([k]) => (!allowed || allowed.includes(k)) && (!ADD_FEATURE[k] || has(ADD_FEATURE[k]))
             && (k !== "vitals" || can("records.vitals"))).map(([k, t, d]) => (
+            k === "admission" && admitted ? (
+              // Already in a bed here: a second admission isn't allowed, so say what to do instead.
+              <button key={k} disabled className="menu-off" title={tr("Already admitted here")}>
+                <b>{t}</b><small>{tr("Already admitted. Use Move bed or Discharge at the top of this page.")}</small>
+              </button>
+            ) : (
             <button key={k} onClick={() => { setOpen(false); onPick(k); }}>
               <b>{t}</b><small>{d}</small>
-            </button>
+            </button>)
           ))}
         </div>
       </>)}
@@ -355,6 +363,39 @@ function FamilyHistoryCard({ family }) {
   );
 }
 
+// Shown at the top of a patient's file while they are admitted here: where they are, and the two
+// things staff most often need next, without going to In-patients.
+function AdmittedBanner({ d, onChange }) {
+  const { session } = useAuth();
+  const { can } = useSetup();
+  const adm = (d.admissions || []).find((x) => x.own_record && x.status === "admitted");
+  const canMove = !!adm && can("beds.manage");
+  const board = useData(canMove ? "/hospitals/beds/board" : null);
+  const [open, setOpen] = useState(null);
+  if (!adm) return null;
+  const name = [d.profile?.first_name, d.profile?.last_name].filter(Boolean).join(" ");
+  const days = Math.max(1, Math.ceil((Date.now() - new Date(adm.admitted_at.endsWith("Z") ? adm.admitted_at : adm.admitted_at + "Z")) / 864e5));
+  const place = [adm.ward, adm.bed && t("Bed {bed}", { bed: adm.bed })].filter(Boolean).join(" · ");
+  const canDischarge = ["doctor", "hospital_admin"].includes(session?.role);
+  const hasBeds = !!board.data?.wards?.length;
+  const done = (ok) => { setOpen(null); if (ok) onChange(); };
+  return (
+    <div className="adm-banner">
+      <div className="adm-ico" aria-hidden="true">🛏️</div>
+      <div className="adm-text">
+        <b>{t("Admitted here")}{place ? ` · ${place}` : ` · ${t("Waiting for a bed")}`}</b>
+        <span>{t("Day {n}", { n: days })}{adm.reason ? ` · ${adm.reason}` : ""}{adm.doctor_name ? ` · ${adm.doctor_name}` : ""}</span>
+      </div>
+      <div className="adm-acts">
+        {canMove && hasBeds && <button className="btn sm ghost" onClick={() => setOpen("move")}>{adm.bed_id ? t("Move bed") : t("Give a bed")}</button>}
+        {canDischarge && <button className="btn sm" onClick={() => setOpen("discharge")}>{t("Discharge")}</button>}
+      </div>
+      {open === "move" && <MoveModal adm={{ ...adm, name, place }} board={board.data} onClose={(ok) => { done(ok); if (ok) board.reload(); }} />}
+      {open === "discharge" && <DischargeModal adm={{ ...adm, name }} onClose={done} />}
+    </div>
+  );
+}
+
 export function PatientProfile() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
@@ -404,7 +445,7 @@ export function PatientProfile() {
         <div className="ph-actions">
           {["hospital_admin", "receptionist"].includes(session?.role) && <DeskMobileButton citizenId={id} name={p.first_name} />}
           {["hospital_admin", "doctor", "nurse"].includes(session?.role) && <Link className="btn" to={`/h/consult/${id}${appt ? `?appt=${appt}` : ""}`}>{t("Start visit")}</Link>}
-          <AddRecordMenu onPick={setModal} role={session?.role} />
+          <AddRecordMenu onPick={setModal} role={session?.role} admitted={(d.admissions || []).some((x) => x.own_record && x.status === "admitted")} />
         </div>
       </div>
       {appt && (
@@ -416,6 +457,7 @@ export function PatientProfile() {
 
       <CarerNote family={d.family} />
       {d.access && <AccessPanel citizenId={id} access={d.access} onChange={q.reload} />}
+      <AdmittedBanner d={d} onChange={q.reload} />
       <FamilyHistoryCard family={d.family} />
 
       <div className="ptabs" role="tablist">

@@ -1356,5 +1356,17 @@
 "In the usual range each time": "प्रत्येक वेळी नेहमीच्या मर्यादेत",
 "About the same": "जवळपास तसेच",
 "Going up": "वाढत आहे",
-"Going down": "कमी होत आहे"
+"Going down": "कमी होत आहे",
+"Admitted here": "येथे दाखल",
+"Condition at discharge": "डिस्चार्जच्या वेळी स्थिती",
+"Referred": "रेफर केले",
+"Left against medical advice": "डॉक्टरांच्या सल्ल्याविरुद्ध गेले",
+"Deceased": "मृत्यू",
+"Diagnosis, treatment given, course in hospital": "निदान, दिलेले उपचार, रुग्णालयातील स्थिती",
+"Advice and medicines": "सल्ला आणि औषधे",
+"Follow-up date": "फॉलो-अपची तारीख",
+"Discharge patient": "डिस्चार्ज द्या",
+"Bed {bed}": "बेड {bed}",
+"Already admitted here": "आधीच येथे दाखल",
+"Already admitted. Use Move bed or Discharge at the top of this page.": "आधीच दाखल आहे. या पानाच्या वर बेड बदला किंवा डिस्चार्ज वापरा."
 }
