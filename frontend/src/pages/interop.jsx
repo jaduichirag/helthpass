@@ -247,7 +247,11 @@ function RequestAccessModal({ citizenId, onClose }) {
 
 export function SourceTag({ row }) {
   if (!row || !row.hospital_name) return null;
-  return <span className={`src-tag ${row.own_record ? "own" : ""}`}>{row.own_record ? "Your hospital" : row.hospital_name}</span>;
+  const old = row.imported || row.import_batch_id;
+  return <>
+    <span className={`src-tag ${row.own_record ? "own" : ""}`}>{row.own_record ? t("Your hospital") : row.hospital_name}</span>
+    {old && <span className="old-rec" title={t("Brought in from the hospital's old system. No one was alerted.")}>{t("From old records")}</span>}
+  </>;
 }
 
 // ------------------------------------------------------- hospital: api keys -- //

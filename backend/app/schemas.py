@@ -137,6 +137,7 @@ class DiseaseSchema(ORMModel):
     status: str = "active"
     notes: str | None = None
     hospital_id: str | None = None
+    import_batch_id: str | None = None
     doctor_id: str | None = None
 
 
@@ -146,6 +147,7 @@ class AllergySchema(ORMModel):
     severity: str | None = None
     notes: str | None = None
     hospital_id: str | None = None
+    import_batch_id: str | None = None
 
 
 class PrescriptionItemSchema(ORMModel):
@@ -170,6 +172,7 @@ class PrescriptionSchema(ORMModel):
     citizen_id: str
     doctor_id: str | None = None
     hospital_id: str | None = None
+    import_batch_id: str | None = None
     diagnosis: str | None = None
     notes: str | None = None
     prescription_date: datetime
@@ -205,6 +208,7 @@ class SurgerySchema(ORMModel):
     notes: str | None = None
     surgery_date: datetime
     hospital_id: str | None = None
+    import_batch_id: str | None = None
     doctor_id: str | None = None
     implants: list[ImplantSchema] = []
 
@@ -238,6 +242,7 @@ class ReportSchema(ORMModel):
     file_path: str | None = None
     report_date: datetime
     hospital_id: str | None = None
+    import_batch_id: str | None = None
 
 
 class VaccinationSchema(ORMModel):
@@ -248,6 +253,7 @@ class VaccinationSchema(ORMModel):
     vaccination_date: date | None = None
     next_due_date: date | None = None
     hospital_id: str | None = None
+    import_batch_id: str | None = None
 
 
 # ----------------------------- Certificates ----------------------------- #
@@ -562,6 +568,8 @@ class TimelineEntry(BaseModel):
     items: list[dict] | None = None
     # Lab results with what each one means (lab reports).
     results: list[dict] | None = None
+    # Brought in from the hospital's old system (Bring in old records).
+    imported: bool = False
 
 
 class ActivityEntry(BaseModel):

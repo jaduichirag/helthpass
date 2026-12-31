@@ -22,3 +22,6 @@ pydicom==3.0.2
 pylibjpeg==2.1.0
 pylibjpeg-libjpeg==2.4.0
 pylibjpeg-openjpeg==2.6.0
+# Hospitals bring in old records from Excel (.xlsx) files; defusedxml makes openpyxl parse them safely.
+openpyxl==3.1.5
+defusedxml==0.7.1

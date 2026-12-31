@@ -155,7 +155,8 @@ export function Records() {
                     <span className="rec-day"><b>{d.getDate()}</b><small>{d.toLocaleDateString(locale(), { month: "short" })}</small></span>
                     <span className="rec-main"><b>{g.title}</b>
                       <small>{[g.hospital, g.doctor].filter(Boolean).join(" · ")}</small>
-                      <span className="rec-kinds">{g.kinds.map((k) => <span key={k}>{t(KIND[k]?.[0] || k)}</span>)}</span></span>
+                      <span className="rec-kinds">{g.kinds.map((k) => <span key={k}>{t(KIND[k]?.[0] || k)}</span>)}
+                        {g.items.some((e) => e.imported) && <span className="old-rec">{t("From old records")}</span>}</span></span>
                     <Icon name="chevron" size={18} />
                   </button>
                   {on && <div className="rec-inline"><VisitDetail g={g} /></div>}
@@ -193,6 +194,7 @@ function VisitDetail({ g }) {
               <span className="rec-dot" style={{ background: color }} />
               <span className="rec-kind">{t(label)}</span>
               <b>{e.kind === "visit" ? e.title.split(" — ")[0] : e.title}</b>
+              {e.imported && <span className="old-rec" title={t("Brought in from the hospital's old system. No one was alerted.")}>{t("From old records")}</span>}
               <span className="rec-act">
                 {e.kind === "prescription" && <button className="linkish" onClick={() => api.download(`/prescriptions/${e.ref_id}/pdf`, `${e.title}.pdf`).catch((x) => alert(x.message))}>{t("Download")}</button>}
                 {e.kind === "document" && <button className="linkish" onClick={() => api.download(`/documents/${e.ref_id}/download`, e.title).catch((x) => alert(x.message))}>{t("Open file")}</button>}

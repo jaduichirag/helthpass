@@ -415,6 +415,17 @@ def _seq(db: Session, model, column) -> int:
     return (db.query(func.count(column)).scalar() or 0) + 1
 
 
+def _free(db: Session, model, field, make, n: int) -> str:
+    """make(n), or the next number not in use. Numbers come from the row count, so once rows
+    are removed (an undone import, an erased account) the count can point at a number in use."""
+    for _ in range(100000):
+        value = make(n)
+        if not db.query(field).filter(field == value).first():
+            return value
+        n += 1
+    raise RuntimeError("No free number")
+
+
 ID_PREFIX = "CMB"           # CareMyBit IDs: CMB-IND-GJ-2026-00000001
 CARD_QR_PREFIX = "CAREMYBIT:"
 
@@ -435,7 +446,8 @@ def gen_healthpass_id(db: Session, state_code: str = "GJ") -> str:
 
     n = _seq(db, Citizen, Citizen.id)
     year = datetime.now().year
-    return f"{ID_PREFIX}-{settings.COUNTRY_CODE}-{state_code}-{year}-{n:08d}"
+    return _free(db, Citizen, Citizen.healthpass_id,
+                 lambda k: f"{ID_PREFIX}-{settings.COUNTRY_CODE}-{state_code}-{year}-{k:08d}", n)
 
 
 def gen_hospital_code(db: Session, state_code: str = "GUJ") -> str:
@@ -457,14 +469,16 @@ def gen_prescription_number(db: Session) -> str:
     from .models import Prescription
 
     n = _seq(db, Prescription, Prescription.id)
-    return f"RX-{datetime.now().year}-{n:06d}"
+    year = datetime.now().year
+    return _free(db, Prescription, Prescription.prescription_number, lambda k: f"RX-{year}-{k:06d}", n)
 
 
 def gen_report_number(db: Session) -> str:
     from .models import Report
 
     n = _seq(db, Report, Report.id)
-    return f"RPT-{datetime.now().year}-{n:06d}"
+    year = datetime.now().year
+    return _free(db, Report, Report.report_number, lambda k: f"RPT-{year}-{k:06d}", n)
 
 
 def gen_certificate_number(db: Session, cert_type: str) -> str:

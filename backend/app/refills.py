@@ -51,7 +51,8 @@ def due(db: Session, me: Citizen, today: date | None = None) -> list[dict]:
     for c, rel in familycare.cared_for(db, me):
         seen = set()
         rows = (db.query(PrescriptionItem, Prescription).join(Prescription, PrescriptionItem.prescription_id == Prescription.id)
-                .filter(Prescription.citizen_id == c.id, Prescription.prescription_date >= today - timedelta(days=400))
+                .filter(Prescription.citizen_id == c.id, Prescription.prescription_date >= today - timedelta(days=400),
+                        Prescription.import_batch_id.is_(None))  # old records never start a refill reminder
                 .order_by(Prescription.prescription_date.desc()).all())
         for item, rx in rows:
             k = _key(item.medicine_name)

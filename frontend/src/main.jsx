@@ -30,6 +30,7 @@ import { Sharing } from "./pages/sharing";
 import { Help } from "./pages/help";
 import { Developers } from "./pages/developers";
 import { HospitalAccess, ApiKeys, HospitalGrants } from "./pages/interop";
+import ImportRecords from "./pages/imports";
 import {
   CitizenDashboard, Profile, Diseases, Prescriptions, Surgeries, Reports,
   Vaccinations, Certificates, Emergency, Consent, VerificationRequests,
@@ -144,6 +145,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/claim-reply/:token" element={<ClaimReply />} />
           <Route path="/h/access" element={<Protected roles={H}><HospitalGrants /></Protected>} />
           <Route path="/h/api-keys" element={<Protected roles={["hospital_admin"]}><ApiKeys /></Protected>} />
+          <Route path="/h/import" element={<Protected roles={["hospital_admin"]}><ImportRecords /></Protected>} />
 
           {/* Verifier */}
           <Route path="/v/home" element={<Protected roles={V} bare><VerifierHome /></Protected>} />

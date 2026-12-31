@@ -172,7 +172,8 @@ def recent_lab_reports(citizen: Citizen = Depends(get_current_citizen), db: Sess
     out = []
     for c, rel in familycare.cared_for(db, citizen):
         series = None
-        for r in (db.query(Report).filter(Report.citizen_id == c.id, Report.report_date >= since)
+        for r in (db.query(Report).filter(Report.citizen_id == c.id, Report.report_date >= since,
+                                         Report.import_batch_id.is_(None))  # an old report isn't news
                   .order_by(Report.report_date.desc()).limit(5)):
             res = [labguide.explain(x.test_name, x.value, x.unit, x.ref_low, x.ref_high, c.gender)
                    for x in db.query(LabResult).filter(LabResult.report_id == r.id).order_by(LabResult.sort)]
@@ -456,7 +457,7 @@ def timeline_entries(db: Session, citizen: Citizen) -> list[schemas.TimelineEntr
         entries.append(schemas.TimelineEntry(
             kind="visit", title=f"{v.visit_type} visit — {v.reason}",
             description=v.description, date=v.visit_date, details=details or None, printable=True,
-            hospital=_hosp_name(db, v.hospital_id), doctor=_doc_name(db, v.doctor_id), ref_id=v.id))
+            hospital=_hosp_name(db, v.hospital_id), doctor=_doc_name(db, v.doctor_id), ref_id=v.id, imported=bool(v.import_batch_id)))
     for x in db.query(VitalSigns).filter(VitalSigns.citizen_id == citizen.id):
         entries.append(schemas.TimelineEntry(
             kind="vitals", title="Vitals recorded", description=vitals_line(x), date=x.recorded_at,
@@ -484,14 +485,14 @@ def timeline_entries(db: Session, citizen: Citizen) -> list[schemas.TimelineEntr
         entries.append(schemas.TimelineEntry(
             kind="prescription", title=f"Prescription {p.prescription_number}",
             description=(p.diagnosis or "") + (f" — {meds}" if meds else ""), date=p.prescription_date,
-            hospital=_hosp_name(db, p.hospital_id), doctor=_doc_name(db, p.doctor_id), ref_id=p.id,
+            hospital=_hosp_name(db, p.hospital_id), doctor=_doc_name(db, p.doctor_id), ref_id=p.id, imported=bool(p.import_batch_id),
             items=[{"medicine": i.medicine_name, "dosage": i.dosage, "frequency": i.frequency,
                     "duration": i.duration, "instructions": i.instructions} for i in p.items] or None))
     for s in db.query(Surgery).filter(Surgery.citizen_id == citizen.id):
         entries.append(schemas.TimelineEntry(
             kind="surgery", title=s.surgery_name, description=s.outcome,
             date=s.surgery_date, hospital=_hosp_name(db, s.hospital_id),
-            doctor=_doc_name(db, s.doctor_id), ref_id=s.id))
+            doctor=_doc_name(db, s.doctor_id), ref_id=s.id, imported=bool(s.import_batch_id)))
     from ..models import LabResult
     from .. import labguide
     from .. import labtrends
@@ -508,21 +509,21 @@ def timeline_entries(db: Session, citizen: Citizen) -> list[schemas.TimelineEntr
             desc = (f"{off} of {len(res)} results outside the usual range" if off else "All results in the usual range")
         entries.append(schemas.TimelineEntry(
             kind="report", title=f"{r.report_type} report {r.report_number}",
-            description=desc, date=r.report_date, hospital=_hosp_name(db, r.hospital_id), ref_id=r.id,
+            description=desc, date=r.report_date, hospital=_hosp_name(db, r.hospital_id), ref_id=r.id, imported=bool(r.import_batch_id),
             results=res or None))
     for d in db.query(Disease).filter(Disease.citizen_id == citizen.id):
         dt = datetime.combine(d.diagnosis_date, datetime.min.time()) if d.diagnosis_date else None
         if dt:
             entries.append(schemas.TimelineEntry(
                 kind="diagnosis", title=f"Diagnosis: {d.disease_name}", description=d.status,
-                date=dt, hospital=_hosp_name(db, d.hospital_id), doctor=_doc_name(db, d.doctor_id), ref_id=d.id))
+                date=dt, hospital=_hosp_name(db, d.hospital_id), doctor=_doc_name(db, d.doctor_id), ref_id=d.id, imported=bool(d.import_batch_id)))
     for vx in db.query(Vaccination).filter(Vaccination.citizen_id == citizen.id):
         if vx.vaccination_date:
             entries.append(schemas.TimelineEntry(
                 kind="vaccination", title=vx.vaccine_name + (f" · dose {vx.dose_number}" if vx.dose_number else ""),
                 description=f"Next due {vx.next_due_date:%d %b %Y}" if vx.next_due_date else None,
                 date=datetime.combine(vx.vaccination_date, datetime.min.time()),
-                hospital=_hosp_name(db, vx.hospital_id), ref_id=vx.id))
+                hospital=_hosp_name(db, vx.hospital_id), ref_id=vx.id, imported=bool(vx.import_batch_id)))
     for c in db.query(Certificate).filter(Certificate.citizen_id == citizen.id):
         entries.append(schemas.TimelineEntry(
             kind="certificate", title=f"{c.certificate_type} — {c.title or c.certificate_number}",

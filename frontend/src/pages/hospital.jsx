@@ -547,15 +547,15 @@ export function PatientProfile() {
             <div className="card">
               <h3>Allergies</h3>
               {d.access?.full_access || d.access?.scope   /* any sharing brings allergies */
-                ? (d.allergies?.length ? <div className="pill-list warn">{d.allergies.map((a) => <span key={a.id}>{a.allergen}{a.severity ? ` · ${a.severity}` : ""}</span>)}</div>
+                ? (d.allergies?.length ? <div className="pill-list warn">{d.allergies.map((a) => <span key={a.id}>{a.allergen}{a.severity ? ` · ${a.severity}` : ""}{a.import_batch_id ? ` · ${t("from old records, check with patient")}` : ""}</span>)}</div>
                   : <p className="muted small">No known allergies.</p>)
                 : <p className="muted small">Visible once the patient grants access.</p>}
             </div>
             {hasFeature("insurance") && canDo("insurance.claims") && <PatientCover citizenId={id} />}
             <div className="card">
               <h3>Current medicines</h3>
-              {d.prescriptions?.length ? (
-                <ul className="mini-list">{[...d.prescriptions].sort((a, b) => dateOf(b.prescription_date) - dateOf(a.prescription_date))[0].items.map((i) => (
+              {d.prescriptions?.some((p) => !p.import_batch_id) ? (
+                <ul className="mini-list">{[...d.prescriptions].filter((p) => !p.import_batch_id).sort((a, b) => dateOf(b.prescription_date) - dateOf(a.prescription_date))[0].items.map((i) => (
                   <li key={i.id || i.medicine_name}><b>{i.medicine_name}</b><small>{[i.dosage, i.frequency, i.duration].filter(Boolean).join(" · ")}</small></li>
                 ))}</ul>
               ) : <p className="muted small">No prescriptions.</p>}

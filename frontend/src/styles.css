@@ -2252,3 +2252,65 @@ a.ins-row:hover { border-color: #0b7a75; }
   .home .home-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
   .home .home-acts .btn { width: auto; min-height: 44px; padding: 0 10px; font-size: 14px; justify-content: center; }
 }
+
+/* ---- Bring in old records ---- */
+.old-rec { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1.6; padding: 0 7px; margin-left: 6px;
+  border-radius: 999px; background: #f1f3f5; color: #5b6b78; border: 1px dashed #c5ced6; white-space: nowrap; vertical-align: middle; }
+.imp-lead { margin: -6px 0 12px; }
+.imp-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 18px; background: #e6f3f2; border-color: #cfe6e4; }
+.imp-rules div { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: #0b2530; }
+.imp-rules .ico { color: #0b7a75; flex: 0 0 auto; margin-top: 2px; }
+.imp-step { display: flex; align-items: center; gap: 10px; font-size: 17px; margin: 0 0 12px; }
+.imp-step span { width: 26px; height: 26px; border-radius: 50%; background: #0b7a75; color: #fff; font-size: 14px;
+  display: inline-flex; align-items: center; justify-content: center; }
+.imp-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.imp-kind { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px;
+  border: 1px solid #e3e8ec; border-radius: 12px; background: #fff; cursor: pointer; color: #0b2530; font: inherit; }
+.imp-kind .ico { color: #0b7a75; }
+.imp-kind small { color: #5b6b78; font-size: 12.5px; line-height: 1.35; }
+.imp-kind:hover { border-color: #0b7a75; }
+.imp-kind.on { border-color: #0b7a75; background: #e6f3f2; box-shadow: 0 0 0 2px #0b7a7533; }
+.imp-drop { display: flex; align-items: center; gap: 12px; padding: 18px; border: 2px dashed #c5ced6; border-radius: 12px;
+  cursor: pointer; color: #5b6b78; }
+.imp-drop:hover { border-color: #0b7a75; color: #0b2530; }
+.imp-drop .ico { color: #0b7a75; transform: rotate(180deg); }
+.imp-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.imp-map { width: 100%; }
+.imp-map td { vertical-align: top; padding: 7px 8px; }
+.imp-map select { width: 100%; min-width: 150px; }
+.imp-map .req { color: #b3261e; }
+.imp-group td { background: #f6f8f9; font-weight: 600; font-size: 13px; color: #5b6b78; }
+.imp-sample { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-top: 14px !important; }
+.small.block, small.block { display: block; }
+.imp-order label { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.imp-order select { width: auto; }
+.imp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.imp-stats div { border: 1px solid #e3e8ec; border-radius: 12px; padding: 10px 12px; }
+.imp-stats b { display: block; font-size: 26px; color: #0b2530; }
+.imp-stats small { color: #5b6b78; }
+.imp-stats .ok b { color: #127a46; }
+.imp-stats .bad b { color: #b3261e; }
+.imp-problems { width: 100%; font-size: 13.5px; }
+.imp-problems td:first-child { width: 52px; color: #5b6b78; }
+.imp-done h2 { display: flex; align-items: center; gap: 8px; color: #127a46; margin-top: 0; }
+.imp-scroll { overflow-x: auto; }
+.imp-file { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.imp-undone td { color: #8a99a6; }
+@media (max-width: 640px) {
+  .imp-map thead { display: none; }
+  .imp-map tr:not(.imp-group) { display: grid; grid-template-columns: 1fr; border-bottom: 1px solid #e3e8ec; }
+  .imp-map td { padding: 4px 6px; }
+  .imp-sample { padding-top: 0 !important; max-width: none; }
+}
+.imp-sub { margin: 18px 0 6px; font-size: 15px; }
+@media (max-width: 640px) {
+  .imp-kinds { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .imp-kind { padding: 10px; }
+  .imp-kind small { display: none; }
+  .imp-hist thead { display: none; }
+  .imp-hist tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid #e3e8ec; }
+  .imp-hist td { padding: 2px 0; border: 0; }
+  .imp-hist td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: #8a99a6; text-transform: uppercase; }
+  .imp-hist .imp-file { grid-column: 1 / -1; order: -1; font-weight: 600; max-width: none; }
+}
+@media (max-width: 640px) { .imp-order label, .imp-order select { width: 100%; } }

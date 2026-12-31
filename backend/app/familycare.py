@@ -273,7 +273,8 @@ def suggestions(db: Session, c: Citizen, today: date | None = None) -> list[dict
         MedicineReminder.citizen_id == c.id, MedicineReminder.active.is_(True)) if r.prescription_item_id}
     since = datetime.combine(today - timedelta(days=180), datetime.min.time())
     out = []
-    for p in (db.query(Prescription).filter(Prescription.citizen_id == c.id, Prescription.prescription_date >= since)
+    for p in (db.query(Prescription).filter(Prescription.citizen_id == c.id, Prescription.prescription_date >= since,
+                                          Prescription.import_batch_id.is_(None))
               .order_by(Prescription.prescription_date.desc())):
         start = p.prescription_date.date()
         for it in p.items:

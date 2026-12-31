@@ -44,7 +44,7 @@ const NAV = {
     ["Care", [["/h/beds", "Beds & rooms"], ["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/insurance", "Insurance desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/setup", "Hospital setup"], ["/h/branding", "Logo & branding"], ["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
-    ["Integration", [["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
+    ["Integration", [["/h/import", "Bring in old records"], ["/h/api-keys", "API keys"], ["/developers", "Developer docs"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   doctor: [

@@ -130,6 +130,9 @@ class Citizen(Base):
     organ_donor: Mapped[bool] = mapped_column(Boolean, default=False)
     insurance_info: Mapped[str | None] = mapped_column(Text)
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    # Set when the record came in with "Bring in old records" (an ImportBatch): no notification
+    # was sent, the app shows "From old records", and Undo removes it.
+    import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
 
     user: Mapped[User] = relationship()
 
@@ -342,6 +345,9 @@ class Disease(Base):
     diagnosis_date: Mapped[datetime | None] = mapped_column(Date)
     status: Mapped[str] = mapped_column(String(50), default="active")
     notes: Mapped[str | None] = mapped_column(Text)
+    # Set when the record came in with "Bring in old records" (an ImportBatch): no notification
+    # was sent, the app shows "From old records", and Undo removes it.
+    import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
 
 
 class Allergy(Base):
@@ -353,6 +359,9 @@ class Allergy(Base):
     notes: Mapped[str | None] = mapped_column(Text)
     # Added later: set when a hospital records the allergy (NULL = entered by the citizen).
     hospital_id: Mapped[str | None] = mapped_column(String(36))
+    # Set when the record came in with "Bring in old records" (an ImportBatch): no notification
+    # was sent, the app shows "From old records", and Undo removes it.
+    import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
 
 
 class Prescription(Base):
@@ -365,6 +374,9 @@ class Prescription(Base):
     diagnosis: Mapped[str | None] = mapped_column(Text)
     notes: Mapped[str | None] = mapped_column(Text)
     prescription_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    # Set when the record came in with "Bring in old records" (an ImportBatch): no notification
+    # was sent, the app shows "From old records", and Undo removes it.
+    import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
     items: Mapped[list[PrescriptionItem]] = relationship(
         back_populates="prescription", cascade="all, delete-orphan"
     )
@@ -395,6 +407,9 @@ class Surgery(Base):
     status: Mapped[str] = mapped_column(String(50), default="completed")
     notes: Mapped[str | None] = mapped_column(Text)
     surgery_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    # Set when the record came in with "Bring in old records" (an ImportBatch): no notification
+    # was sent, the app shows "From old records", and Undo removes it.
+    import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
     implants: Mapped[list[Implant]] = relationship(
         back_populates="surgery", cascade="all, delete-orphan"
     )
@@ -421,6 +436,9 @@ class Report(Base):
     file_path: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(50), default="final")
     report_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    # Set when the record came in with "Bring in old records" (an ImportBatch): no notification
+    # was sent, the app shows "From old records", and Undo removes it.
+    import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
 
 
 class LabResult(Base):
@@ -457,6 +475,9 @@ class Vaccination(Base):
     dose_number: Mapped[int | None] = mapped_column(Integer)
     vaccination_date: Mapped[datetime | None] = mapped_column(Date)
     next_due_date: Mapped[datetime | None] = mapped_column(Date)
+    # Set when the record came in with "Bring in old records" (an ImportBatch): no notification
+    # was sent, the app shows "From old records", and Undo removes it.
+    import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -603,6 +624,9 @@ class Visit(Base):
     template_id: Mapped[str | None] = mapped_column(String(36))
     template_name: Mapped[str | None] = mapped_column(String(200))
     note_data: Mapped[str | None] = mapped_column(Text)
+    # Set when the record came in with "Bring in old records" (an ImportBatch): no notification
+    # was sent, the app shows "From old records", and Undo removes it.
+    import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
 
 
 class Document(Base):
@@ -1126,3 +1150,41 @@ class ClaimEvent(Base):
     action: Mapped[str] = mapped_column(String(40))
     text: Mapped[str] = mapped_column(Text)
     amount_paise: Mapped[int | None] = mapped_column(Integer)
+
+
+# --------------------------------------------------------------------------- #
+# Bringing in a hospital's old records (data migration)
+# --------------------------------------------------------------------------- #
+class ImportBatch(Base):
+    """One file of old records a hospital brought in: what it held, what came in, what was
+    skipped and why. Undo removes every record (and every new, unused patient) it added."""
+    __tablename__ = "import_batches"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    created_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    created_by_name: Mapped[str | None] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(30))
+    filename: Mapped[str] = mapped_column(String(255))
+    rows: Mapped[int] = mapped_column(Integer, default=0)
+    added: Mapped[int] = mapped_column(Integer, default=0)
+    new_patients: Mapped[int] = mapped_column(Integer, default=0)
+    skipped: Mapped[int] = mapped_column(Integer, default=0)
+    # The skipped rows, as JSON [{"row": 12, "reason": "...", "values": {...}}], for the problems file.
+    problems: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), default="done")   # done | undone
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    undone_date: Mapped[datetime | None] = mapped_column(DateTime)
+    undone_by_name: Mapped[str | None] = mapped_column(String(200))
+
+
+class HospitalPatientNumber(Base):
+    """The hospital's own patient number (MRN / UHID) from its old system, so later files
+    (visits, medicines, lab results) can name the patient the way the old system did."""
+    __tablename__ = "hospital_patient_numbers"
+    __table_args__ = (UniqueConstraint("hospital_id", "number", name="uq_hospital_patient_number"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    hospital_id: Mapped[str] = mapped_column(ForeignKey("hospitals.id"), index=True)
+    citizen_id: Mapped[str] = mapped_column(ForeignKey("citizens.id"), index=True)
+    number: Mapped[str] = mapped_column(String(60))
+    import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)

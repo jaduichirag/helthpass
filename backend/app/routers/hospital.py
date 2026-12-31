@@ -73,7 +73,8 @@ def _visit_row(db: Session, v: Visit, label, own_id: str) -> dict:
             "follow_up_date": v.follow_up_date.isoformat() if v.follow_up_date else None,
             "template_name": v.template_name, "note": note_rows(v), "appointment_id": v.appointment_id,
             "doctor_name": f"Dr. {d.first_name} {d.last_name or ''}".strip() if d else None,
-            "hospital_name": label(v.hospital_id), "own_record": v.hospital_id == own_id}
+            "hospital_name": label(v.hospital_id), "own_record": v.hospital_id == own_id,
+            "imported": bool(v.import_batch_id)}
 
 
 def _notify(db: Session, citizen: Citizen, title: str, message: str, category: str):
