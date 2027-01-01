@@ -17,6 +17,7 @@ export const FIRST_STEPS = {
     ["patient", "Find or register a patient", "By CareMyBit ID, mobile or Aadhaar.", "/h/patients"],
     ["access", "Learn how patient access works", "OTP at the desk, app approval or emergency.", "/help#access"],
     ["api", "Connect your hospital software (optional)", "Create an API key for your HIS or EMR.", "/h/api-keys"],
+    ["import", "Bring in your old records (optional)", "Patients and their history from Excel or CSV.", "/h/import"],
   ],
   doctor: [
     ["password", "Change your one-time password", "Use a password only you know.", "/security"],
@@ -321,6 +322,19 @@ GUIDES.citizen.push(["mydata", "Download or delete your data", [
   "Your records aren't erased straight away: they are kept for a waiting period (at least 30 days, longer if a hospital that treated you must keep records). My data shows the date.",
   "Changed your mind? Log in before then and choose Keep my account.",
 ], "Read the Privacy policy (link at the bottom of the home page) to see who can see your records."]);
+GUIDES.hospital_admin.push(["import", "Bring in old records from your old system", [
+  "More → Bring in old records. Pick what is in the file: patients, visits, diagnoses, medicines, lab results, allergies, vaccines or surgeries. Download the template if you need one.",
+  "Start with the patients file, with your old patient number (MRN / UHID) in it. The other files then find each patient by that number.",
+  "Choose an Excel (.xlsx) or CSV file, up to 5 MB and 5,000 rows. Check each column match: the last column shows a value from your file. Say whether dates are written DD/MM or MM/DD.",
+  "Click Check the file. Nothing is saved yet: you see how many rows will come in, which are already here and which will be skipped, with the reason. Download the skipped rows, fix them and bring them in later as a new file.",
+  "Click Bring in. Old records keep their dates and are marked \"From old records\". Patients get no alerts, old medicines never show as current and start no refill reminders, and old allergies say \"check with patient\".",
+  "Made a mistake? Files brought in → Undo removes everything that file added. New patients it made go too, unless they have signed in.",
+], "New patients sign in with their mobile number. Tell them their records from your hospital are now in CareMyBit."]);
+GUIDES.citizen.push(["oldrecords", "Records marked \"From old records\"", [
+  "A hospital you visited before may bring in your history from its old system. Those records keep their old dates and are marked \"From old records\".",
+  "You get no alerts for them, and old medicines are not shown as medicines you take now.",
+  "If something looks wrong, ask that hospital: they can correct it or remove the whole file they brought in.",
+]]);
 GUIDES.hospital_admin.push(["retention", "Record keeping after a patient leaves", [
   "Hospital → Record keeping: choose how long a patient's records are kept after they delete their account: 30 days, 6 months, 1 year, 5 years, or never.",
   "If a patient was treated at several hospitals, the longest period among them applies.",

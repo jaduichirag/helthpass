@@ -29,6 +29,7 @@ const TOC = [
   ["consent", "3. Ask for consent"],
   ["read", "4. Read the history"],
   ["write", "5. Send records"],
+  ["migrate", "Old records"],
   ["resources", "Resources"],
   ["rules", "Privacy rules"],
   ["errors", "Errors & limits"],
@@ -260,6 +261,25 @@ curl -X POST $HP ${HJ} \\
               </details>
             </section>
 
+            <section id="migrate">
+              <h2>Moving records from your old system</h2>
+              <p>Use the API for care that happens <b>from now on</b>. For years of history already in your old
+                software, use <b>Bring in old records</b> in the portal instead (hospital admin → More → Bring in old records).</p>
+              <div className="dv-methods">
+                <div><b>API</b><span>New visits, prescriptions and reports, as they happen. The patient is notified each time.</span></div>
+                <div><b>Excel / CSV</b><span>Old history in one go: patients, visits, diagnoses, medicines, lab results, allergies, vaccines, surgeries.</span></div>
+                <div><b>Undo</b><span>Every file brought in can be undone as a whole. API writes can't be undone that way.</span></div>
+              </div>
+              <ul className="dv-checks">
+                <li>Export each kind of record from your HIS as Excel (.xlsx) or CSV, up to 5 MB and 5,000 rows a file. Templates are on the page.</li>
+                <li>Bring in the patients file first, with your old patient number (MRN / UHID). Later files find the patient by that number.</li>
+                <li>Columns are matched by name and can be changed. <b>Check the file</b> shows what will happen and saves nothing.</li>
+                <li>Patients are matched by old patient number, CareMyBit ID, Aadhaar, or mobile plus name. Unclear rows are skipped with a reason, never guessed.</li>
+                <li>Old records keep their dates, are marked "From old records", send the patient no alerts, start no refill reminders and never show as current medicines.</li>
+              </ul>
+              <p>Don't load old history through the API: each write notifies the patient and is treated as new care.</p>
+            </section>
+
             <section id="resources">
               <h2>Supported resources</h2>
               <div className="dv-res">
@@ -276,7 +296,7 @@ curl -X POST $HP ${HJ} \\
                 <li>Consent is per hospital, lasts 1–365 days, and the patient can revoke it any time.</li>
                 <li>Break-glass lasts 24 hours, needs a reason, and the patient is told immediately.</li>
                 <li>Every read and write is audited with your key and shows in the patient's access log.</li>
-                <li>The patient is notified whenever a hospital adds to their record.</li>
+                <li>The patient is notified whenever a hospital adds to their record, except for old records brought in from a file.</li>
               </ul>
             </section>
 
