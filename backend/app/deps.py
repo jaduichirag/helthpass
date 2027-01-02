@@ -213,6 +213,15 @@ def get_current_organization(
     return org
 
 
+def request_session_id(request: Request) -> str | None:
+    """The sign-in this request belongs to, from its bearer token (None without one)."""
+    auth = request.headers.get("authorization") or ""
+    if not auth.lower().startswith("bearer "):
+        return None
+    payload = decode_token(auth[7:].strip())
+    return (payload or {}).get("sid")
+
+
 def write_audit(
     db: Session,
     *,
@@ -221,8 +230,11 @@ def write_audit(
     action: str,
     request: Request | None = None,
     target_citizen_id: str | None = None,
+    session_id: str | None = None,
 ) -> None:
     hospital_id = staff_hospital_id(db, user_id) if user_id and role in HOSPITAL_ROLES else None
+    if not session_id and request is not None:
+        session_id = request_session_id(request)
     log = AuditLog(
         user_id=user_id,
         actor_role=role,
@@ -231,6 +243,7 @@ def write_audit(
         target_citizen_id=target_citizen_id,
         ip_address=(client_ip(request) if request else None),
         device_info=(request.headers.get("user-agent") if request else None),
+        session_id=session_id,
     )
     db.add(log)
     db.commit()

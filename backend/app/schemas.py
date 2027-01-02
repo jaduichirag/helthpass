@@ -551,6 +551,10 @@ class DocumentSchema(ORMModel):
     size_bytes: int | None = None
     created_date: datetime
     import_batch_id: str | None = None
+    patient_status: str | None = None
+    claimed_hospital_name: str | None = None
+    review_reason: str | None = None
+    reviewed_by_name: str | None = None
 
 
 # ----------------------------- Timeline / full record ----------------------------- #
@@ -571,6 +575,9 @@ class TimelineEntry(BaseModel):
     results: list[dict] | None = None
     # Brought in from the hospital's old system (Bring in old records).
     imported: bool = False
+    # A report the patient added: self | pending | approved | rejected (with the hospital's reason).
+    patient_status: str | None = None
+    review_reason: str | None = None
 
 
 class ActivityEntry(BaseModel):

@@ -41,6 +41,7 @@ def init_db() -> None:
 
     Base.metadata.create_all(bind=engine)
     _add_missing_columns()
+    _add_missing_indexes()
     _rename_to_caremybit()
 
 
@@ -77,3 +78,18 @@ def _add_missing_columns() -> None:
                     continue
                 coltype = col.type.compile(dialect=engine.dialect)
                 conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {coltype}'))
+
+
+def _add_missing_indexes() -> None:
+    """Indexes added to a model after its table existed (e.g. the activity log's date)."""
+    from sqlalchemy import inspect
+
+    insp = inspect(engine)
+    for table in Base.metadata.sorted_tables:
+        if not insp.has_table(table.name):
+            continue
+        have = {i["name"] for i in insp.get_indexes(table.name)}
+        cols = {c["name"] for c in insp.get_columns(table.name)}
+        for idx in table.indexes:
+            if idx.name not in have and all(c.name in cols for c in idx.columns):
+                idx.create(bind=engine, checkfirst=True)

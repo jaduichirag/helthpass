@@ -45,6 +45,7 @@ PERMS = [
     ("billing.refund", "Give refunds", "billing"),
     ("prices.edit", "Change the price list", "billing"),
     ("insurance.claims", "Insurance desk: ask insurers for approval and send claims", "insurance"),
+    ("records.approve", "Approve or reject reports patients say came from this hospital", None),
 ]
 PERM_KEYS = [k for k, _, _ in PERMS]
 
@@ -57,7 +58,7 @@ LOCKED = [
 ]
 
 _DEFAULT_PERMS = {
-    "doctor": ["queue.manage", "patients.register", "records.vitals", "beds.manage"],
+    "doctor": ["queue.manage", "patients.register", "records.vitals", "beds.manage", "records.approve"],
     "nurse": ["queue.manage", "patients.register", "records.vitals", "beds.manage"],
     "receptionist": ["queue.manage", "patients.register", "billing.make", "beds.manage", "insurance.claims"],
 }
@@ -106,13 +107,16 @@ def get(hospital: Hospital) -> dict:
         for r, v in sp.items():
             if "billing.make" in v and "insurance.claims" not in v:
                 v.append("insurance.claims")
+    if saved and saved.get("v", 1) < 3 and "doctor" in sp and "records.approve" not in sp["doctor"]:
+        # Saved before patients could send reports for approval: doctors may approve, as by default.
+        sp["doctor"].append("records.approve")
     perms = {r: [p for p in PERM_KEYS if p in (sp[r] if r in sp else base["perms"][r])] for r in STAFF_ROLES}
     return {"template": saved.get("template") or ("full" if not saved else "custom"), "features": features, "perms": perms}
 
 
 def save(hospital: Hospital, template: str | None, features: dict, perms: dict) -> dict:
     clean = {
-        "v": 2,
+        "v": 3,
         "template": template if template in TEMPLATES or template == "custom" else "custom",
         "features": {k: bool(features.get(k, True)) for k in FEATURE_KEYS},
         "perms": {r: [p for p in PERM_KEYS if p in (perms.get(r) or [])] for r in STAFF_ROLES},

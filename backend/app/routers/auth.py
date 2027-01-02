@@ -72,10 +72,12 @@ def _who(db: Session, user: User, role: str) -> tuple[str | None, str | None, st
 
 def _tokens_for(user: User, role: str, profile_id: str | None = None,
                 healthpass_id: str | None = None, name: str | None = None,
-                act: str | None = None) -> schemas.TokenResponse:
+                act: str | None = None, sid: str | None = None) -> schemas.TokenResponse:
+    from ..security import new_session_id
+    sid = sid or new_session_id()
     return schemas.TokenResponse(
-        access_token=create_access_token(user.id, role, user.token_version or 0, act),
-        refresh_token=create_refresh_token(user.id, role, user.token_version or 0, act),
+        access_token=create_access_token(user.id, role, user.token_version or 0, act, sid),
+        refresh_token=create_refresh_token(user.id, role, user.token_version or 0, act, sid),
         role=role,
         user_id=user.id,
         profile_id=profile_id,
@@ -263,8 +265,10 @@ def login(body: schemas.LoginRequest, db: Session = Depends(get_db), request: Re
     role = user.user_type
     profile_id, healthpass_id, name = _who(db, user, role)
 
-    write_audit(db, user_id=user.id, role=role, action="auth.login", request=request)
-    return _tokens_for(user, role, profile_id, healthpass_id, name)
+    from ..security import new_session_id
+    sid = new_session_id()
+    write_audit(db, user_id=user.id, role=role, action="auth.login", request=request, session_id=sid)
+    return _tokens_for(user, role, profile_id, healthpass_id, name, sid=sid)
 
 
 @router.post("/refresh", response_model=schemas.TokenResponse)
@@ -277,7 +281,7 @@ def refresh(body: schemas.RefreshRequest, db: Session = Depends(get_db), request
     # Rotation: each refresh token works once. A stolen copy stops working as
     # soon as either party uses it.
     revoke_token(db, payload)
-    return _tokens_for(user, payload.get("role", user.user_type), act=payload.get("act"))
+    return _tokens_for(user, payload.get("role", user.user_type), act=payload.get("act"), sid=payload.get("sid"))
 
 
 @router.post("/logout", response_model=schemas.MessageResponse)

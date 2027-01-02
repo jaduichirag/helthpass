@@ -270,6 +270,7 @@ curl -X POST $HP ${HJ} \\
                 <div><b>Excel / CSV</b><span>Old history in one go: patients, visits, diagnoses, medicines, lab results, allergies, vaccines, surgeries.</span></div>
                 <div><b>Old reports</b><span>Scanned PDFs and photos of old reports, up to 200 at a time. Each file name says whose it is.</span></div>
                 <div><b>Undo</b><span>Every file brought in can be undone as a whole. API writes can't be undone that way.</span></div>
+                <div><b>Patient uploads</b><span>Patients can add old reports themselves. Those naming your hospital wait in Approvals until staff confirm or reject them. Only confirmed ones become your hospital's records.</span></div>
               </div>
               <ul className="dv-checks">
                 <li>Export each kind of record from your HIS as Excel (.xlsx) or CSV, up to 5 MB and 5,000 rows a file. Templates are on the page.</li>

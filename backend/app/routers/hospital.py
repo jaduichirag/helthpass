@@ -396,7 +396,8 @@ def patient_profile(
         "documents": [
             {"id": d.id, "category": d.category, "title": d.title, "filename": d.filename,
              "created_date": d.created_date.isoformat(), "hospital_name": label(d.hospital_id),
-             "own_record": d.hospital_id == hospital.id, "imported": bool(d.import_batch_id)}
+             "own_record": d.hospital_id == hospital.id, "imported": bool(d.import_batch_id),
+             "patient_status": d.patient_status, "claimed_hospital_name": d.claimed_hospital_name}
             for d in documents
         ],
     }

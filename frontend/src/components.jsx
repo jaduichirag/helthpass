@@ -40,7 +40,7 @@ const NAV = {
   ],
   hospital_admin: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
-      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
+      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"], ["/h/approvals", "Approvals"]]],
     ["Care", [["/h/beds", "Beds & rooms"], ["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/insurance", "Insurance desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/setup", "Hospital setup"], ["/h/branding", "Logo & branding"], ["/h/staff", "Staff"], ["/h/departments", "Departments"], ["/h/note-formats", "Visit-note formats"], ["/h/tv-screens", "TV screens"], ["/h/record-keeping", "Record keeping"], ["/h/activity", "Activity"]]],
@@ -49,21 +49,21 @@ const NAV = {
   ],
   doctor: [
     ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "My queue"], ["/h/patients", "Find a patient"],
-      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"]]],
+      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"], ["/h/approvals", "Approvals"]]],
     ["Care", [["/h/beds", "Beds & rooms"], ["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/insurance", "Insurance desk"], ["/h/billing/prices", "Price list"]]],
     ["Hospital", [["/h/departments", "Departments"], ["/h/activity", "Activity"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   nurse: [
-    ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue"], ["/h/patients", "Find a patient"], ["/h/access", "Patient access"]]],
+    ["Patients", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue"], ["/h/patients", "Find a patient"], ["/h/access", "Patient access"], ["/h/approvals", "Approvals"]]],
     ["Care", [["/h/beds", "Beds & rooms"], ["/h/inpatients", "In-patients"], ["/h/referrals", "Referrals"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/insurance", "Insurance desk"], ["/h/billing/prices", "Price list"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   receptionist: [
     ["Front desk", [["/h/dashboard", "Dashboard"], ["/h/appointments", "Queue & appointments"], ["/h/patients", "Find a patient"],
-      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"], ["/h/beds", "Beds & rooms"]]],
+      ["/h/register-patient", "Register patient"], ["/h/access", "Patient access"], ["/h/approvals", "Approvals"], ["/h/beds", "Beds & rooms"]]],
     ["Billing", [["/h/billing", "Billing desk"], ["/h/insurance", "Insurance desk"], ["/h/billing/prices", "Price list"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
@@ -73,13 +73,13 @@ const NAV = {
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   admin: [
-    ["Overview", [["/a/dashboard", "Dashboard"], ["/a/audit", "Audit log"]]],
+    ["Overview", [["/a/dashboard", "Dashboard"], ["/a/audit", "Activity log"]]],
     ["Approvals", [["/a/hospitals", "Hospitals"], ["/a/doctors", "Doctors"], ["/a/verifiers", "Verifiers"]]],
     ["Platform", [["/a/users", "Users"], ["/a/support", "Patient support"], ["/a/permissions", "Permissions"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
   government: [
-    ["Oversight", [["/a/dashboard", "Dashboard"], ["/a/hospitals", "Hospitals"], ["/a/audit", "Audit log"]]],
+    ["Oversight", [["/a/dashboard", "Dashboard"], ["/a/hospitals", "Hospitals"], ["/a/audit", "Activity log"]]],
     ["Account", [["/settings", "Settings"], ["/security", "Security"], ["/help", "Help"]]],
   ],
 };
@@ -194,7 +194,7 @@ function StaffMore({ more, path }) {
           {more.map(([title, links]) => (
             <div key={title} className="snav-group">
               <div className="snav-head"><Icon name={SECTION_ICON[title] || "records"} size={15} />{t(title)}</div>
-              {links.map(([to, label]) => <Link key={to} role="menuitem" to={to} className={path === to ? "on" : ""}>{t(label)}</Link>)}
+              {links.map(([to, label]) => <Link key={to} role="menuitem" to={to} className={path === to ? "on" : ""}>{t(label)}{to === "/h/approvals" && <WaitingCount />}</Link>)}
             </div>
           ))}
         </div>
@@ -276,8 +276,20 @@ const NEEDS = {
   "/h/tv-screens": ["tv"], "/h/inpatients": ["inpatients"], "/h/beds": ["inpatients"], "/h/referrals": ["referrals"],
   "/h/note-formats": ["note_formats"], "/h/api-keys": ["api"], "/developers": ["api"],
   "/h/billing": ["billing", "billing.make"], "/h/insurance": ["insurance", "insurance.claims"], "/h/billing/prices": ["billing", "billing.make"],
-  "/h/register-patient": [null, "patients.register"],
+  "/h/register-patient": [null, "patients.register"], "/h/approvals": [null, "records.approve"],
 };
+
+// The number of reports waiting at Approvals, shown next to the menu item.
+let waitingCache = { n: 0, at: 0 };
+function WaitingCount() {
+  const [n, setN] = useState(waitingCache.n);
+  useEffect(() => {
+    if (Date.now() - waitingCache.at < 60000) return;
+    api.get("/hospitals/approvals/count").then((r) => { waitingCache = { n: r.waiting, at: Date.now() }; setN(r.waiting); }).catch(() => {});
+  }, []);
+  return n ? <span className="nav-count" aria-label={t("{n} waiting", { n })}>{n}</span> : null;
+}
+export function refreshWaiting() { waitingCache.at = 0; }
 
 export const ROLE_LABEL = {
   citizen: "Citizen", hospital_admin: "Hospital admin", doctor: "Doctor", nurse: "Nurse", receptionist: "Receptionist",
@@ -420,7 +432,7 @@ export function Layout({ children }) {
                 </NavLink>
                 {on && m.kids && (
                   <div className="navkids">{m.kids.map(([to, label]) => (
-                    <NavLink key={to} to={to} className={({ isActive }) => "navkid" + (isActive ? " active" : "")}>{t(label)}</NavLink>
+                    <NavLink key={to} to={to} className={({ isActive }) => "navkid" + (isActive ? " active" : "")}>{t(label)}{to === "/h/approvals" && <WaitingCount />}</NavLink>
                   ))}</div>
                 )}
               </div>
@@ -436,7 +448,7 @@ export function Layout({ children }) {
               <div className="navsection"><Icon name={SECTION_ICON[title] || "records"} size={15} />{t(title)}</div>
               {links.map(([to, label]) => (
                 <NavLink key={to} to={to} end={to === "/h/billing"} className={({ isActive }) => "navlink" + (isActive ? " active" : "")}>
-                  {t(label)}
+                  {t(label)}{to === "/h/approvals" && <WaitingCount />}
                 </NavLink>
               ))}
             </div>

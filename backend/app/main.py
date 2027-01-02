@@ -22,6 +22,8 @@ from .fhir import outcome
 from .routers import (
     account,
     imports,
+    logs,
+    selfreports,
     insurance,
     family_care,
     beds,
@@ -263,3 +265,6 @@ app.include_router(insurance.hospital_router)
 app.include_router(insurance.insurer_router)
 app.include_router(insurance.reply_router)
 app.include_router(imports.router)
+app.include_router(logs.router)
+app.include_router(selfreports.router)
+app.include_router(selfreports.hospital_router)

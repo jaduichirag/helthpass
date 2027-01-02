@@ -7,8 +7,8 @@ import { useAuth } from "./auth";
 export const STAFF = ["hospital_admin", "doctor", "nurse", "receptionist"];
 // Until the setup has loaded: what every hospital could do before setup existed.
 const BEFORE = {
-  hospital_admin: ["queue.manage", "patients.register", "records.vitals", "billing.make", "billing.refund", "prices.edit", "beds.manage"],
-  doctor: ["queue.manage", "patients.register", "records.vitals", "beds.manage"],
+  hospital_admin: ["queue.manage", "patients.register", "records.vitals", "billing.make", "billing.refund", "prices.edit", "beds.manage", "records.approve"],
+  doctor: ["queue.manage", "patients.register", "records.vitals", "beds.manage", "records.approve"],
   nurse: ["queue.manage", "patients.register", "records.vitals", "beds.manage"],
   receptionist: ["queue.manage", "patients.register", "billing.make", "beds.manage"],
 };

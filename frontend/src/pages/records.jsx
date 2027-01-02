@@ -6,6 +6,7 @@ import { useData } from "../hooks";
 import { t, locale } from "../i18n";
 import { Empty, Icon, Modal, PageLoader } from "../components";
 import { LabResults } from "./lab";
+import { AddReport, ReportStatus } from "./selfreport";
 
 // Which filter each kind of record belongs to.
 const GROUP = {
@@ -67,6 +68,7 @@ export function Records() {
   const find = params.get("q") || "";
   const type = params.get("type") || "";
   const [open, setOpen] = useState(null);
+  const [adding, setAdding] = useState(false);
   const set = (k, v) => { const p = Object.fromEntries(params); if (v) p[k] = v; else delete p[k]; setParams(p, { replace: true }); };
 
   const all = useMemo(() => {
@@ -115,8 +117,12 @@ export function Records() {
       <div className="rec-head">
         <div><h1>{t("Records")}</h1>
           {q.data && <p className="muted">{nHosp === 1 ? t("{n} records from {v} visits at 1 hospital", { n: nRecords, v: nVisits }) : t("{n} records from {v} visits at {h} hospitals", { n: nRecords, v: nVisits, h: nHosp })}</p>}</div>
-        <Link className="btn" to="/sharing?share=1"><Icon name="share" size={17} />{t("Share with a doctor")}</Link>
+        <div className="row tight">
+          <button className="btn ghost" onClick={() => setAdding(true)}><Icon name="plus" size={17} />{t("Add an old report")}</button>
+          <Link className="btn" to="/sharing?share=1"><Icon name="share" size={17} />{t("Share with a doctor")}</Link>
+        </div>
       </div>
+      {adding && <AddReport onClose={() => setAdding(false)} onAdded={() => { setAdding(false); q.reload(); }} />}
       <div className="rec-tools">
         <label className="rec-search"><Icon name="search" size={18} />
           <span className="sr-only">{t("Search my records")}</span>
@@ -156,22 +162,23 @@ export function Records() {
                     <span className="rec-main"><b>{g.title}</b>
                       <small>{[g.hospital, g.doctor].filter(Boolean).join(" · ")}</small>
                       <span className="rec-kinds">{g.kinds.map((k) => <span key={k}>{t(KIND[k]?.[0] || k)}</span>)}
-                        {g.items.some((e) => e.imported) && <span className="old-rec">{t("From old records")}</span>}</span></span>
+                        {g.items.some((e) => e.imported) && <span className="old-rec">{t("From old records")}</span>}
+                        {g.items.filter((e) => e.patient_status).slice(0, 1).map((e) => <ReportStatus key="s" status={e.patient_status} hospital={e.hospital} />)}</span></span>
                     <Icon name="chevron" size={18} />
                   </button>
-                  {on && <div className="rec-inline"><VisitDetail g={g} /></div>}
+                  {on && <div className="rec-inline"><VisitDetail g={g} onChanged={q.reload} /></div>}
                 </div>
               );
             })}
           </div>
-          {sel && <div className="rec-side"><VisitDetail g={sel} /></div>}
+          {sel && <div className="rec-side"><VisitDetail g={sel} onChanged={q.reload} /></div>}
         </div>
       )}
     </div>
   );
 }
 
-function VisitDetail({ g }) {
+function VisitDetail({ g, onChanged }) {
   const [qr, setQr] = useState(null);
   const day = new Date(g.date).toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const visit = g.items.find((e) => e.printable && e.ref_id);
@@ -195,14 +202,20 @@ function VisitDetail({ g }) {
               <span className="rec-kind">{t(label)}</span>
               <b>{e.kind === "visit" ? e.title.split(" — ")[0] : e.title}</b>
               {e.imported && <span className="old-rec" title={t("Brought in from the hospital's old system. No one was alerted.")}>{t("From old records")}</span>}
+              <ReportStatus status={e.patient_status} reason={e.review_reason} hospital={e.hospital} />
               <span className="rec-act">
                 {e.kind === "prescription" && <button className="linkish" onClick={() => api.download(`/prescriptions/${e.ref_id}/pdf`, `${e.title}.pdf`).catch((x) => alert(x.message))}>{t("Download")}</button>}
                 {e.kind === "document" && <button className="linkish" onClick={() => api.download(`/documents/${e.ref_id}/download`, e.title).catch((x) => alert(x.message))}>{t("Open file")}</button>}
+                {e.patient_status && e.patient_status !== "approved" && <button className="linkish danger-text" onClick={async () => {
+                  if (!window.confirm(t("Remove this report you added?"))) return;
+                  try { await api.del(`/my-reports/${e.ref_id}`); onChanged && onChanged(); } catch (x) { alert(x.message); }
+                }}>{t("Remove")}</button>}
                 {e.kind === "scan" && <Link to={`/scans/${e.ref_id}`}>{t("View images")}</Link>}
                 {e.kind === "certificate" && <button className="linkish" onClick={() => showQr(e.ref_id)}>{t("Show QR")}</button>}
                 {e.kind === "bill" && <Link to={`/print/my-bill/${e.ref_id}`}>{e.bill.status === "paid" ? t("Receipt") : t("View bill")}</Link>}
               </span>
             </div>
+            {e.patient_status === "rejected" && e.review_reason && <p className="small rs-why">{t("{hospital} said: {reason}", { hospital: e.hospital || t("The hospital"), reason: e.review_reason })}</p>}
             {e.kind === "bill" ? (
               <p>{e.description} · <b>{inr(e.bill.total)}</b>{e.bill.balance > 0 && e.bill.status !== "cancelled" && <span className="due"> · {t("{amount} due", { amount: inr(e.bill.balance) })}</span>}</p>
             ) : e.kind === "report" && e.results ? (

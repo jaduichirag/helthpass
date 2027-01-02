@@ -404,9 +404,11 @@ def open_dependent(gid: str, request: Request, citizen: Citizen = Depends(get_cu
     user = db.get(User, ward.user_id)
     write_audit(db, user_id=current.id, role="citizen", action="family.dependent.opened",
                 request=request, target_citizen_id=ward.id)
+    from ..deps import request_session_id
+    _sid = request_session_id(request)  # the guardian's own sign-in
     return schemas.TokenResponse(
-        access_token=create_access_token(user.id, "citizen", user.token_version or 0, act=current.id),
-        refresh_token=create_refresh_token(user.id, "citizen", user.token_version or 0, act=current.id),
+        access_token=create_access_token(user.id, "citizen", user.token_version or 0, act=current.id, sid=_sid),
+        refresh_token=create_refresh_token(user.id, "citizen", user.token_version or 0, act=current.id, sid=_sid),
         role="citizen", user_id=user.id, profile_id=ward.id, healthpass_id=ward.healthpass_id, name=_full_name(ward),
     )
 

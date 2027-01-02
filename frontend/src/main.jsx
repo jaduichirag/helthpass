@@ -31,6 +31,8 @@ import { Help } from "./pages/help";
 import { Developers } from "./pages/developers";
 import { HospitalAccess, ApiKeys, HospitalGrants } from "./pages/interop";
 import ImportRecords from "./pages/imports";
+import Approvals from "./pages/approvals";
+import ActivityLogs from "./pages/logs";
 import {
   CitizenDashboard, Profile, Diseases, Prescriptions, Surgeries, Reports,
   Vaccinations, Certificates, Emergency, Consent, VerificationRequests,
@@ -146,6 +148,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/h/access" element={<Protected roles={H}><HospitalGrants /></Protected>} />
           <Route path="/h/api-keys" element={<Protected roles={["hospital_admin"]}><ApiKeys /></Protected>} />
           <Route path="/h/import" element={<Protected roles={["hospital_admin"]}><ImportRecords /></Protected>} />
+          <Route path="/h/approvals" element={<Protected roles={H}><Approvals /></Protected>} />
 
           {/* Verifier */}
           <Route path="/v/home" element={<Protected roles={V} bare><VerifierHome /></Protected>} />
@@ -163,7 +166,7 @@ initLang().finally(() => ReactDOM.createRoot(document.getElementById("root")).re
           <Route path="/a/permissions" element={<Protected roles={A}><AdminPermissions /></Protected>} />
           <Route path="/a/users" element={<Protected roles={A}><AdminUsers /></Protected>} />
           <Route path="/a/support" element={<Protected roles={["admin"]}><SupportPage /></Protected>} />
-          <Route path="/a/audit" element={<Protected roles={A}><AdminAudit /></Protected>} />
+          <Route path="/a/audit" element={<Protected roles={A}><ActivityLogs /></Protected>} />
 
           <Route path="/security" element={<Protected><AccountTabs><Security /></AccountTabs></Protected>} />
           <Route path="/settings" element={<Protected><AccountTabs><Settings /></AccountTabs></Protected>} />

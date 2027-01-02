@@ -540,7 +540,8 @@ def timeline_entries(db: Session, citizen: Citizen) -> list[schemas.TimelineEntr
         entries.append(schemas.TimelineEntry(
             kind="document", title=_doc_title(doc),
             description=doc.description, date=doc.created_date,
-            hospital=_hosp_name(db, doc.hospital_id), ref_id=doc.id, imported=bool(doc.import_batch_id)))
+            hospital=_hosp_name(db, doc.hospital_id) or doc.claimed_hospital_name, ref_id=doc.id,
+            imported=bool(doc.import_batch_id), patient_status=doc.patient_status, review_reason=doc.review_reason))
     from .imaging import kind_label, study_title
     for st in db.query(ImagingStudy).filter(ImagingStudy.citizen_id == citizen.id, ImagingStudy.status == "ready"):
         entries.append(schemas.TimelineEntry(

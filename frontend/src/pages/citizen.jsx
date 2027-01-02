@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api";
 import { useData } from "../hooks";
 import { t, locale } from "../i18n";
+import { ReportStatus } from "./selfreport";
 import { Badge, PageTitle, Empty, Modal, BrandMark, ActivityFeed, GettingStarted, PageLoader, Icon } from "../components";
 import { PeopleILookAfter, MyCarers, Avatar } from "./family";
 import { SummaryPanel, FamilyPerson, attentionOf } from "./familycare";
@@ -709,7 +710,7 @@ export function Documents() {
           <tbody>{q.data.map((d) => (
             <tr key={d.id}>
               <td><span className="badge blue">{d.category}</span></td>
-              <td>{d.title || "—"}{d.import_batch_id && <span className="old-rec">{t("From old records")}</span>}</td>
+              <td>{d.title || "—"}{d.import_batch_id && <span className="old-rec">{t("From old records")}</span>}<ReportStatus status={d.patient_status} reason={d.review_reason} hospital={d.claimed_hospital_name} /></td>
               <td>{d.filename}</td>
               <td>{d.size_bytes ? Math.ceil(d.size_bytes / 1024) + " KB" : "—"}</td>
               <td>{new Date(d.created_date).toLocaleDateString()}</td>

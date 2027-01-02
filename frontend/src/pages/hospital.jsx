@@ -16,6 +16,7 @@ import { QrScanner, ScanButton } from "../qr/QrScanner";
 import { DeskMobileButton } from "./contact";
 import { parseScan, findPatientByScan } from "../qr/parse";
 import { t } from "../i18n";
+import { ReportStatus } from "./selfreport";
 const tr = t;   // for places where "t" is a local name
 
 function Loading({ q }) { return q.loading ? <PageLoader /> : q.error ? <div className="error">{q.error}</div> : null; }
@@ -610,7 +611,8 @@ export function PatientProfile() {
         <RecordTable title="Reports" rows={d.reports} empty="No reports."
           cols={[["Date", (x) => fmtD(x.report_date)], ["Type", (x) => x.report_type], ["Number", (x) => x.report_number], ["Status", (x) => <Badge status={x.status} />]]} />
         <RecordTable title="Documents" rows={d.documents} empty="No documents uploaded."
-          cols={[["Date", (x) => fmtD(x.created_date)], ["Title", (x) => <>{x.title || x.filename}{x.imported && <span className="old-rec">{t("From old records")}</span>}</>], ["Category", (x) => x.category],
+          cols={[["Date", (x) => fmtD(x.created_date)], ["Title", (x) => <>{x.title || x.filename}{x.imported && <span className="old-rec">{t("From old records")}</span>}
+            <ReportStatus status={x.patient_status} hospital={x.claimed_hospital_name || x.hospital_name} /></>], ["Category", (x) => x.category],
             ["", (x) => <button className="btn ghost sm" onClick={() => api.download(`/documents/${x.id}/download`, x.filename).catch((e) => alert(e.message))}>Download</button>]]} />
       </>)}
       {show("scans") && <Part k="scans" />}{show("scans") && (

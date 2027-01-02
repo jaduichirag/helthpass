@@ -227,7 +227,7 @@ export const GUIDES = {
   ],
   government: [
     ["overview", "What you can see", [
-      "Dashboard: platform totals. Hospitals: every hospital and its status. Audit log: every access to patient data.",
+      "Dashboard: platform totals. Hospitals: every hospital and its status. Activity log: every action on the platform, by day, person or hospital.",
       "Your access is read-only: approvals are made by the platform admin.",
     ]],
   ],
@@ -338,6 +338,32 @@ GUIDES.citizen.push(["oldrecords", "Records marked \"From old records\"", [
   "Old medicines are not shown as medicines you take now. Old reports and files are under Records, with their old dates.",
   "If something looks wrong, ask that hospital: they can correct it or remove the whole file they brought in.",
 ]]);
+GUIDES.citizen.push(["addreport", "Add an old report yourself", [
+  "Records → Add an old report. Choose the PDF or photo, give it a title and the date of the report, and pick its type.",
+  "Where is it from? If it is a hospital on CareMyBit, search for it by name or city. The hospital is asked to confirm it, and it shows \"Waiting for\" that hospital until they answer.",
+  "From a clinic or lab not on CareMyBit, or you don't know: it is added at once and marked \"Self-reported\".",
+  "You get one message when the hospital answers. \"Confirmed by\" the hospital means it is now the hospital's own record. \"Not confirmed\" means they said no: you keep your copy, and the reason they gave is shown under it.",
+  "Doctors always see these labels, so they know who added each report. You can remove a report you added until a hospital confirms it.",
+], "Give the real date of the report, not today's, so it sits in the right place in your history."]);
+const APPROVALS_GUIDE = ["approvals", "Confirm reports patients add", [
+  "Patients can add old reports and say they came from your hospital. They wait in Approvals; the number next to it shows how many.",
+  "Each request shows the patient, their CareMyBit ID, the report date and whether they visited you within 30 days of it. Click View to see the file.",
+  "Confirm makes it your hospital's record, marked \"Confirmed by\" your hospital. Tick several and click Confirm selected to do many at once.",
+  "Reject asks for a reason: pick one or write your own. The patient keeps their copy, marked \"Not confirmed\", and sees your reason.",
+  "The patient and their family caregivers get one message for each answer. Answered shows who decided and when.",
+], "The hospital admin and doctors can answer by default. Change who can in Hospital setup → What each role can do."];
+GUIDES.doctor = GUIDES.doctor || [];
+for (const r of ["hospital_admin", "doctor"]) GUIDES[r].push(APPROVALS_GUIDE);
+const LOG_GUIDE = ["activitylog", "Read the full activity log", [
+  "Activity log keeps every action, with nothing cut off. Choose a way in: By day and hour, By person and sign-in, or By hospital.",
+  "By day: each bar is one day with its number of actions. Click a day for its 24 hours, then click an hour to see only those actions.",
+  "By person: search a name or role, pick the person, then pick one sign-in to see everything done in it, with the device and IP address.",
+  "By hospital: pick a hospital for its actions and staff. Filters add up, and show as chips at the top: click one to remove it.",
+  "Search the action (login, prescription, consent) to narrow any view. Show more loads the next 50. Download saves everything that matches as a CSV file.",
+], "Actions from before sign-in ids were added are grouped by device and time, and are marked so."];
+GUIDES.admin = GUIDES.admin.filter((g) => g[0] !== "audit");
+GUIDES.admin.push(LOG_GUIDE);
+GUIDES.government.push([LOG_GUIDE[0], LOG_GUIDE[1], [...LOG_GUIDE[2], "As government you see patients only by initials and CareMyBit ID, and you cannot change anything."], LOG_GUIDE[3]]);
 GUIDES.hospital_admin.push(["retention", "Record keeping after a patient leaves", [
   "Hospital → Record keeping: choose how long a patient's records are kept after they delete their account: 30 days, 6 months, 1 year, 5 years, or never.",
   "If a patient was treated at several hospitals, the longest period among them applies.",

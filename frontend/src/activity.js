@@ -3,6 +3,14 @@
 
 const EXACT = {
   "auth.login": ["Signed in", "account"],
+  "report.self_added": ["Added an old report (self-reported)", "add"],
+  "report.sent_for_approval": ["Sent an old report to a hospital to confirm", "add"],
+  "report.self_removed": ["Removed a report they added", "warn"],
+  "report.approved": ["Confirmed a patient's report", "add"],
+  "report.rejected": ["Did not confirm a patient's report", "warn"],
+  "records.imported": ["Brought in old records", "add"],
+  "records.import_undone": ["Undid a file of old records", "warn"],
+  "records.import_patients_told": ["Told patients their old records are in", "share"],
   "auth.login_failed": ["Failed sign-in attempt", "warn"],
   "auth.logout": ["Signed out", "account"],
   "auth.logout_all": ["Signed out of all devices", "account"],

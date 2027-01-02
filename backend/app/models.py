@@ -591,7 +591,9 @@ class AuditLog(Base):
     hospital_id: Mapped[str | None] = mapped_column(String(36), index=True)
     ip_address: Mapped[str | None] = mapped_column(String(100))
     device_info: Mapped[str | None] = mapped_column(Text)
-    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    # The sign-in it happened in (the "sid" of the token), so the log can be read login by login.
+    session_id: Mapped[str | None] = mapped_column(String(32), index=True)
+    created_date: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
 
 
 class Notification(Base):
@@ -649,6 +651,19 @@ class Document(Base):
     # Set when the file came from a hospital's old system (Bring in old records): it keeps
     # its old date, is marked "From old records" and can be undone with the rest of the batch.
     import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    # A report the patient added themselves. None: added by a hospital.
+    #   "self"     no hospital named (or one not on CareMyBit): labelled Self-reported
+    #   "pending"  sent to claimed_hospital_id to approve
+    #   "approved" that hospital confirmed it (hospital_id is then set to it)
+    #   "rejected" that hospital said no (review_reason); the patient keeps their copy
+    patient_status: Mapped[str | None] = mapped_column(String(20), index=True)
+    claimed_hospital_id: Mapped[str | None] = mapped_column(String(36), index=True)
+    claimed_hospital_name: Mapped[str | None] = mapped_column(String(255))
+    reviewed_by_user_id: Mapped[str | None] = mapped_column(String(36))
+    reviewed_by_name: Mapped[str | None] = mapped_column(String(200))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    review_reason: Mapped[str | None] = mapped_column(Text)
+    uploaded_at: Mapped[datetime | None] = mapped_column(DateTime)
 
 
 # --------------------------------------------------------------------------- #
