@@ -136,7 +136,8 @@ def _stay_bill(db: Session, a: Admission) -> dict | None:
 def _discharge_meds(db: Session, a: Admission) -> list[dict]:
     """Medicines from the last prescription written at this hospital during the stay (the discharge medicines)."""
     from datetime import timedelta
-    q = db.query(Prescription).filter(Prescription.citizen_id == a.citizen_id, Prescription.hospital_id == a.hospital_id)
+    q = db.query(Prescription).filter(Prescription.citizen_id == a.citizen_id, Prescription.hospital_id == a.hospital_id,
+                                      Prescription.import_batch_id.is_(None))  # old records are never discharge medicines
     if a.admitted_at:
         q = q.filter(Prescription.prescription_date >= a.admitted_at - timedelta(hours=6))
     if a.discharged_at:
@@ -262,7 +263,7 @@ def dashboard(citizen: Citizen = Depends(get_current_citizen), db: Session = Dep
     active_diseases = db.query(Disease).filter(Disease.citizen_id == citizen.id, Disease.status == "active").all()
     recent_rx = (
         db.query(Prescription)
-        .filter(Prescription.citizen_id == citizen.id)
+        .filter(Prescription.citizen_id == citizen.id, Prescription.import_batch_id.is_(None))
         .order_by(Prescription.prescription_date.desc())
         .limit(5)
         .all()
@@ -440,6 +441,12 @@ def vitals_line(x) -> str:
     return " · ".join(parts)
 
 
+def _doc_title(doc: Document) -> str:
+    """"Lab report: CBC", but not "Discharge summary: Discharge summary"."""
+    name = doc.title or doc.filename
+    return name if doc.category.lower() in name.lower() else f"{doc.category}: {name}"
+
+
 @router.get("/timeline", response_model=list[schemas.TimelineEntry])
 def timeline(citizen: Citizen = Depends(get_current_citizen), db: Session = Depends(get_db)):
     """Unified, dated medical history — visits, prescriptions, surgeries,
@@ -531,9 +538,9 @@ def timeline_entries(db: Session, citizen: Citizen) -> list[schemas.TimelineEntr
             doctor=_doc_name(db, c.doctor_id), ref_id=c.id))
     for doc in db.query(Document).filter(Document.citizen_id == citizen.id):
         entries.append(schemas.TimelineEntry(
-            kind="document", title=f"{doc.category}: {doc.title or doc.filename}",
+            kind="document", title=_doc_title(doc),
             description=doc.description, date=doc.created_date,
-            hospital=_hosp_name(db, doc.hospital_id), ref_id=doc.id))
+            hospital=_hosp_name(db, doc.hospital_id), ref_id=doc.id, imported=bool(doc.import_batch_id)))
     from .imaging import kind_label, study_title
     for st in db.query(ImagingStudy).filter(ImagingStudy.citizen_id == citizen.id, ImagingStudy.status == "ready"):
         entries.append(schemas.TimelineEntry(

@@ -268,6 +268,7 @@ curl -X POST $HP ${HJ} \\
               <div className="dv-methods">
                 <div><b>API</b><span>New visits, prescriptions and reports, as they happen. The patient is notified each time.</span></div>
                 <div><b>Excel / CSV</b><span>Old history in one go: patients, visits, diagnoses, medicines, lab results, allergies, vaccines, surgeries.</span></div>
+                <div><b>Old reports</b><span>Scanned PDFs and photos of old reports, up to 200 at a time. Each file name says whose it is.</span></div>
                 <div><b>Undo</b><span>Every file brought in can be undone as a whole. API writes can't be undone that way.</span></div>
               </div>
               <ul className="dv-checks">
@@ -276,6 +277,8 @@ curl -X POST $HP ${HJ} \\
                 <li>Columns are matched by name and can be changed. <b>Check the file</b> shows what will happen and saves nothing.</li>
                 <li>Patients are matched by old patient number, CareMyBit ID, Aadhaar, or mobile plus name. Unclear rows are skipped with a reason, never guessed.</li>
                 <li>Old records keep their dates, are marked "From old records", send the patient no alerts, start no refill reminders and never show as current medicines.</li>
+                <li>Old report files: name each one <code>MRN_DD-MM-YYYY_title.pdf</code> (or start with the mobile number or CareMyBit ID). PDF, JPG, PNG, WEBP or HEIC, up to 10 MB each.</li>
+                <li>When everything is in, <b>Tell patients</b> sends each patient of a file one message, in the app and by email, once.</li>
               </ul>
               <p>Don't load old history through the API: each write notifies the patient and is treated as new care.</p>
             </section>

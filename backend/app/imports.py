@@ -30,8 +30,9 @@ from sqlalchemy.orm import Session
 from . import services
 from .database import Base
 from .models import _now
-from .models import (Allergy, Citizen, Disease, Guardianship, HospitalPatientNumber, ImportBatch, LabResult,
-                     Prescription, PrescriptionItem, Report, Surgery, User, Vaccination, Visit)
+from .models import (Allergy, Citizen, Disease, Document, Guardianship, Hospital, HospitalPatientNumber, ImportBatch,
+                     LabResult, Notification, Prescription, PrescriptionItem, Report, Surgery, User, Vaccination,
+                     Visit)
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_ROWS = 5000
@@ -732,6 +733,10 @@ def undo(db: Session, batch: ImportBatch, user_name: str | None) -> dict:
     rp = [x for (x,) in db.query(Report.id).filter(Report.import_batch_id == bid)]
     if rp:
         db.query(LabResult).filter(LabResult.report_id.in_(rp)).delete(synchronize_session=False)
+    for d in db.query(Document).filter(Document.import_batch_id == bid).all():
+        services.storage.delete(d.file_path)
+        db.delete(d)
+        removed += 1
     for M in (Visit, Disease, Allergy, Prescription, Report, Vaccination, Surgery):
         removed += db.query(M).filter(M.import_batch_id == bid).delete(synchronize_session=False)
     db.query(HospitalPatientNumber).filter(HospitalPatientNumber.import_batch_id == bid).delete(synchronize_session=False)
@@ -756,7 +761,10 @@ def undo(db: Session, batch: ImportBatch, user_name: str | None) -> dict:
 
 
 def batch_row(b: ImportBatch) -> dict:
-    return {"id": b.id, "kind": b.kind, "kind_label": KINDS.get(b.kind, {}).get("label", b.kind),
+    label = DOC_LABEL if b.kind == "documents" else KINDS.get(b.kind, {}).get("label", b.kind)
+    return {"id": b.id, "kind": b.kind, "kind_label": label,
+            "notified_date": b.notified_date.isoformat() if b.notified_date else None,
+            "notified_count": b.notified_count,
             "filename": b.filename, "rows": b.rows, "added": b.added, "new_patients": b.new_patients,
             "skipped": b.skipped, "status": b.status, "created_date": b.created_date.isoformat(),
             "created_by": b.created_by_name, "undone_date": b.undone_date.isoformat() if b.undone_date else None,
@@ -776,3 +784,215 @@ def problems_csv(b: ImportBatch) -> str:
     for p in rows:
         w.writerow([p["row"], p["reason"], *(p["values"].get(k, "") for k in cols)])
     return out.getvalue()
+
+
+# --------------------------------------------------------------------------- #
+# Old reports and files (PDFs, photos of reports): many files at once. The patient, date
+# and title come from each file's name, and the admin can change them before bringing in.
+# --------------------------------------------------------------------------- #
+DOC_LABEL = "Old reports and files"
+DOC_FILES_PER_CALL = 5
+DOC_MAX_ITEMS = 200
+DOC_CATEGORIES = ("Lab report", "Discharge summary", "Prescription", "Scan report", "Medical Record")
+WHO_KEYS = ("patient_number", "mobile", "cmb_id")
+
+
+def _doc_who(item: dict, by: str) -> dict:
+    who = str(item.get("who") or "").strip()
+    key = by if by in WHO_KEYS else "patient_number"
+    return {key: who, "name": str(item.get("name_hint") or "").strip()} if who else {}
+
+
+def _doc_item(run: "Run", item: dict, by: str, today: date | None = None) -> tuple[Citizen, date, str, str]:
+    """The patient, date, title and type for one file. Raises Skip with the reason."""
+    v = _doc_who(item, by)
+    if not v:
+        raise Skip("The file name doesn't say who the patient is: type their number in")
+    c = run.find(v)
+    if not str(item.get("date") or "").strip():
+        raise Skip("Add the date of the report, so it sits at the right place in the patient's history")
+    try:
+        d = parse_date(item["date"], run.order, today)
+    except ValueError as e:
+        raise Skip(str(e))
+    title = str(item.get("title") or "").strip()[:255]
+    category = item.get("category") if item.get("category") in DOC_CATEGORIES else "Medical Record"
+    return c, d, title, category
+
+
+def _doc_duplicate(db: Session, hospital_id: str, citizen_id: str, filename: str, size: int | None) -> bool:
+    q = db.query(Document.id).filter(Document.citizen_id == citizen_id, Document.hospital_id == hospital_id,
+                                     Document.filename == services.clean_filename(filename),
+                                     Document.import_batch_id.isnot(None))
+    if size:
+        q = q.filter(Document.size_bytes == int(size))
+    return q.first() is not None
+
+
+def _who_label(c: Citizen) -> str:
+    return f"{c.first_name} {(c.last_name or '')[:1]}".strip() + (f" · {c.healthpass_id}" if c.healthpass_id else "")
+
+
+def check_documents(db: Session, hospital_id: str, items: list[dict], by: str, order: str = "dmy") -> dict:
+    """For each file: who it is for, or why it can't come in. Saves nothing."""
+    if not items:
+        raise ImportError_("Choose the files first")
+    if len(items) > DOC_MAX_ITEMS:
+        raise ImportError_(f"Bring in at most {DOC_MAX_ITEMS} files at a time")
+    run = Run(db=db, hospital_id=hospital_id, user_id=None, kind="documents", batch_id="", order=order)
+    out, ok, patients = [], 0, set()
+    for i, item in enumerate(items):
+        name = str(item.get("name") or "")
+        try:
+            if int(item.get("size") or 0) > services.MAX_UPLOAD_BYTES:
+                raise Skip("This file is bigger than 10 MB")
+            c, d, title, category = _doc_item(run, item, by)
+            if _doc_duplicate(db, hospital_id, c.id, name, item.get("size")):
+                raise Skip("Already brought in for this patient")
+            ok += 1
+            patients.add(c.id)
+            out.append({"i": i, "ok": True, "patient": _who_label(c), "date": d.isoformat(),
+                        "title": title or None, "category": category})
+        except Skip as e:
+            out.append({"i": i, "ok": False, "reason": str(e)})
+    return {"files": len(items), "ready": ok, "patients": len(patients), "skipped": len(items) - ok, "results": out}
+
+
+def add_documents(db: Session, *, hospital_id: str, user_id: str | None, user_name: str | None,
+                  batch_id: str | None, items: list[dict], files: list[tuple[str, bytes]], by: str,
+                  order: str = "dmy") -> dict:
+    """Brings in a few files (one call of several). The first call makes the batch; the next ones add to it."""
+    if len(files) != len(items) or not files:
+        raise ImportError_("Each file needs its details")
+    if len(files) > DOC_FILES_PER_CALL:
+        raise ImportError_(f"Send at most {DOC_FILES_PER_CALL} files at a time")
+    if batch_id:
+        batch = db.get(ImportBatch, batch_id)
+        if not batch or batch.hospital_id != hospital_id or batch.kind != "documents" or batch.status != "done":
+            raise ImportError_("This upload can't be added to")
+    else:
+        batch = ImportBatch(hospital_id=hospital_id, created_by_user_id=user_id, created_by_name=user_name,
+                            kind="documents", filename="files", rows=0, added=0, skipped=0, new_patients=0)
+        db.add(batch)
+        db.flush()
+    run = Run(db=db, hospital_id=hospital_id, user_id=user_id, kind="documents", batch_id=batch.id, order=order)
+    problems = json.loads(batch.problems or "[]")
+    results, added = [], 0
+    for item, (fname, content) in zip(items, files):
+        name = services.clean_filename(fname)
+        try:
+            c, d, title, category = _doc_item(run, item, by)
+            try:
+                ctype = services.check_upload(content, name)
+            except ValueError as e:
+                raise Skip(str(e))
+            if len(content) > services.MAX_UPLOAD_BYTES:
+                raise Skip("This file is bigger than 10 MB")
+            if _doc_duplicate(db, hospital_id, c.id, name, len(content)):
+                raise Skip("Already brought in for this patient")
+            path = services.storage.save("documents", f"{datetime.now():%Y%m%d%H%M%S%f}_{name}", content, ctype)
+            db.add(Document(citizen_id=c.id, hospital_id=hospital_id, uploaded_by_user_id=user_id,
+                            uploader_role="hospital_admin", category=category, title=title or name.rsplit(".", 1)[0],
+                            filename=name, content_type=ctype, file_path=path, size_bytes=len(content),
+                            created_date=_at_noon(d), import_batch_id=batch.id))
+            added += 1
+            results.append({"name": name, "ok": True})
+        except Skip as e:
+            results.append({"name": name, "ok": False, "reason": str(e)})
+            if len(problems) < KEEP_PROBLEMS:
+                problems.append({"row": name, "reason": str(e),
+                                 "values": {"File": name, "Patient": str(item.get("who") or ""),
+                                            "Date": str(item.get("date") or ""), "Title": str(item.get("title") or "")}})
+    batch.rows += len(files)
+    batch.added += added
+    batch.skipped += len(files) - added
+    batch.problems = json.dumps(problems, ensure_ascii=False)
+    batch.filename = f"{batch.rows} file" + ("" if batch.rows == 1 else "s")
+    db.commit()
+    return {"id": batch.id, "added": added, "skipped": len(files) - added, "results": results,
+            "batch": batch_row(batch)}
+
+
+# --------------------------------------------------------------------------- #
+# Telling patients, once, after a file is brought in.
+# --------------------------------------------------------------------------- #
+_WHAT = ((Visit, "visit", "visits"), (Disease, "diagnosis", "diagnoses"), (Prescription, "prescription", "prescriptions"),
+         (Report, "lab report", "lab reports"), (Allergy, "allergy", "allergies"), (Vaccination, "vaccine", "vaccines"),
+         (Surgery, "surgery", "surgeries"), (Document, "report or file", "reports and files"))
+
+
+def _what_for(db: Session, batch_id: str, citizen_id: str) -> str:
+    parts = []
+    for M, one, many in _WHAT:
+        n = db.query(M).filter(M.import_batch_id == batch_id, M.citizen_id == citizen_id).count()
+        if n:
+            parts.append(f"{n} {one if n == 1 else many}")
+    return ", ".join(parts)
+
+
+def _batch_patients(db: Session, batch: ImportBatch) -> list[Citizen]:
+    ids: set[str] = set()
+    for M, _, _ in _WHAT:
+        ids |= {x for (x,) in db.query(M.citizen_id).filter(M.import_batch_id == batch.id).distinct()}
+    ids |= {x for (x,) in db.query(HospitalPatientNumber.citizen_id).filter(HospitalPatientNumber.import_batch_id == batch.id)}
+    ids |= {x for (x,) in db.query(Citizen.id).filter(Citizen.import_batch_id == batch.id)}
+    out = []
+    for i in sorted(ids):
+        c = db.get(Citizen, i)
+        u = db.get(User, c.user_id) if c else None
+        if c and u and not u.deletion_requested_at:
+            out.append(c)
+    return out
+
+
+def _message(db: Session, batch: ImportBatch, hospital: Hospital, c: Citizen, for_guardian: bool,
+             outside: bool = True) -> tuple[str, str]:
+    """outside: for email and SMS, which can say how to sign in; not needed in the app itself."""
+    what = _what_for(db, batch.id, c.id)
+    whose = f"{c.first_name}'s" if for_guardian else "your"
+    if what:
+        body = (f"{hospital.hospital_name} brought {whose} records from its old system into CareMyBit: {what}. "
+                f"Open Records to see them. They keep their old dates and are marked \"From old records\".")
+    else:
+        body = (f"{hospital.hospital_name} linked {whose} patient details from its old system to CareMyBit. "
+                f"Records it brings in later will appear under Records.")
+    user = db.get(User, c.user_id)
+    if outside and not for_guardian and user and not user.last_login and user.mobile_number:
+        body += f" Sign in with your mobile number ending {user.mobile_number[-4:]} to see them."
+    title = f"{hospital.hospital_name} added " + (f"{c.first_name}'s old records" if for_guardian else "your old records")
+    return title, body
+
+
+def notify_preview(db: Session, batch: ImportBatch, hospital: Hospital) -> dict:
+    people = _batch_patients(db, batch)
+    emails = sum(1 for c in people if (db.get(User, c.user_id).email or "").strip())
+    sample = _message(db, batch, hospital, people[0], False)[1] if people else None
+    return {"patients": len(people), "with_email": emails, "sample": sample,
+            "notified_date": batch.notified_date.isoformat() if batch.notified_date else None}
+
+
+def notify(db: Session, batch: ImportBatch, hospital: Hospital) -> dict:
+    """One message per patient (and to whoever looks after them), in the app and by email if we have one."""
+    from . import guardians
+    people = _batch_patients(db, batch)
+    emails = 0
+    for c in people:
+        targets = [(c, db.get(User, c.user_id), False)]
+        for g in guardians.active_for_ward(db, c.id):
+            gc = db.get(Citizen, g.guardian_citizen_id)
+            if gc:
+                targets.append((gc, db.get(User, gc.user_id), True))
+        for _, user, for_guardian in targets:
+            if not user:
+                continue
+            title, body = _message(db, batch, hospital, c, for_guardian, outside=False)
+            db.add(Notification(user_id=user.id, title=title, message=body, category="records"))
+            if user.mobile_number:
+                print(f"[MOCK SMS] to ...{user.mobile_number[-4:]}: old records added")
+            title, body = _message(db, batch, hospital, c, for_guardian)
+            if (user.email or "").strip() and services.email.send(user.email, title, body):
+                emails += 1
+    batch.notified_date = _now()
+    batch.notified_count = len(people)
+    db.commit()
+    return {"patients": len(people), "emails": emails}

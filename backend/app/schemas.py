@@ -550,6 +550,7 @@ class DocumentSchema(ORMModel):
     content_type: str | None = None
     size_bytes: int | None = None
     created_date: datetime
+    import_batch_id: str | None = None
 
 
 # ----------------------------- Timeline / full record ----------------------------- #

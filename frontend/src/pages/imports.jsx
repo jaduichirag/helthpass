@@ -6,14 +6,16 @@ import { api } from "../api";
 import { useData } from "../hooks";
 import { Icon, Modal, PageLoader, PageTitle, toast } from "../components";
 import { t } from "../i18n";
+import { OldFiles, TellPatients } from "./importfiles";
 
 const KIND_ICON = { patients: "patients", visits: "visit", diagnoses: "care", medicines: "pill", labs: "flask",
-  allergies: "alert", vaccines: "syringe", surgeries: "cert" };
+  allergies: "alert", vaccines: "syringe", surgeries: "cert", documents: "records" };
 const KIND_HINT = {
   patients: "Start here: names, mobile numbers, old patient numbers",
   visits: "Dates, reasons, doctor and notes", diagnoses: "Conditions and since when",
   medicines: "Old prescriptions, line by line", labs: "Test results with their ranges",
   allergies: "Shown as “check with patient”", vaccines: "Vaccines given and when", surgeries: "Operations and outcomes",
+  documents: "PDFs and photos of old reports, many at once",
 };
 const newPts = (n) => (n === 1 ? t("1 new patient") : t("{n} new patients", { n }));
 const fmt = (s) => (s ? new Date(s).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -47,6 +49,7 @@ export default function ImportRecords() {
   const [err, setErr] = useState("");
   const [undoing, setUndoing] = useState(null);
   const [moreWho, setMoreWho] = useState(false);
+  const [telling, setTelling] = useState(null);
   const input = useRef(null);
 
   const spec = useMemo(() => (kinds.data || []).find((k) => k.kind === kind), [kinds.data, kind]);
@@ -82,7 +85,7 @@ export default function ImportRecords() {
     try {
       const r = await api.upload("/hospitals/imports", form());
       setDone(r); setCheck(null); hist.reload();
-      toast(t("{n} records brought in", { n: r.added + (r.matched || 0) }));
+      { const n = r.added + (r.matched || 0); toast(n === 1 ? t("1 record brought in") : t("{n} records brought in", { n })); }
     } catch (e) { setErr(e.message); }
     setBusy("");
   };
@@ -142,7 +145,7 @@ export default function ImportRecords() {
         <h2 className="imp-step"><span>1</span>{t("What is in the file?")}</h2>
         {kinds.loading ? <PageLoader /> : (
           <div className="imp-kinds">
-            {(kinds.data || []).map((k) => (
+            {[...(kinds.data || []), { kind: "documents", label: "Old reports and files" }].map((k) => (
               <button key={k.kind} className={"imp-kind" + (kind === k.kind ? " on" : "")}
                 onClick={() => { reset(true); setMoreWho(false); setKind(k.kind); }}>
                 <Icon name={KIND_ICON[k.kind]} size={22} />
@@ -152,7 +155,7 @@ export default function ImportRecords() {
             ))}
           </div>
         )}
-        {kind && <p className="small muted section-gap-sm">
+        {kind && kind !== "documents" && <p className="small muted section-gap-sm">
           {t("Export it from your old software as Excel or CSV, or fill in our template.")}{" "}
           <button className="linkbtn" onClick={() => api.download(`/hospitals/imports/template/${kind}`, `caremybit-${kind}-template.csv`).catch((e) => setErr(e.message))}>
             <Icon name="download" size={15} /> {t("Download the {kind} template", { kind: t(spec?.label || "") })}</button>
@@ -161,7 +164,8 @@ export default function ImportRecords() {
       </section>
 
       {/* 2. The file */}
-      {kind && (
+      {kind === "documents" && !done && <OldFiles setErr={setErr} onDone={(b) => { hist.reload(); if (b) { setDone(b); toast(t("{n} files brought in", { n: b.added })); } }} />}
+      {kind && kind !== "documents" && (
         <section className="card section-gap">
           <h2 className="imp-step"><span>2</span>{t("Choose the file")}</h2>
           <label className="imp-drop">
@@ -244,12 +248,15 @@ export default function ImportRecords() {
           <h2><Icon name="check" size={22} /> {t("Done")}</h2>
           <p>{kind === "patients"
             ? t("{n} new patients added, {m} linked to their CareMyBit account.", { n: done.new_patients, m: done.matched })
+            : kind === "documents" ? t("{n} files added.", { n: done.added })
             : t("{n} records added for {m} patients.", { n: done.added, m: done.patients })}
             {done.skipped > 0 && " " + t("{n} rows were skipped.", { n: done.skipped })}</p>
-          {kind === "patients" && done.new_patients > 0 && <p className="small muted">
-            {t("New patients sign in with their mobile number. Tell them their records from your hospital are now in CareMyBit.")}</p>}
+          <p className="small muted">{done.notified_date ? t("Patients were told.")
+            : t("Patients got no alert. When you have brought in everything, tell them once that their old records are here.")}</p>
           <div className="row tight">
-            <button className="btn" onClick={() => reset(false)}>{t("Bring in another file")}</button>
+            {!done.notified_date && (done.added > 0 || done.new_patients > 0 || done.matched > 0) &&
+              <button className="btn" onClick={() => setTelling(done)}><Icon name="bell" size={16} /> {t("Tell patients")}</button>}
+            <button className={done.notified_date ? "btn" : "btn ghost"} onClick={() => reset(false)}>{t("Bring in another file")}</button>
             {done.skipped > 0 && <button className="btn ghost" onClick={() => api.download(`/hospitals/imports/${done.id}/problems.csv`, "skipped-rows.csv").catch((e) => setErr(e.message))}>
               <Icon name="download" size={15} /> {t("Skipped rows")}</button>}
           </div>
@@ -270,14 +277,23 @@ export default function ImportRecords() {
                 <td data-l={t("Added")}>{b.added}{b.new_patients ? <small className="muted block">{newPts(b.new_patients)}</small> : null}</td>
                 <td data-l={t("Skipped")}>{b.skipped ? <button className="linkbtn" onClick={() => api.download(`/hospitals/imports/${b.id}/problems.csv`, "skipped-rows.csv").catch((e) => setErr(e.message))}>{b.skipped}</button> : 0}</td>
                 <td data-l={t("By")} className="small">{b.created_by}</td>
-                <td>{b.status === "undone" ? <span className="muted small">{t("Undone {date}", { date: fmt(b.undone_date) })}</span>
-                  : <button className="btn ghost sm" onClick={() => setUndoing(b)}><Icon name="undo" size={15} /> {t("Undo")}</button>}</td>
+                <td className="imp-acts">{b.status === "undone" ? <span className="muted small">{t("Undone {date}", { date: fmt(b.undone_date) })}</span>
+                  : <>
+                    {b.notified_date ? <span className="muted small">{t("Told {n} patients", { n: b.notified_count || 0 })}</span>
+                      : (b.added > 0 || b.new_patients > 0) && <button className="btn ghost sm" onClick={() => setTelling(b)}><Icon name="bell" size={15} /> {t("Tell patients")}</button>}
+                    <button className="btn ghost sm" onClick={() => setUndoing(b)}><Icon name="undo" size={15} /> {t("Undo")}</button>
+                  </>}</td>
               </tr>
             ))}</tbody>
           </table></div>
         )}
       </section>
 
+      {telling && <TellPatients batch={telling} onClose={() => setTelling(null)} onSent={(r) => {
+        toast(r.patients === 1 ? t("1 patient told") : t("{n} patients told", { n: r.patients }));
+        if (done && done.id === telling.id) setDone({ ...done, notified_date: r.batch.notified_date });
+        setTelling(null); hist.reload();
+      }} />}
       {undoing && (
         <Modal title={t("Undo this file?")} onClose={() => setUndoing(null)}>
           <p>{t("This removes the {n} records that {file} added.", { n: undoing.added, file: undoing.filename })}</p>

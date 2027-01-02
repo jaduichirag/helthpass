@@ -646,6 +646,9 @@ class Document(Base):
     file_path: Mapped[str] = mapped_column(Text)
     size_bytes: Mapped[int | None] = mapped_column(Integer)
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    # Set when the file came from a hospital's old system (Bring in old records): it keeps
+    # its old date, is marked "From old records" and can be undone with the rest of the batch.
+    import_batch_id: Mapped[str | None] = mapped_column(String(36), index=True)
 
 
 # --------------------------------------------------------------------------- #
@@ -1175,6 +1178,9 @@ class ImportBatch(Base):
     created_date: Mapped[datetime] = mapped_column(DateTime, default=_now)
     undone_date: Mapped[datetime | None] = mapped_column(DateTime)
     undone_by_name: Mapped[str | None] = mapped_column(String(200))
+    # Old records send no alerts. The admin can tell the patients once, afterwards.
+    notified_date: Mapped[datetime | None] = mapped_column(DateTime)
+    notified_count: Mapped[int | None] = mapped_column(Integer)
 
 
 class HospitalPatientNumber(Base):

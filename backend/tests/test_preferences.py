@@ -38,13 +38,20 @@ def test_otp_is_stored_hashed_in_the_database(monkeypatch):
     assert not services.otp.verify("9122222222", code)  # used once only
 
 
+def _mf():
+    """The seeded fitness certificate (its number carries the year it was made)."""
+    from app.models import Certificate
+    with SessionLocal() as db:
+        return db.query(Certificate.certificate_number).filter(Certificate.certificate_number.like("MF-%-000001")).scalar()
+
+
 def test_public_certificate_check_is_masked_but_verifier_sees_all(client):
-    pub = client.post("/api/v1/verify/certificate", json={"certificate_number": "MF-2026-000001"}).json()
+    pub = client.post("/api/v1/verify/certificate", json={"certificate_number": _mf()}).json()
     assert pub["result"] == "valid" and pub["masked"] is True
     assert pub["certificate_type"] is None and pub["title"] is None and pub["issuing_doctor"] is None
     assert pub["citizen_name"].startswith("R") and "avi" not in pub["citizen_name"]
     tok = client.post("/api/v1/auth/login", json={"identifier": "airport@caremybit.in", "password": "Verify@123"}).json()["access_token"]
-    full = client.post("/api/v1/verify/certificate", json={"certificate_number": "MF-2026-000001"},
+    full = client.post("/api/v1/verify/certificate", json={"certificate_number": _mf()},
                        headers={"Authorization": f"Bearer {tok}"}).json()
     assert full["masked"] is False and full["citizen_name"] == "Ravi Patel" and full["certificate_type"]
 

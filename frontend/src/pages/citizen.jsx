@@ -709,7 +709,7 @@ export function Documents() {
           <tbody>{q.data.map((d) => (
             <tr key={d.id}>
               <td><span className="badge blue">{d.category}</span></td>
-              <td>{d.title || "—"}</td>
+              <td>{d.title || "—"}{d.import_batch_id && <span className="old-rec">{t("From old records")}</span>}</td>
               <td>{d.filename}</td>
               <td>{d.size_bytes ? Math.ceil(d.size_bytes / 1024) + " KB" : "—"}</td>
               <td>{new Date(d.created_date).toLocaleDateString()}</td>

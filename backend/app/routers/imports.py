@@ -140,3 +140,74 @@ def undo(batch_id: str, request: Request, current: CurrentUser = Depends(Admin),
     out = imports.undo(db, b, name)
     write_audit(db, user_id=current.id, role=current.role, action="records.import_undone", request=request)
     return {**out, "batch": imports.batch_row(b)}
+
+
+# ----------------------------------------------------------- old reports and files -- #
+def _items(raw: str) -> list[dict]:
+    try:
+        v = json.loads(raw or "[]")
+    except ValueError:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The file details are not valid")
+    if not isinstance(v, list) or not all(isinstance(x, dict) for x in v):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "The file details are not valid")
+    return v
+
+
+@router.post("/documents/check")
+def documents_check(request: Request, items: str = Form(...), by: str = Form("patient_number"),
+                    date_order: str = Form("dmy"), current: CurrentUser = Depends(Admin),
+                    hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
+    """Who each file is for, or why it can't come in. Only the names and details are sent; nothing is saved."""
+    ratelimit.check(request, "imports", current.id, per_ip=(30, 60), per_id=(60, 10 * 60))
+    try:
+        return imports.check_documents(db, hospital.id, _items(items), by, date_order)
+    except imports.ImportError_ as e:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
+    finally:
+        db.rollback()
+
+
+@router.post("/documents")
+async def documents_add(request: Request, items: str = Form(...), by: str = Form("patient_number"),
+                        date_order: str = Form("dmy"), batch_id: str | None = Form(None),
+                        files: list[UploadFile] = File(...), current: CurrentUser = Depends(Admin),
+                        hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
+    """A few files at a time. The first call starts the upload; send its id with the next ones."""
+    ratelimit.check(request, "import-files", current.id, per_ip=(120, 60), per_id=(400, 10 * 60))
+    if len(files) > imports.DOC_FILES_PER_CALL:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Send at most {imports.DOC_FILES_PER_CALL} files at a time")
+    got = []
+    for f in files:
+        got.append((f.filename or "file", await f.read(imports.services.MAX_UPLOAD_BYTES + 1)))
+    name = actor_names(db, [SimpleNamespace(user_id=current.id)]).get(current.id) or hospital.hospital_name
+    try:
+        out = imports.add_documents(db, hospital_id=hospital.id, user_id=current.id, user_name=name, batch_id=batch_id,
+                                    items=_items(items), files=got, by=by, order=date_order)
+    except imports.ImportError_ as e:
+        db.rollback()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
+    if not batch_id:
+        write_audit(db, user_id=current.id, role=current.role, action="records.imported", request=request)
+    return out
+
+
+# ------------------------------------------------------------------ telling patients -- #
+@router.get("/{batch_id}/notify")
+def notify_preview(batch_id: str, current: CurrentUser = Depends(Admin),
+                   hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
+    """How many patients would be told, and what they would read."""
+    return imports.notify_preview(db, _batch(db, hospital, batch_id), hospital)
+
+
+@router.post("/{batch_id}/notify")
+def notify(batch_id: str, request: Request, current: CurrentUser = Depends(Admin),
+           hospital: Hospital = Depends(get_current_hospital), db: Session = Depends(get_db)):
+    b = _batch(db, hospital, batch_id)
+    if b.status != "done":
+        raise HTTPException(status.HTTP_409_CONFLICT, "This import was undone")
+    if b.notified_date:
+        raise HTTPException(status.HTTP_409_CONFLICT, "These patients were already told")
+    ratelimit.check(request, "import-notify", current.id, per_ip=(10, 60), per_id=(20, 10 * 60))
+    out = imports.notify(db, b, hospital)
+    write_audit(db, user_id=current.id, role=current.role, action="records.import_patients_told", request=request)
+    return {**out, "batch": imports.batch_row(b)}

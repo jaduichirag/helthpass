@@ -328,11 +328,14 @@ GUIDES.hospital_admin.push(["import", "Bring in old records from your old system
   "Choose an Excel (.xlsx) or CSV file, up to 5 MB and 5,000 rows. Check each column match: the last column shows a value from your file. Say whether dates are written DD/MM or MM/DD.",
   "Click Check the file. Nothing is saved yet: you see how many rows will come in, which are already here and which will be skipped, with the reason. Download the skipped rows, fix them and bring them in later as a new file.",
   "Click Bring in. Old records keep their dates and are marked \"From old records\". Patients get no alerts, old medicines never show as current and start no refill reminders, and old allergies say \"check with patient\".",
+  "Old reports as PDFs or photos? Choose Old reports and files, and pick up to 200 at once. Name each file with the patient first, like F-77_12-03-2021_Blood test.pdf. Every file needs its date. You can fix the patient, date, title and type of any file before Check the files.",
+  "When everything is in, click Tell patients next to the file. Each patient gets one message in the app (and by email if they have one) saying their old records are here. You can do this once per file.",
   "Made a mistake? Files brought in → Undo removes everything that file added. New patients it made go too, unless they have signed in.",
-], "New patients sign in with their mobile number. Tell them their records from your hospital are now in CareMyBit."]);
+], "Tell patients after the last file, so each one gets a single message, not one per file."]);
 GUIDES.citizen.push(["oldrecords", "Records marked \"From old records\"", [
   "A hospital you visited before may bring in your history from its old system. Those records keep their old dates and are marked \"From old records\".",
-  "You get no alerts for them, and old medicines are not shown as medicines you take now.",
+  "You get no alert for each record. The hospital may send you one message saying your old records are here.",
+  "Old medicines are not shown as medicines you take now. Old reports and files are under Records, with their old dates.",
   "If something looks wrong, ask that hospital: they can correct it or remove the whole file they brought in.",
 ]]);
 GUIDES.hospital_admin.push(["retention", "Record keeping after a patient leaves", [
